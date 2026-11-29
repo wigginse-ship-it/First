@@ -90,4 +90,8 @@ const c = N.clipNear({ x: 0, y: -1 }, { x: 4, y: 3 }, 1); assert(Math.abs(c[0].x
   f.update({ x: 900, y: 900 }, 80, null, null, 8); const j = f.at(8); assert(j.x < 30 && j.y < 30, 'ignores a wild 80 m-accuracy jump');
 }
 assert(Math.abs(N.lerpAngle(350, 10, 0.5) - 0) < 1e-9 || Math.abs(N.lerpAngle(350, 10, 0.5) - 360) < 1e-9, 'lerpAngle wraps');
+
+// ---- head turns: heading counts clockwise, so turning your head RIGHT must slide the route LEFT of centre
+for (const h of [10, 45, 90]) { const f = N.toForward(0, 50, h); assert(f.x < 0, `route ahead should move left when heading goes to ${h}`); }
+for (const h of [350, 315, 270]) { const f = N.toForward(0, 50, h); assert(f.x > 0, `route ahead should move right when heading goes to ${h}`); }
 console.log('all nav tests passed');
