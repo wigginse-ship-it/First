@@ -104,43 +104,43 @@
     const lat = +m[1], lon = +m[2];
     return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
   }
-  // Cold GPS can take 30 s+. So ask three ways at once: a quick coarse fix (Wi-Fi / cell / cached) for an
-  // immediate start, a precise GPS watch that refines it, and a coarse watch as a safety net.
-  let geoIds = [], geoTimer = null, geoLastTs = 0;
+  // Location, staged. The request that is known to work on the glasses goes first and alone: one precise watch
+  // that accepts a fix up to 1 s old. Extra requests are added only if nothing has arrived, one at a time, so they
+  // can't crowd out or cancel the one that works. If there is still nothing after 40 s, start over.
+  let geoIds = [], geoTimers = [], geoLastTs = {};
   function startGeolocation() {
     if (!window.isSecureContext) S.geoErr = 'Location needs a secure (https) page';
     const geo = navigator.geolocation;
     if (!geo) { S.geoErr = 'This browser has no location sensor'; return; }
-    geoIds.forEach((id) => geo.clearWatch(id)); geoIds = []; S.geoStart = performance.now();
-    clearTimeout(geoTimer); // no fix yet? ask again: a request that never answers may simply be stuck
-    const again = (ms) => { geoTimer = setTimeout(() => { if (!S.pos && !S.sim && !S.manual) { S.retries = (S.retries || 0) + 1; startGeolocation(); } }, ms); };
-    again(12000);
-    let loId = null, hiBad = false, loBad = false;
-    // `fresh`: the precise watch is asked with maximumAge 0, so its fixes are current by definition. Never judge
-    // those by their timestamp: device and GPS clocks often disagree, and that must not look like "stale".
-    const ok = (p, fresh) => {
+    geoIds.forEach((id) => geo.clearWatch(id)); geoIds = [];
+    geoTimers.forEach(clearTimeout); geoTimers = []; S.geoStart = performance.now();
+    const later = (ms, fn) => geoTimers.push(setTimeout(() => { if (!S.pos && !S.sim && !S.manual) fn(); }, ms));
+    let loId = null;
+    // `fresh`: the precise watch only ever returns current fixes, so never judge them by timestamp (device and GPS
+    // clocks often disagree). Other sources may replay an older cached fix: drop one older than that source's last.
+    const mkOk = (src, fresh) => (p) => {
       if (S.sim) return;
       const c = p.coords, ts = p.timestamp;
-      // A fix older than one we already used (a cached position replayed after a newer one) is dropped. This compares
-      // timestamps with each other, so it holds even when the device clock and GPS clock disagree.
-      if (typeof ts === 'number' && ts > 0) { if (ts < geoLastTs) return; geoLastTs = ts; }
+      if (typeof ts === 'number' && ts > 0) { if (ts < (geoLastTs[src] || 0)) return; geoLastTs[src] = ts; }
       S.geoErr = ''; S.fixCount++;
-      // Age only matters for the very first fix (it may be the phone's last known position, hours old): widen its
-      // accuracy so the next real fix replaces it outright.
-      let age = fresh === true || E.init ? 0 : Math.max(0, Date.now() - ts);
+      // age only matters for the first fix (maybe the phone's last known position, hours old): widen its accuracy
+      let age = fresh || E.init ? 0 : Math.max(0, Date.now() - ts);
       if (!isFinite(age)) age = 0;
       onFix(c.latitude, c.longitude, c.accuracy, c.heading, c.speed, false, age);
-      if (c.accuracy <= 30 && loId !== null) { geo.clearWatch(loId); loId = null; } // GPS is good now: stop the coarse watch
+      if (c.accuracy <= 30 && loId !== null) { geo.clearWatch(loId); loId = null; }
     };
-    const bad = (hi) => (e) => {
-      S.lastErr = `${hi ? 'GPS' : 'network'} error ${e.code}${e.message ? ': ' + e.message : ''}`;
-      if (e.code === 1) { S.geoErr = 'Location permission denied'; return; }
-      if (hi) hiBad = true; else loBad = true;
-      if (hiBad && loBad && !S.pos) S.geoErr = e.code === 3 ? 'Location timed out' : 'Location unavailable';
+    const bad = (label) => (e) => {
+      S.lastErr = `${label} error ${e.code}${e.message ? ': ' + e.message : ''}`;
+      if (e.code === 1) S.geoErr = 'Location permission denied';
     };
-    geo.getCurrentPosition(ok, () => {}, { enableHighAccuracy: false, maximumAge: Infinity, timeout: 5000 }); // instant if the phone has ever known where it is
-    geoIds.push(geo.watchPosition((p) => ok(p, true), bad(true), { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }));
-    loId = geo.watchPosition(ok, bad(false), { enableHighAccuracy: false, maximumAge: 120000, timeout: 15000 }); geoIds.push(loId);
+    // 1) the proven request
+    geoIds.push(geo.watchPosition(mkOk('hi', true), bad('GPS'), { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }));
+    // 2) nothing yet: ask for whatever the phone already knows (any age), then a coarse Wi-Fi/cell watch
+    later(2500, () => geo.getCurrentPosition(mkOk('cached', false), bad('cached'), { enableHighAccuracy: false, maximumAge: Infinity, timeout: 8000 }));
+    later(9000, () => { loId = geo.watchPosition(mkOk('lo', false), bad('network'), { enableHighAccuracy: false, maximumAge: 30000, timeout: 30000 }); geoIds.push(loId); });
+    // 3) say what went wrong once it is clear nothing is coming; then start over
+    later(21000, () => { if (!S.geoErr) S.geoErr = /error 3/.test(S.lastErr) ? 'Location timed out' : /error/.test(S.lastErr) ? 'Location unavailable' : ''; });
+    later(40000, () => { S.retries = (S.retries || 0) + 1; startGeolocation(); });
     // learn about a permission change straight away instead of waiting for a timeout
     if (navigator.permissions && !startGeolocation.watching) {
       startGeolocation.watching = true;
