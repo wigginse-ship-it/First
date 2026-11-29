@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const N = window.Nav;
-  const BUILD = '11-29.5'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
+  const BUILD = '11-29.6'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
   const params = new URLSearchParams(location.search);
   const DEMO = params.has('demo');
   const UNITS = params.get('units') || (/^en-(US|LR|MM)/i.test(navigator.language || '') ? 'imperial' : 'metric');
@@ -166,15 +166,19 @@
     S.cRaw = null; S.compass = null; if (S.cKind === 'abs') { S.cOff = 0; S.cAligned = true; } else S.cAligned = false;
   }
   function startCompass() {
-    try { S.flip = localStorage.getItem('walk.flip') === '1'; } catch (e) { /* ignore */ }
+    // These glasses turn the view the wrong way round with the standard mapping, so reversed is the default. A choice made
+    // on the Direction screen is saved and always wins.
+    try { const f = localStorage.getItem('walk.flip'); S.flip = f === null ? true : f === '1'; } catch (e) { S.flip = true; }
     const handler = (e) => {
       let h = null, kind = null;
       if (typeof e.webkitCompassHeading === 'number') { h = e.webkitCompassHeading; kind = 'abs'; }
       else if (typeof e.alpha === 'number') { h = (360 - e.alpha) % 360; kind = e.absolute ? 'abs' : 'rel'; }
       if (h === null) return;
+      const first = S.cKind === null; // the very first orientation reading
       if (kind === 'rel' && S.cKind === 'abs') return; // a real compass wins over a relative one
       if (kind === 'abs' && S.cKind !== 'abs') { S.cKind = 'abs'; S.cOff = 0; S.cAligned = true; S.cRaw = null; }
       if (S.cKind === null) { S.cKind = kind; S.cAligned = kind === 'abs'; }
+      if (first) try { if (S.flip && localStorage.getItem('walk.flip') === null && localStorage.getItem('walk.flipNote') === null) { toast('Head turns are reversed for these glasses. Change it in Direction.', 5000); localStorage.setItem('walk.flipNote', '1'); } } catch (e) { /* ignore */ }
       if (S.flip) h = (360 - h) % 360;
       S.cRaw = S.cRaw === null ? h : N.lerpAngle(S.cRaw, h, 0.3); // damp sensor jitter
       S.compass = S.cAligned ? (S.cRaw + S.cOff + 360) % 360 : null; // usable only once we know which way it points
