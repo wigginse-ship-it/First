@@ -35,6 +35,14 @@ Real mode (no `?demo`) needs location permission and an HTTPS origin.
 - **Accuracy-aware:** rerouting and "head back to the route" thresholds widen when GPS is poor; the accuracy circle is drawn on the ground; the footer shows `GPS ±N ft`; turn prompts come earlier when you walk faster or the fix is poor.
 - **Fast start:** asks for a quick coarse fix (cached / Wi-Fi / cell) *and* precise GPS at the same time, so something shows within about a second and sharpens to full accuracy when the satellites lock; remembers your last area for search; loads a small patch of map first, then the full area. The start screen shows live status ("Finding you… 4 s"), then a green "Location found ✓ ±26 ft" (and a toast, and "GPS locked" when a rough fix sharpens).
 
+## Head direction (turn right → the route slides left)
+The drawing is correct for a standard compass: your heading counts clockwise, so turning your head right makes the route slide left toward the middle of your view. Glasses sensors can differ, so the **Direction** screen (toolbar → Direction) has:
+- **Check: turn my head right** — a 6-second guided test. If the sensor reading goes the wrong way the app flips it for you ("It was reversed. Fixed.") and remembers the setting.
+- **Turn direction: normal / flipped** — the same switch by hand.
+- **Align: I'm looking along the route** — if the view is rotated off (a relative-only sensor with no north, or a miscalibrated compass), look straight along the route and tap it.
+- A live readout of what the sensor reports: compass (absolute) vs relative-only, raw angle, view heading, aligned or not.
+Also automatic: while you walk, your direction of travel aligns a relative-only sensor and nudges a compass (slowly, and ignoring sideways glances).
+
 ## Is everything good? (status row)
 A row at the bottom of every screen shows two dots, so you never have to guess:
 - **GPS:** green `GPS ✓ ±26 ft` = a live, recent, accurate fix (the app announces "Location verified ✓" the moment that is true); amber `GPS rough` = a rough fix still sharpening; amber `Locating… · last area` = no live fix yet, only the remembered area (search uses it, so distances can look right even before GPS has answered); red = denied / timed out / lost; blue = location you set by hand.

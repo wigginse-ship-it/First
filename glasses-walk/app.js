@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const N = window.Nav;
-  const BUILD = '11-29.4'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
+  const BUILD = '11-29.5'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
   const params = new URLSearchParams(location.search);
   const DEMO = params.has('demo');
   const UNITS = params.get('units') || (/^en-(US|LR|MM)/i.test(navigator.language || '') ? 'imperial' : 'metric');
@@ -20,7 +20,7 @@
     heading: 0, headingInit: false,
     view: params.get('view') && VIEWS.includes(params.get('view')) ? params.get('view') : 'chase',
     zoom: params.has('zoom') ? clamp(+params.get('zoom') || 0, 0, 3) : 1,
-    ways: [], buildings: [], land: [], ground: params.get('ground') !== '0', destExtra: [], found: false, lastAcc: 0, verified: false, verifiedOnce: false, readyShown: false, mapTotal: 0, mapHave: 0, mapErr: '', mapBusy: false, mapMissing: 0, pre: null, viewCell: '',
+    ways: [], buildings: [], land: [], ground: params.get('ground') !== '0', destExtra: [], flip: false, cOff: 0, cRaw: null, cKind: null, cAligned: false, dirCheck: null, found: false, lastAcc: 0, verified: false, verifiedOnce: false, readyShown: false, mapTotal: 0, mapHave: 0, mapErr: '', mapBusy: false, mapMissing: 0, pre: null, viewCell: '',
     route: null, dest: null, snapSeg: 0, snap: null, prog: null, offCount: 0, spoken: -1,
     q: params.has('q') ? clamp(+params.get('q') || 0, 0, 2) : 2, qForced: params.has('q'), ms: 0, fps: 0, est: null,
     permState: '', lastErr: '', fixCount: 0, hint: null, geoStart: performance.now(), manual: false, geoErr: '', pendingDest: null, muted: false, toast: '', toastUntil: 0, sim: null, lastFix: 0,
@@ -158,12 +158,26 @@
       }).catch(() => {});
     }
   }
+  // Head direction. Three things can differ between devices: (1) which way the angle counts (the glasses may turn
+  // out reversed), (2) whether it is a real compass (absolute) or only relative to where it started, (3) a constant
+  // offset. S.flip fixes (1), S.cOff (alignment) fixes (2) and (3): true heading = sensor + offset.
+  function setFlip(v) {
+    S.flip = !!v; try { localStorage.setItem('walk.flip', v ? '1' : '0'); } catch (e) { /* private mode */ }
+    S.cRaw = null; S.compass = null; if (S.cKind === 'abs') { S.cOff = 0; S.cAligned = true; } else S.cAligned = false;
+  }
   function startCompass() {
+    try { S.flip = localStorage.getItem('walk.flip') === '1'; } catch (e) { /* ignore */ }
     const handler = (e) => {
-      let h = null;
-      if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
-      else if (e.absolute && typeof e.alpha === 'number') h = (360 - e.alpha) % 360;
-      if (h !== null) S.compass = S.compass === null ? h : N.lerpAngle(S.compass, h, 0.3); // damp sensor jitter
+      let h = null, kind = null;
+      if (typeof e.webkitCompassHeading === 'number') { h = e.webkitCompassHeading; kind = 'abs'; }
+      else if (typeof e.alpha === 'number') { h = (360 - e.alpha) % 360; kind = e.absolute ? 'abs' : 'rel'; }
+      if (h === null) return;
+      if (kind === 'rel' && S.cKind === 'abs') return; // a real compass wins over a relative one
+      if (kind === 'abs' && S.cKind !== 'abs') { S.cKind = 'abs'; S.cOff = 0; S.cAligned = true; S.cRaw = null; }
+      if (S.cKind === null) { S.cKind = kind; S.cAligned = kind === 'abs'; }
+      if (S.flip) h = (360 - h) % 360;
+      S.cRaw = S.cRaw === null ? h : N.lerpAngle(S.cRaw, h, 0.3); // damp sensor jitter
+      S.compass = S.cAligned ? (S.cRaw + S.cOff + 360) % 360 : null; // usable only once we know which way it points
     };
     window.addEventListener('deviceorientationabsolute', handler, true);
     window.addEventListener('deviceorientation', handler, true);
@@ -486,6 +500,19 @@
     const st = statusInfo(now);
     if (st.allGood && !S.readyShown) { S.readyShown = true; toast('All set ✓ location verified · map ready', 4000); }
     if (!st.allGood && S.readyShown && !st.gps.ok) S.readyShown = false; // announce again after a loss
+  }
+  // While you walk, your direction of travel tells us which way the head sensor points: use it to align a relative
+  // sensor the first time, then nudge slowly (compass drift, magnetic declination). Ignored when you glance sideways.
+  function calibrateCompass(now, dt) {
+    const e = E.at(now / 1000); if (!e || e.speed < 1.0 || S.cRaw === null) return;
+    const course = N.bearing(e.vx, e.vy);
+    if (!S.cAligned) { S.cOff = (course - S.cRaw + 360) % 360; S.cAligned = true; S.compass = (S.cRaw + S.cOff + 360) % 360; return; }
+    const d = N.angleDiff((S.cRaw + S.cOff + 360) % 360, course);
+    if (Math.abs(d) < 45) {
+      S.cOff = (S.cOff + d * Math.min(1, dt * 0.15) + 360) % 360;
+      if (S.cKind === 'abs') { const o = Math.max(-40, Math.min(40, N.angleDiff(0, S.cOff))); S.cOff = (o + 360) % 360; } // a real compass is only nudged
+      S.compass = (S.cRaw + S.cOff + 360) % 360;
+    }
   }
   // Every frame: dead-reckon from the filter, glide the dot toward it, and lock to the street when you're on it.
   function updatePose(now, dt) {
@@ -1032,6 +1059,13 @@
     }
     if (S.pos && performance.now() - S.lastFix > 10000 && !S.sim) text('GPS signal lost', W / 2, H * 0.3, 26 * K, '#ff6b6b', 'center');
     drawStatus(now);
+    if (S.dirCheck) { // big instruction while the guided check runs
+      const left = Math.max(0, 6 - (now - S.dirCheck.t0) / 1000);
+      ctx.fillStyle = '#000'; ctx.fillRect(0, H * 0.28, W, H * 0.34);
+      text('Turn your head RIGHT  →', W / 2, H * 0.42, 34 * K, '#19e0ff', 'center');
+      text(`slowly, about a quarter turn · ${Math.ceil(left)} s`, W / 2, H * 0.5, 20 * K, '#f2fbff', 'center');
+      text(`sensor moved ${Math.round(S.dirCheck.sum)}°`, W / 2, H * 0.57, 18 * K, '#8fb0bb', 'center');
+    }
     if (S.toast && now < S.toastUntil) {
       ctx.font = `700 ${22 * K}px system-ui`; const tw = Math.min(W - 30, ctx.measureText(S.toast).width + 36 * K);
       ctx.fillStyle = 'rgba(10,20,26,.92)'; roundRect(W / 2 - tw / 2, H * 0.67, tw, 46 * K, 14 * K); ctx.fill();
@@ -1045,7 +1079,7 @@
     requestAnimationFrame(loop);
     const dt = clamp((now - (lastT || now - 16)) / 1000, 0.001, 0.1); lastT = now;
     if (S.sim) stepSim(now);
-    updatePose(now, dt); updateReadiness(now);
+    updatePose(now, dt); updateReadiness(now); calibrateCompass(now, dt); tickDirCheck(now);
     const tgt = headingTarget();
     if (!S.headingInit) { S.heading = tgt; S.headingInit = true; }
     else S.heading = N.lerpAngle(S.heading, tgt, 1 - Math.exp(-dt / 0.15));
@@ -1068,6 +1102,41 @@
     W = window.innerWidth; H = window.innerHeight; K = Math.min(W, H) / 600;
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   }
+
+  // ---------------------------------------------------------------- Direction screen: check / flip / align the head sensor
+  const dirp = $('dir'); let dirTimer = null;
+  function dirInfoText() {
+    if (S.cKind === null) return 'No head-direction data from this device yet. If moving your head changes nothing on the map, the view follows only your walking direction.';
+    return `Sensor: ${S.cKind === 'abs' ? 'compass (absolute)' : 'relative only (no north)'} · raw ${S.cRaw === null ? '–' : Math.round(S.cRaw) + '°'}\nView heading: ${Math.round(S.heading)}° · ${S.cAligned ? 'aligned ✓' : 'NOT aligned yet: walk a few steps, or look along the route and tap Align'}\nTurn direction: ${S.flip ? 'flipped' : 'normal'}`;
+  }
+  function openDir() { dirp.classList.add('open'); $('dirMsg').textContent = ''; $('bDirFlip').textContent = 'Turn direction: ' + (S.flip ? 'flipped' : 'normal'); $('dirInfo').textContent = dirInfoText(); clearInterval(dirTimer); dirTimer = setInterval(() => { $('dirInfo').textContent = dirInfoText(); }, 250); setTimeout(() => $('bDirCheck').focus(), 50); }
+  function closeDir() { dirp.classList.remove('open'); clearInterval(dirTimer); }
+  function tickDirCheck(now) { // the guided check: you turn your head RIGHT; the sensor's reading must go UP
+    const c = S.dirCheck; if (!c) return;
+    if (S.cRaw !== null) { c.sum += N.angleDiff(c.last, S.cRaw); c.last = S.cRaw; }
+    if (now - c.t0 < 6000) return;
+    S.dirCheck = null;
+    if (c.sum > 15) toast('Turn direction is correct ✓', 4500);
+    else if (c.sum < -15) { setFlip(!S.flip); toast('It was reversed. Fixed. Turn right again to confirm.', 5500); }
+    else toast('No head turn detected. Try again and turn further.', 4500);
+  }
+  function alignTarget() { // the direction "straight along the route" (or the way you are walking)
+    if (S.route && S.snap) { const p = S.route.pts, i = S.snap.seg; return N.bearing(p[i + 1].x - p[i].x, p[i + 1].y - p[i].y); }
+    const e = E.at(performance.now() / 1000); return e && e.speed > 0.5 ? N.bearing(e.vx, e.vy) : null;
+  }
+  $('bDir').onclick = openDir; $('bDirClose').onclick = closeDir;
+  $('bDirFlip').onclick = () => { setFlip(!S.flip); $('bDirFlip').textContent = 'Turn direction: ' + (S.flip ? 'flipped' : 'normal'); $('dirMsg').textContent = 'Flipped. Turn your head right: the route should slide LEFT toward the middle of your view.'; };
+  $('bDirCheck').onclick = () => {
+    if (S.cRaw === null) { $('dirMsg').textContent = 'No head-direction data from this device yet, so there is nothing to check. Move your head and try again.'; return; }
+    closeDir(); tb.classList.add('hide'); S.dirCheck = { t0: performance.now(), last: S.cRaw, sum: 0 };
+  };
+  $('bDirAlign').onclick = () => {
+    const t = alignTarget();
+    if (S.cRaw === null) { $('dirMsg').textContent = 'No head-direction data yet.'; return; }
+    if (t === null) { $('dirMsg').textContent = 'Needs a route (or a few steps of walking) to know which way is “along the route”.'; return; }
+    S.cOff = (t - S.cRaw + 720) % 360; S.cAligned = true; S.compass = (S.cRaw + S.cOff + 360) % 360;
+    $('dirMsg').textContent = 'Aligned. The map now matches the direction you are looking.';
+  };
 
   // ---------------------------------------------------------------- Maps screen: download, see and delete saved areas
   const maps = $('maps');
@@ -1193,6 +1262,7 @@
   });
   canvas.addEventListener('wheel', (e) => { zoom(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   window.addEventListener('keydown', (e) => {
+    if (dirp.classList.contains('open')) { if (e.key === 'Escape') closeDir(); return; }
     if (maps.classList.contains('open')) { if (e.key === 'Escape') closeMaps(); return; }
     if (search.classList.contains('open')) { if (e.key === 'Escape') closeSearch(); return; }
     const k = e.key;
@@ -1221,5 +1291,5 @@
     if (!isNaN(pl) && !isNaN(pn)) setManualLocation(pl, pn); // e.g. ?lat=37.7749&lon=-122.4194
   }
   requestAnimationFrame(loop);
-  window.__walk = { S, Nav: N, onFix, draw, statusInfo }; // handy for debugging in the console
+  window.__walk = { S, Nav: N, onFix, draw, statusInfo, setFlip }; // handy for debugging in the console
 })();
