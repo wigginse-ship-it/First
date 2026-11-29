@@ -828,7 +828,8 @@
     else {
       const secs = Math.round((performance.now() - S.geoStart) / 1000);
       text(S.geoErr || `Finding you… ${secs} s`, W / 2, H * 0.52, 24 * K, S.geoErr ? '#ff9d6b' : '#8fb0bb', 'center', W - 40 * K);
-      text(secs >= 6 || S.geoErr ? 'Tap to tell me where you are' : 'Tap to search or set your location', W / 2, H * 0.6, 24 * K, '#19e0ff', 'center');
+      if (/denied/.test(S.geoErr)) text('Allow location for this app, then tap to retry', W / 2, H * 0.6, 22 * K, '#19e0ff', 'center', W - 30 * K);
+      else text(secs >= 6 || S.geoErr ? 'Tap to retry, or set your location' : 'Tap to search or set your location', W / 2, H * 0.6, 24 * K, '#19e0ff', 'center', W - 30 * K);
     }
     if (!S.pos && (S.geoErr || performance.now() - S.geoStart > 6000)) { // what the browser says, so a failure can be diagnosed
       const api = navigator.geolocation ? 'yes' : 'NO', sec = window.isSecureContext ? 'yes' : 'NO';
@@ -897,12 +898,19 @@
   function updateButtons() { $('bGround').textContent = S.ground ? 'Ground on' : 'Ground off'; $('bGround').classList.toggle('on', S.ground); $('bMute').textContent = S.muted ? 'Voice off' : 'Voice on'; $('bMute').classList.toggle('on', !S.muted); }
   function cycleView() { S.view = VIEWS[(VIEWS.indexOf(S.view) + 1) % VIEWS.length]; toast({ chase: 'Ahead view', turn: 'Turn-by-turn', overhead: 'Overhead — heading up', overview: 'Whole route' }[S.view], 1500); }
   function zoom(dir) { S.zoom = clamp(S.zoom + dir, 0, 3); if (S.view === 'turn' || S.view === 'overview') S.view = 'overhead'; }
+  // Ask for location again (throttled). Called from a tap so the browser/web view treats it as user-initiated.
+  let lastRetry = 0;
+  function retryLocation(auto) {
+    if (S.sim || DEMO || (auto && performance.now() - lastRetry < 4000)) return;
+    lastRetry = performance.now(); S.geoErr = ''; S.lastErr = ''; startGeolocation();
+  }
   let mode = 'dest'; // 'dest' = where to?  'loc' = where am I?
   function setMode(m) {
     mode = m;
     $('title').textContent = m === 'loc' ? 'Where are you now?' : 'Where to?';
     $('q').placeholder = m === 'loc' ? 'Address, place, or lat, lon' : 'Place or address (searches near you first)';
     $('bLoc').textContent = m === 'loc' ? 'Back to destination' : 'Set my location';
+    $('bRetry').style.display = m === 'loc' && !S.pos ? '' : 'none';
   }
   function openSearch(m) {
     setMode(m || (S.pos ? 'dest' : 'loc'));
@@ -912,6 +920,7 @@
   }
   function closeSearch() { search.classList.remove('open'); $('q').blur(); }
 
+  $('bRetry').onclick = () => { retryLocation(false); $('msg').textContent = 'Asked for your location again. If a prompt appears, tap Allow. Still denied? Allow location for the Meta app in your phone settings (choose While Using or Always), then tap here again.'; };
   $('bLoc').onclick = () => { setMode(mode === 'loc' ? 'dest' : 'loc'); $('results').innerHTML = ''; $('q').focus(); };
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -961,7 +970,10 @@
   canvas.addEventListener('pointerdown', () => { downAt = performance.now(); pressTimer = setTimeout(showToolbar, 550); });
   canvas.addEventListener('pointerup', () => {
     clearTimeout(pressTimer);
-    if (performance.now() - downAt < 550) { if (!S.route) openSearch(); else cycleView(); }
+    if (performance.now() - downAt < 550) {
+      if (!S.pos) retryLocation(true); // tapping the start screen while we have no fix asks the phone again
+      if (!S.route) openSearch(); else cycleView();
+    }
   });
   canvas.addEventListener('wheel', (e) => { zoom(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   window.addEventListener('keydown', (e) => {
