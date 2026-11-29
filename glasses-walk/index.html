@@ -28,6 +28,7 @@
   #results { display:flex; flex-direction:column; gap:8px; }
   #results button { text-align:left; font-weight:500; font-size:.9em; }
   #results small { display:block; color:var(--dim); font-weight:500; font-size:.8em; margin-top:2px; }
+  #mapsMsg { white-space:pre-line; }
   .note { color:var(--dim); font-weight:500; font-size:.9em; }
   #msg { color:var(--dim); font-weight:500; font-size:.9em; }
 </style>
@@ -62,6 +63,7 @@
   <button id="bMapHere" type="button">Download around me (2 km)</button>
   <button id="bMapBig" type="button">Download a bigger area (3 km)</button>
   <button id="bMapRoute" type="button">Download my whole route</button>
+  <button id="bMapTest" type="button">Test map servers</button>
   <button id="bMapDel" type="button">Delete saved maps</button>
   <div id="mapsMsg" class="note"></div>
   <button id="bMapClose" type="button">Close</button>

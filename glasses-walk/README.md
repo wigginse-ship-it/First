@@ -35,6 +35,13 @@ Real mode (no `?demo`) needs location permission and an HTTPS origin.
 - **Accuracy-aware:** rerouting and "head back to the route" thresholds widen when GPS is poor; the accuracy circle is drawn on the ground; the footer shows `GPS ±N ft`; turn prompts come earlier when you walk faster or the fix is poor.
 - **Fast start:** asks for a quick coarse fix (cached / Wi-Fi / cell) *and* precise GPS at the same time, so something shows within about a second and sharpens to full accuracy when the satellites lock; remembers your last area for search; loads a small patch of map first, then the full area. The start screen shows live status ("Finding you… 4 s"), then a green "Location found ✓ ±26 ft" (and a toast, and "GPS locked" when a rough fix sharpens).
 
+## Is everything good? (status row)
+A row at the bottom of every screen shows two dots, so you never have to guess:
+- **GPS:** green `GPS ✓ ±26 ft` = a live, recent, accurate fix (the app announces "Location verified ✓" the moment that is true); amber `GPS rough` = a rough fix still sharpening; amber `Locating… · last area` = no live fix yet, only the remembered area (search uses it, so distances can look right even before GPS has answered); red = denied / timed out / lost; blue = location you set by hand.
+- **Map:** green `Map ✓` when every cell around you is loaded, amber `Map 4/9` while loading, red `Map ✗` with the reason in the orange note above it.
+- When both are green you get a one-time **"All set ✓ location verified · map ready"**. A small `v11-29.4` tag on the start screen shows which build is running (the glasses may cache an old one).
+- Maps screen → **Test map servers** tries each map server from the device and shows which answer.
+
 ## Offline maps (downloaded once, kept on the device)
 - The map is cut into 600 m cells. Each cell is downloaded once, saved on the device (IndexedDB, 30 days) and read back instantly next time, even with no signal. Roads shared between cells are counted once.
 - **Preloading:** when you pick a destination the app saves every cell along the whole route in the background ("Saving map along the route… 7/15"); when it opens, it warms the area you were last in before GPS has answered; the cells around you load first.

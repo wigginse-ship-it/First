@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   const N = window.Nav;
+  const BUILD = '11-29.4'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
   const params = new URLSearchParams(location.search);
   const DEMO = params.has('demo');
   const UNITS = params.get('units') || (/^en-(US|LR|MM)/i.test(navigator.language || '') ? 'imperial' : 'metric');
@@ -19,7 +20,7 @@
     heading: 0, headingInit: false,
     view: params.get('view') && VIEWS.includes(params.get('view')) ? params.get('view') : 'chase',
     zoom: params.has('zoom') ? clamp(+params.get('zoom') || 0, 0, 3) : 1,
-    ways: [], buildings: [], land: [], ground: params.get('ground') !== '0', destExtra: [], found: false, lastAcc: 0, mapErr: '', mapBusy: false, mapMissing: 0, pre: null, viewCell: '',
+    ways: [], buildings: [], land: [], ground: params.get('ground') !== '0', destExtra: [], found: false, lastAcc: 0, verified: false, verifiedOnce: false, readyShown: false, mapTotal: 0, mapHave: 0, mapErr: '', mapBusy: false, mapMissing: 0, pre: null, viewCell: '',
     route: null, dest: null, snapSeg: 0, snap: null, prog: null, offCount: 0, spoken: -1,
     q: params.has('q') ? clamp(+params.get('q') || 0, 0, 2) : 2, qForced: params.has('q'), ms: 0, fps: 0, est: null,
     permState: '', lastErr: '', fixCount: 0, hint: null, geoStart: performance.now(), manual: false, geoErr: '', pendingDest: null, muted: false, toast: '', toastUntil: 0, sim: null, lastFix: 0,
@@ -81,8 +82,7 @@
     S.est = { x: e.x, y: e.y };
     if (!manual) { // tell the person it worked, and again when a rough fix sharpens into real GPS
       const a = acc || 0, fmt = UNITS === 'metric' ? Math.round(a) + ' m' : Math.round(a * 3.28084) + ' ft';
-      if (!S.found) { S.found = true; toast(a > 50 ? `Location found (rough, ±${fmt}) · sharpening…` : `Location found · ±${fmt}`, 4000); }
-      else if (S.lastAcc > 60 && a <= 30) toast(`GPS locked · ±${fmt}`, 3500);
+      if (!S.found) { S.found = true; if (a > 50) toast(`Rough location (±${fmt}) · sharpening…`, 3500); }
     }
     S.lastAcc = acc || 0;
     if (typeof speed === 'number' && !isNaN(speed)) S.speed = speed;
@@ -226,13 +226,15 @@
 
   // small on-device store; if the web view blocks IndexedDB we simply run from memory
   let idb = null;
-  const idbReady = new Promise((res) => {
+  const sleep = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
+  // Some web views never answer indexedDB.open: don't wait for it (that would stall the map for ever)
+  const idbReady = Promise.race([new Promise((res) => {
     try { const r = indexedDB.open('walk-map', 1); r.onupgradeneeded = () => r.result.createObjectStore('cells'); r.onsuccess = () => res((idb = r.result)); r.onerror = r.onblocked = () => res(null); } catch (e) { res(null); }
-  });
-  const idbGet = async (k) => { await idbReady; return idb ? new Promise((res) => { try { const q = idb.transaction('cells').objectStore('cells').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } }) : null; };
+  }), sleep(2000, null)]);
+  const idbGet = async (k) => { await idbReady; return idb ? Promise.race([new Promise((res) => { try { const q = idb.transaction('cells').objectStore('cells').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } }), sleep(2000, null)]) : null; };
   const idbPut = async (k, v) => { await idbReady; if (idb) try { idb.transaction('cells', 'readwrite').objectStore('cells').put(v, k); } catch (e) { /* full or blocked: fine */ } };
 
-  const CELL_M = 600, DLAT = CELL_M / 110540, CELLS = new Map(), failedUntil = new Map();
+  const CELL_M = 600, DLAT = CELL_M / 110540, CELLS = new Map(), failedUntil = new Map(), failCount = new Map();
   const dlonOf = (gy) => CELL_M / (111320 * Math.cos(((gy + 0.5) * DLAT * Math.PI) / 180));
   const cellKey = (lat, lon) => { const gy = Math.floor(lat / DLAT); return gy + ':' + Math.floor(lon / dlonOf(gy)); };
   function ringKeys(lat, lon, n = 1) { // the cell holding (lat, lon) first, then the cells within n steps of it
@@ -270,8 +272,8 @@
     if (!st) {
       if ((failedUntil.get(key) || 0) > Date.now()) return null;
       await netSlot();
-      try { st = parseCell(await overpass(cellQuery(key), 30000)); idbPut(key, st); failedUntil.delete(key); }
-      catch (e) { failedUntil.set(key, Date.now() + 10000); return null; }
+      try { st = parseCell(await overpass(cellQuery(key), 30000)); idbPut(key, st); failedUntil.delete(key); failCount.delete(key); }
+      catch (e) { const n = (failCount.get(key) || 0) + 1; failCount.set(key, n); failedUntil.set(key, Date.now() + Math.min(10000 * 2 ** (n - 1), 300000)); return null; } // 10 s, 20 s, 40 s ... up to 5 min
       finally { netDone(); }
     }
     if (!mem) return st;
@@ -280,6 +282,7 @@
   function rebuildView() { // what is drawn: the 3 x 3 cells around you, shared roads/buildings counted once
     if (!S.pos) return;
     const ways = new Map(), blds = new Map(), land = new Map(), ring = ringKeys(S.pos.lat, S.pos.lon);
+    S.mapTotal = ring.length; S.mapHave = ring.filter((k) => CELLS.has(k)).length;
     for (const k of ring) { const c = CELLS.get(k); if (!c) continue; for (const w of c.ways) ways.set(w.id, w); for (const b of c.blds) blds.set(b.id, b); for (const l of c.land) land.set(l.id, l); }
     const near = (o) => Math.hypot(o.c.x - S.pos.x, o.c.y - S.pos.y), cap = (m, n) => { const a = [...m.values()]; return a.length > n ? a.sort((p, q) => near(p) - near(q)).slice(0, n) : a; };
     S.ways = [...ways.values()]; S.buildings = cap(blds, 2500); S.land = cap(land, 600);
@@ -290,7 +293,7 @@
   async function ensureMap() { // called on every fix; cheap when nothing is missing
     if (DEMO || !S.pos) return;
     const ring = ringKeys(S.pos.lat, S.pos.lon), need = ring.filter((k) => !CELLS.has(k));
-    if (!need.length) { if (S.viewCell !== ring[0]) { S.viewCell = ring[0]; rebuildView(); } S.mapMissing = 0; return; }
+    if (!need.length) { if (S.viewCell !== ring[0]) { S.viewCell = ring[0]; rebuildView(); } S.mapMissing = 0; S.mapTotal = ring.length; S.mapHave = ring.length; return; }
     if (ensuring || need.every((k) => (failedUntil.get(k) || 0) > Date.now())) return;
     ensuring = true; S.mapBusy = true;
     try { await Promise.all(need.map(async (k) => { if (await loadCell(k)) rebuildView(); })); } finally { ensuring = false; S.mapBusy = false; }
@@ -453,6 +456,36 @@
       const d = N.formatDist(p.toManeuver, UNITS);
       speak(`In ${d.v} ${({ ft: 'feet', mi: 'miles', m: 'metres', km: 'kilometres' })[d.u]}, ${instrText(p.next)}`);
     }
+  }
+  // ---- is everything good? One source of truth for the status row, the start screen and the "all set" message.
+  const fmtAcc = (a) => (UNITS === 'metric' ? Math.round(a) + ' m' : Math.round(a * 3.28084) + ' ft');
+  function statusInfo(now) {
+    const G = '#7dffb0', A = '#ffd650', R = '#ff8a6b', B = '#6bb8ff', X = '#8fb0bb', out = {};
+    if (S.sim || DEMO) out.gps = { c: G, t: 'GPS demo', ok: true };
+    else if (S.manual && S.pos) out.gps = { c: B, t: 'Location set by you', ok: true };
+    else if (!S.pos) out.gps = S.geoErr ? { c: R, t: /denied/.test(S.geoErr) ? 'GPS denied' : /timed/.test(S.geoErr) ? 'GPS timed out' : 'GPS unavailable' } : { c: A, t: `Locating… ${Math.round((now - S.geoStart) / 1000)} s${S.hint ? ' · last area' : ''}` };
+    else if (now - S.lastFix > 8000) out.gps = { c: R, t: 'GPS lost' };
+    else if (!S.verified) out.gps = { c: A, t: `GPS rough ±${fmtAcc(S.pos.acc || 0)}` };
+    else out.gps = { c: G, t: `GPS ✓ ±${fmtAcc(S.pos.acc || 0)}`, ok: true };
+    if (DEMO) out.map = { c: G, t: 'Map demo', ok: true };
+    else if (!S.pos) out.map = { c: X, t: 'Map –' };
+    else if (S.mapTotal && S.mapHave === S.mapTotal) out.map = { c: G, t: 'Map ✓', ok: true };
+    else if (S.mapErr && S.mapMissing) out.map = { c: R, t: `Map ✗ ${S.mapHave}/${S.mapTotal}` };
+    else out.map = { c: A, t: `Map ${S.mapHave}/${S.mapTotal || 9}` };
+    out.allGood = !!(out.gps.ok && out.map.ok);
+    return out;
+  }
+  function updateReadiness(now) { // announce when location is VERIFIED (not merely received) and when everything is ready
+    if (S.sim || DEMO || !S.pos) return;
+    const a = S.pos.acc || 0, age = now - S.lastFix;
+    // verified = a recent, accurate, live fix. Hysteresis stops it flapping around the threshold.
+    const v = !S.manual && (S.verified ? age < 8000 && a <= 80 : age < 6000 && a <= 50);
+    if (v && !S.verified) toast(S.verifiedOnce ? `GPS back ✓ ±${fmtAcc(a)}` : `Location verified ✓ ±${fmtAcc(a)}`, 3500), (S.verifiedOnce = true);
+    else if (!v && S.verified) toast('GPS signal lost', 3000);
+    S.verified = v;
+    const st = statusInfo(now);
+    if (st.allGood && !S.readyShown) { S.readyShown = true; toast('All set ✓ location verified · map ready', 4000); }
+    if (!st.allGood && S.readyShown && !st.gps.ok) S.readyShown = false; // announce again after a loss
   }
   // Every frame: dead-reckon from the filter, glide the dot toward it, and lock to the street when you're on it.
   function updatePose(now, dt) {
@@ -915,16 +948,11 @@
     const rem = N.formatDist(S.prog.remaining, UNITS);
     const eta = N.formatEta(S.route.duration * (S.prog.remaining / Math.max(1, S.route.total)));
     text(`${rem.v} ${rem.u} · ${eta}`, 16 * K, H - 16 * K, 24 * K, '#f2fbff');
-    if (S.pos && !S.sim) {
-      const a = S.pos.acc || 0, q = S.manual ? null : a, col = q === null ? '#8fb0bb' : a <= 10 ? '#7dffb0' : a <= 25 ? '#ffd650' : '#ff8a6b';
-      const lab = S.manual ? 'location set by you' : 'GPS ±' + (UNITS === 'metric' ? Math.round(a) + ' m' : Math.round(a * 3.28084) + ' ft');
-      text(lab, W / 2, H - 52 * K, 16 * K, col, 'center');
-    }
     if (S.mapBusy && !S.ways.length && !S.mapErr) text('Loading map…', W / 2, H * 0.4, 22 * K, '#8fb0bb', 'center');
-    if (S.pre) text(`Saving map ${S.pre.label || ''}… ${S.pre.done}/${S.pre.total}`, 12 * K, H - 74 * K, 15 * K, '#8fb0bb', 'left', W - 24 * K);
+    if (S.pre) text(`Saving map ${S.pre.label || ''}… ${S.pre.done}/${S.pre.total}`, 12 * K, H - 98 * K, 15 * K, '#8fb0bb', 'left', W - 24 * K);
     else if (S.mapErr && !DEMO && S.mapMissing) { // why the streets aren't showing
-      text(S.ways.length ? 'Part of the map is missing' : 'Streets not loaded yet', 12 * K, H - 74 * K, 15 * K, '#ffb36b', 'left', W - 24 * K);
-      text(S.mapErr, 12 * K, H - 56 * K, 13 * K, '#8fb0bb', 'left', W - 24 * K);
+      text(S.ways.length ? 'Part of the map is missing' : 'Streets not loaded yet', 12 * K, H - 98 * K, 15 * K, '#ffb36b', 'left', W - 24 * K);
+      text(S.mapErr, 12 * K, H - 80 * K, 13 * K, '#8fb0bb', 'left', W - 24 * K);
     }
     if (params.has('debug')) text(`${S.fps.toFixed(0)} fps · ${S.ms.toFixed(1)} ms · q${S.q}`, 12 * K, 150 * K, 16 * K, '#ffd650');
     text(S.view === 'overhead' ? `overhead ${S.zoom + 1}/4` : S.view, W - 16 * K, H - 16 * K, 20 * K, '#8fb0bb', 'right');
@@ -953,12 +981,15 @@
   function drawIdle() {
     if (S.pos) { const cam = makeCamera(); drawWorld(cam); drawUser(cam); } // the scene first, so the text sits on top of it
     text('Where to?', W / 2, H * 0.42, 48 * K, '#fff', 'center');
+    text('v' + BUILD, W - 10 * K, 22 * K, 12 * K, '#5d7882', 'right');
     if (S.pos) {
       const a = S.pos.acc || 0, fmt = UNITS === 'metric' ? Math.round(a) + ' m' : Math.round(a * 3.28084) + ' ft';
+      const st = statusInfo(performance.now());
       if (S.manual) text('Location set by you ✓', W / 2, H * 0.52, 26 * K, '#7dffb0', 'center');
-      else if (a > 50) text(`Location found (rough) · ±${fmt}`, W / 2, H * 0.52, 24 * K, '#ffd650', 'center');
-      else text(`Location found ✓ ±${fmt}`, W / 2, H * 0.52, 26 * K, '#7dffb0', 'center');
-      text('Tap or press Enter to search', W / 2, H * 0.6, 22 * K, '#8fb0bb', 'center');
+      else if (S.verified) text(`Location verified ✓ ±${fmt}`, W / 2, H * 0.52, 26 * K, '#7dffb0', 'center');
+      else if (a > 50) text(`Rough location · ±${fmt} · sharpening…`, W / 2, H * 0.52, 22 * K, '#ffd650', 'center', W - 30 * K);
+      else text('Checking your location…', W / 2, H * 0.52, 24 * K, '#ffd650', 'center');
+      text(st.allGood ? 'All set · tap to search' : 'Tap to search', W / 2, H * 0.6, 22 * K, st.allGood ? '#7dffb0' : '#8fb0bb', 'center');
     }
     else {
       const secs = Math.round((performance.now() - S.geoStart) / 1000);
@@ -975,6 +1006,18 @@
     if (S.mapBusy && !S.ways.length && !S.mapErr) text('Loading map…', W / 2, H * 0.68, 20 * K, '#8fb0bb', 'center');
   }
 
+  function drawStatus(now) { // two dots: location and map. Green = verified and good.
+    const st = statusInfo(now), size = 15 * K, y = H - 46 * K, gap = 22 * K;
+    ctx.font = `700 ${size}px system-ui`;
+    const items = [st.gps, st.map].map((it) => ({ it, w: ctx.measureText(it.t).width + 16 * K }));
+    const total = items.reduce((s2, x) => s2 + x.w, 0) + gap;
+    let x = W / 2 - total / 2;
+    for (const { it, w } of items) {
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; roundRect(x - 8 * K, y - size, w + 12 * K, size * 1.7, size); ctx.fill();
+      ctx.fillStyle = it.c; ctx.beginPath(); ctx.arc(x + 2 * K, y - size * 0.3, 4.5 * K, 0, 7); ctx.fill();
+      text(it.t, x + 12 * K, y, size, it.c, 'left'); x += w + gap;
+    }
+  }
   function draw(now) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -988,6 +1031,7 @@
       hudFooter();
     }
     if (S.pos && performance.now() - S.lastFix > 10000 && !S.sim) text('GPS signal lost', W / 2, H * 0.3, 26 * K, '#ff6b6b', 'center');
+    drawStatus(now);
     if (S.toast && now < S.toastUntil) {
       ctx.font = `700 ${22 * K}px system-ui`; const tw = Math.min(W - 30, ctx.measureText(S.toast).width + 36 * K);
       ctx.fillStyle = 'rgba(10,20,26,.92)'; roundRect(W / 2 - tw / 2, H * 0.67, tw, 46 * K, 14 * K); ctx.fill();
@@ -1001,7 +1045,7 @@
     requestAnimationFrame(loop);
     const dt = clamp((now - (lastT || now - 16)) / 1000, 0.001, 0.1); lastT = now;
     if (S.sim) stepSim(now);
-    updatePose(now, dt);
+    updatePose(now, dt); updateReadiness(now);
     const tgt = headingTarget();
     if (!S.headingInit) { S.heading = tgt; S.headingInit = true; }
     else S.heading = N.lerpAngle(S.heading, tgt, 1 - Math.exp(-dt / 0.15));
@@ -1041,6 +1085,19 @@
     $('mapsMsg').textContent = miss ? `Done, but ${miss} area${miss > 1 ? 's' : ''} failed (${S.mapErr || 'server busy'}). Tap again to retry.` : `Saved ${keys.length} areas. This part of the map now works offline.`;
     refreshMapStats();
   }
+  async function testMirrors() { // which map servers can this device actually reach?
+    const lines = ['Testing map servers…'], q = '[out:json][timeout:8];node(37.7749,-122.4194,37.775,-122.4193);out count;';
+    $('mapsMsg').textContent = lines.join('\n');
+    for (const u of OVERPASS) {
+      const t0 = performance.now(); let r;
+      try { await getJSON(u, { method: 'POST', body: 'data=' + encodeURIComponent(q) }, 9000); r = `✓ ${Math.round(performance.now() - t0)} ms`; }
+      catch (e) { r = '✗ ' + (e.name === 'AbortError' ? 'timed out' : e.message); }
+      lines.push(u.split('/')[2] + '  ' + r); $('mapsMsg').textContent = lines.join('\n');
+    }
+    lines.push(idb ? 'Saving on this device: available' : 'Saving on this device: NOT available (maps load as you go)');
+    $('mapsMsg').textContent = lines.join('\n');
+  }
+  $('bMapTest').onclick = testMirrors;
   $('bMaps').onclick = openMaps; $('bMapClose').onclick = closeMaps;
   $('bMapHere').onclick = () => (S.pos ? runDownload(ringKeys(S.pos.lat, S.pos.lon, 1), 'around you') : ($('mapsMsg').textContent = 'Waiting for your location first.'));
   $('bMapBig').onclick = () => (S.pos ? runDownload(ringKeys(S.pos.lat, S.pos.lon, 2), 'around you') : ($('mapsMsg').textContent = 'Waiting for your location first.'));
@@ -1090,10 +1147,10 @@
       if (mode === 'loc') { setManualLocation(ll.lat, ll.lon); closeSearch(); return; }
       return pick({ name: `${ll.lat}, ${ll.lon}`, lat: ll.lat, lon: ll.lon });
     }
-    $('msg').textContent = mode === 'dest' && S.pos ? 'Searching near you…' : 'Searching…';
+    $('msg').textContent = mode === 'dest' ? (S.pos ? 'Searching near you…' : S.hint ? 'Searching near your last known area (no live location yet)…' : 'Searching…') : 'Searching…';
     try {
       const rs = await geocode(q);
-      $('msg').textContent = rs.length ? (S.pos ? 'Nearest first' : '') : 'No matches — try adding the city.';
+      $('msg').textContent = rs.length ? (S.pos ? 'Nearest first' : S.hint ? 'Nearest to your LAST KNOWN area (live location not found yet)' : '') : 'No matches — try adding the city.';
       for (const r of rs) {
         const b = document.createElement('button'); b.type = 'button';
         const [first, ...rest] = r.name.split(',');
@@ -1164,5 +1221,5 @@
     if (!isNaN(pl) && !isNaN(pn)) setManualLocation(pl, pn); // e.g. ?lat=37.7749&lon=-122.4194
   }
   requestAnimationFrame(loop);
-  window.__walk = { S, Nav: N, onFix, draw }; // handy for debugging in the console
+  window.__walk = { S, Nav: N, onFix, draw, statusInfo }; // handy for debugging in the console
 })();
