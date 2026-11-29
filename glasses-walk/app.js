@@ -65,8 +65,7 @@
   function onFix(lat, lon, acc, heading, speed, manual, ageMs) {
     const wasManual = S.manual, age = (ageMs || 0) / 1000;
     if (!manual && age > 4) { // a cached fix: fine to start from, never better than what we already know
-      if (E.init) return;
-      acc = (acc || 50) + age * 1.5;
+      acc = (acc || 50) + Math.min(age * 1.5, 20000);
     }
     S.manual = !!manual; if (!manual) S.geoErr = '';
     if (ensureProj(lat, lon)) E.init = false; // map origin moved: start the filter afresh
@@ -83,7 +82,7 @@
     if (typeof heading === 'number' && !isNaN(heading) && S.speed > 0.8) S.gpsHeading = heading;
     updateProgress(true);
     maybeFetchWays();
-    if (S.pendingDest && !S.route) { const d = S.pendingDest; S.pendingDest = null; routeTo(d); }
+    if (S.pendingDest && !S.route && (S.manual || (acc || 0) <= 1500)) { const d = S.pendingDest; S.pendingDest = null; routeTo(d); }
   }
   // Last known position survives reloads, so search can favour the right area before GPS has locked.
   let lastSaved = 0;
@@ -107,20 +106,29 @@
   }
   // Cold GPS can take 30 s+. So ask three ways at once: a quick coarse fix (Wi-Fi / cell / cached) for an
   // immediate start, a precise GPS watch that refines it, and a coarse watch as a safety net.
-  let geoIds = [];
+  let geoIds = [], geoTimer = null, geoLastTs = 0;
   function startGeolocation() {
     if (!window.isSecureContext) S.geoErr = 'Location needs a secure (https) page';
     const geo = navigator.geolocation;
     if (!geo) { S.geoErr = 'This browser has no location sensor'; return; }
     geoIds.forEach((id) => geo.clearWatch(id)); geoIds = []; S.geoStart = performance.now();
+    clearTimeout(geoTimer); // no fix yet? ask again: a request that never answers may simply be stuck
+    const again = (ms) => { geoTimer = setTimeout(() => { if (!S.pos && !S.sim && !S.manual) { S.retries = (S.retries || 0) + 1; startGeolocation(); } }, ms); };
+    again(12000);
     let loId = null, hiBad = false, loBad = false;
     // `fresh`: the precise watch is asked with maximumAge 0, so its fixes are current by definition. Never judge
     // those by their timestamp: device and GPS clocks often disagree, and that must not look like "stale".
     const ok = (p, fresh) => {
       if (S.sim) return;
-      const c = p.coords; S.geoErr = ''; S.fixCount++;
-      let age = fresh === true ? 0 : Date.now() - p.timestamp;
-      if (age < 0 || age > 3600000) age = 0; // an implausible timestamp tells us nothing about age
+      const c = p.coords, ts = p.timestamp;
+      // A fix older than one we already used (a cached position replayed after a newer one) is dropped. This compares
+      // timestamps with each other, so it holds even when the device clock and GPS clock disagree.
+      if (typeof ts === 'number' && ts > 0) { if (ts < geoLastTs) return; geoLastTs = ts; }
+      S.geoErr = ''; S.fixCount++;
+      // Age only matters for the very first fix (it may be the phone's last known position, hours old): widen its
+      // accuracy so the next real fix replaces it outright.
+      let age = fresh === true || E.init ? 0 : Math.max(0, Date.now() - ts);
+      if (!isFinite(age)) age = 0;
       onFix(c.latitude, c.longitude, c.accuracy, c.heading, c.speed, false, age);
       if (c.accuracy <= 30 && loId !== null) { geo.clearWatch(loId); loId = null; } // GPS is good now: stop the coarse watch
     };
@@ -130,8 +138,8 @@
       if (hi) hiBad = true; else loBad = true;
       if (hiBad && loBad && !S.pos) S.geoErr = e.code === 3 ? 'Location timed out' : 'Location unavailable';
     };
-    geo.getCurrentPosition(ok, () => {}, { enableHighAccuracy: false, maximumAge: 600000, timeout: 4000 }); // instant if the phone has any idea
-    geoIds.push(geo.watchPosition((p) => ok(p, true), bad(true), { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 }));
+    geo.getCurrentPosition(ok, () => {}, { enableHighAccuracy: false, maximumAge: Infinity, timeout: 5000 }); // instant if the phone has ever known where it is
+    geoIds.push(geo.watchPosition((p) => ok(p, true), bad(true), { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }));
     loId = geo.watchPosition(ok, bad(false), { enableHighAccuracy: false, maximumAge: 120000, timeout: 15000 }); geoIds.push(loId);
     // learn about a permission change straight away instead of waiting for a timeout
     if (navigator.permissions && !startGeolocation.watching) {
@@ -251,6 +259,9 @@
     if (!S.manual && !S.sim && S.pos.acc > 60) { // coarse fix: give the GPS a few seconds to sharpen before planning from it
       toast('Sharpening your location…', 3000);
       for (const end = performance.now() + 6000; S.pos.acc > 60 && performance.now() < end;) await new Promise((r) => setTimeout(r, 250));
+      if (S.pos.acc > 1500) { // only a rough area so far: wait for a better fix rather than route from the wrong place
+        S.pendingDest = dest; toast('Only a rough location so far. Waiting for a better one, or tap to set it.', 5000); return false;
+      }
     }
     try {
       const url = `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${S.pos.lon},${S.pos.lat};${dest.lon},${dest.lat}?overview=full&geometries=geojson&steps=true`;
@@ -829,9 +840,10 @@
       const secs = Math.round((performance.now() - S.geoStart) / 1000);
       text(S.geoErr || `Finding you… ${secs} s`, W / 2, H * 0.52, 24 * K, S.geoErr ? '#ff9d6b' : '#8fb0bb', 'center', W - 40 * K);
       if (/denied/.test(S.geoErr)) text('Allow location for this app, then tap to retry', W / 2, H * 0.6, 22 * K, '#19e0ff', 'center', W - 30 * K);
+      else if (/timed out|unavailable/.test(S.geoErr)) text('Phone couldn\'t get a position · tap to retry or set it', W / 2, H * 0.6, 21 * K, '#19e0ff', 'center', W - 30 * K);
       else text(secs >= 6 || S.geoErr ? 'Tap to retry, or set your location' : 'Tap to search or set your location', W / 2, H * 0.6, 24 * K, '#19e0ff', 'center', W - 30 * K);
     }
-    if (!S.pos && (S.geoErr || performance.now() - S.geoStart > 6000)) { // what the browser says, so a failure can be diagnosed
+    if (!S.pos && (S.geoErr || performance.now() - S.geoStart > 4000)) { // what the browser says, so a failure can be diagnosed
       const api = navigator.geolocation ? 'yes' : 'NO', sec = window.isSecureContext ? 'yes' : 'NO';
       text(`location API: ${api} · https: ${sec} · permission: ${S.permState || 'unknown'}`, W / 2, H * 0.74, 14 * K, '#8fb0bb', 'center', W - 24 * K);
       text(S.lastErr || 'no response from the location sensor yet', W / 2, H * 0.79, 14 * K, '#8fb0bb', 'center', W - 24 * K);
