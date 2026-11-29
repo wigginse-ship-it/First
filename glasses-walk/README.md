@@ -52,7 +52,8 @@ A row at the bottom of every screen shows two dots, so you never have to guess:
 
 ## Offline maps (downloaded once, kept on the device)
 - The map is cut into 600 m cells. Each cell is downloaded once, saved on the device (IndexedDB, 30 days) and read back instantly next time, even with no signal. Roads shared between cells are counted once.
-- **Preloading:** when you pick a destination the app saves every cell along the whole route in the background ("Saving map along the route… 7/15"); when it opens, it warms the area you were last in before GPS has answered; the cells around you load first.
+- **Fast first picture:** a tiny request for just the streets within 250 m (and buildings within 120 m) goes first, so something is on screen in about a second; the 600 m cells then fill in around it.
+- **Preloading never slows what you're looking at:** the cells around you always download first; saving the route runs only when nothing you're looking at is waiting, one download at a time. It saves just the cells the route passes through (plus a neighbour only where the route comes within ~220 m of its edge), the first ~1.5 km at once, then tops up ahead of you as you walk. When the app opens it warms the area you were last in from the device (no downloads before it knows where you are). Each area is downloaded once even if asked for twice.
 - **Maps screen** (toolbar → **Maps**, or press `D`): download the area around you (2 km or 3 km), download your whole route, see what's saved (areas, size, age), delete it.
 - Downloads use several free public Overpass servers in turn and say why on screen when none answer. They're shared servers with fair-use limits, so downloads are spaced out (two at a time).
 - If the device blocks IndexedDB the app still works; maps just load as you go.
