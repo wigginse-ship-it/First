@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const N = window.Nav;
-  const BUILD = '11-29.6'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
+  const BUILD = '11-29.9'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
   const params = new URLSearchParams(location.search);
   const DEMO = params.has('demo');
   const UNITS = params.get('units') || (/^en-(US|LR|MM)/i.test(navigator.language || '') ? 'imperial' : 'metric');
@@ -49,6 +49,7 @@
     for (const w of S.ways) projectWay(w);
     for (const b of S.buildings.concat(S.destExtra, S.land)) projectWay(b);
     for (const c of CELLS.values()) for (const arr of [c.ways, c.blds, c.land]) arr.forEach(projectWay);
+    if (S.quick) for (const arr of [S.quick.ways, S.quick.blds]) arr.forEach(projectWay);
     findDestBuilding();
     if (S.route) { const raw = S.route.raw; S.route = N.buildRoute(raw, S.proj); S.route.raw = raw; S.snapSeg = 0; }
     if (S.pos) Object.assign(S.pos, S.proj.toXY(S.pos.lat, S.pos.lon));
@@ -238,9 +239,19 @@
     throw last;
   }
   // at most two downloads at once, spaced out: the servers are shared
-  let netActive = 0; const netWait = [];
-  const netSlot = () => new Promise((res) => { const go = () => (netActive < 2 ? (netActive++, res()) : netWait.push(go)); go(); });
-  const netDone = () => { netActive--; setTimeout(() => { const n = netWait.shift(); if (n) n(); }, 250); };
+  // Priorities: 0 = the instant street patch, 1 = the cells around you (and downloads you ask for), 2 = background saving
+  // along the route. Background saving only runs when nothing you are looking at is waiting or downloading.
+  let netActive = 0, netLive = 0, netBg = 0; const netWait = [];
+  const netSlot = (pri = 1) => new Promise((res) => { netWait.push({ pri, go: () => { netActive++; if (pri < 2) netLive++; else netBg++; res(); } }); netPump(); });
+  function netPump() {
+    netWait.sort((a, b) => a.pri - b.pri);
+    while (netWait.length && netActive < 2) {
+      const next = netWait[0];
+      if (next.pri === 2 && (netBg >= 1 || netLive > 0)) break; // background: one at a time, and only when you are not waiting on anything
+      netWait.shift(); next.go();
+    }
+  }
+  const netDone = (pri = 1) => { netActive--; if (pri < 2) netLive--; else netBg--; setTimeout(netPump, 150); };
 
   // small on-device store; if the web view blocks IndexedDB we simply run from memory
   let idb = null;
@@ -283,24 +294,48 @@
     return { t: st.t, ways: st.ways.map(mk), blds: st.blds.map(mk), land: st.land.map(mk) };
   }
   // memory -> device store -> network. mem=false: just make sure it is saved on the device.
-  async function loadCell(key, mem = true) {
-    if (CELLS.has(key)) return CELLS.get(key);
-    let st = await idbGet(key);
-    if (st && (st.v !== 1 || Date.now() - st.t > 30 * 864e5)) st = null;
-    if (!st) {
-      if ((failedUntil.get(key) || 0) > Date.now()) return null;
-      await netSlot();
-      try { st = parseCell(await overpass(cellQuery(key), 30000)); idbPut(key, st); failedUntil.delete(key); failCount.delete(key); }
+  const inflight = new Map(); // one download per cell, however many callers ask for it
+  function fetchStored(key, pri, netOk) {
+    if (inflight.has(key)) return inflight.get(key);
+    const p = (async () => {
+      let st = await idbGet(key);
+      if (st && (st.v !== 1 || Date.now() - st.t > 30 * 864e5)) st = null;
+      if (st) return st;
+      if (!netOk || (failedUntil.get(key) || 0) > Date.now()) return null;
+      await netSlot(pri);
+      try { st = parseCell(await overpass(cellQuery(key), 30000)); idbPut(key, st); failedUntil.delete(key); failCount.delete(key); return st; }
       catch (e) { const n = (failCount.get(key) || 0) + 1; failCount.set(key, n); failedUntil.set(key, Date.now() + Math.min(10000 * 2 ** (n - 1), 300000)); return null; } // 10 s, 20 s, 40 s ... up to 5 min
-      finally { netDone(); }
-    }
+      finally { netDone(pri); }
+    })().finally(() => inflight.delete(key));
+    inflight.set(key, p); return p;
+  }
+  // memory -> device store -> network. mem=false: just make sure it is saved on the device. netOk=false: device store only.
+  async function loadCell(key, mem = true, pri = 1, netOk = true) {
+    if (CELLS.has(key)) return CELLS.get(key);
+    const st = await fetchStored(key, pri, netOk);
+    if (!st) return null;
     if (!mem) return st;
+    if (CELLS.has(key)) return CELLS.get(key);
     const cell = hydrate(st); CELLS.set(key, cell); return cell;
+  }
+  // Instant first paint: before the first 600 m cell arrives, a tiny request for just the streets within 250 m (and buildings
+  // within 120 m) puts something on screen in a second or two. The proper cells then take over.
+  let quickBusy = false;
+  async function quickPatch() {
+    if (DEMO || quickBusy || !S.pos) return;
+    if (S.quick && Math.hypot(S.pos.x - S.quick.x, S.pos.y - S.quick.y) < 120) return;
+    quickBusy = true; const at = `${S.pos.lat.toFixed(5)},${S.pos.lon.toFixed(5)}`, px = S.pos.x, py = S.pos.y;
+    try {
+      await netSlot(0);
+      let j; try { j = await overpass(`[out:json][timeout:10];(way(around:250,${at})[highway][highway!~"^(motorway|motorway_link|proposed|construction|raceway)$"];way(around:120,${at})[building];);out geom;`, 12000); } finally { netDone(0); }
+      const q = hydrate(parseCell(j)); S.quick = { x: px, y: py, ways: q.ways, blds: q.blds }; rebuildView();
+    } catch (e) { /* the full cells follow anyway */ } finally { quickBusy = false; }
   }
   function rebuildView() { // what is drawn: the 3 x 3 cells around you, shared roads/buildings counted once
     if (!S.pos) return;
     const ways = new Map(), blds = new Map(), land = new Map(), ring = ringKeys(S.pos.lat, S.pos.lon);
     S.mapTotal = ring.length; S.mapHave = ring.filter((k) => CELLS.has(k)).length;
+    if (S.quick && Math.hypot(S.quick.x - S.pos.x, S.quick.y - S.pos.y) < 400) { for (const w of S.quick.ways) ways.set(w.id, w); for (const b of S.quick.blds) blds.set(b.id, b); } // the instant patch; real cells override it
     for (const k of ring) { const c = CELLS.get(k); if (!c) continue; for (const w of c.ways) ways.set(w.id, w); for (const b of c.blds) blds.set(b.id, b); for (const l of c.land) land.set(l.id, l); }
     const near = (o) => Math.hypot(o.c.x - S.pos.x, o.c.y - S.pos.y), cap = (m, n) => { const a = [...m.values()]; return a.length > n ? a.sort((p, q) => near(p) - near(q)).slice(0, n) : a; };
     S.ways = [...ways.values()]; S.buildings = cap(blds, 2500); S.land = cap(land, 600);
@@ -311,7 +346,8 @@
   async function ensureMap() { // called on every fix; cheap when nothing is missing
     if (DEMO || !S.pos) return;
     const ring = ringKeys(S.pos.lat, S.pos.lon), need = ring.filter((k) => !CELLS.has(k));
-    if (!need.length) { if (S.viewCell !== ring[0]) { S.viewCell = ring[0]; rebuildView(); } S.mapMissing = 0; S.mapTotal = ring.length; S.mapHave = ring.length; return; }
+    if (!need.length) { topUpRoute(); if (S.viewCell !== ring[0]) { S.viewCell = ring[0]; rebuildView(); } S.mapMissing = 0; S.mapTotal = ring.length; S.mapHave = ring.length; return; }
+    quickPatch(); topUpRoute();
     if (ensuring || need.every((k) => (failedUntil.get(k) || 0) > Date.now())) return;
     ensuring = true; S.mapBusy = true;
     try { await Promise.all(need.map(async (k) => { if (await loadCell(k)) rebuildView(); })); } finally { ensuring = false; S.mapBusy = false; }
@@ -319,36 +355,46 @@
     S.mapMissing = ringKeys(S.pos.lat, S.pos.lon).filter((k) => !CELLS.has(k)).length;
     if (!S.mapMissing) S.mapErr = '';
   }
-  // The cells along the route (the line is sampled every 150 m, not just at its corner points).
-  function routeKeys() {
-    const r = S.route, keys = [], seen = new Set(); let j = 0;
-    for (let a = 0; a <= r.total + 60; a += 150) {
+  // The cells the route passes through, plus a neighbour only where the route comes within ~220 m of its edge.
+  // (a0, a1) = the stretch of the route, in metres from its start; default is all of it.
+  function routeKeys(a0 = 0, a1 = Infinity) {
+    const r = S.route, keys = [], seen = new Set(), end = Math.min(a1, r.total + 60); let j = 0;
+    for (let a = a0; a <= end; a += 100) {
       const aa = Math.min(a, r.total);
       while (j < r.pts.length - 2 && r.cum[j + 1] < aa) j++;
       const A = r.pts[j], B = r.pts[Math.min(j + 1, r.pts.length - 1)], len = r.cum[Math.min(j + 1, r.cum.length - 1)] - r.cum[j] || 1, t = clamp((aa - r.cum[j]) / len, 0, 1);
-      const ll = S.proj.toLL(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t);
-      for (const k of ringKeys(ll.lat, ll.lon)) if (!seen.has(k)) { seen.add(k); keys.push(k); }
+      const ll = S.proj.toLL(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t), dLat = 220 / 110540, dLon = 220 / (111320 * Math.cos((ll.lat * Math.PI) / 180));
+      for (const [dy, dx] of [[0, 0], [dLat, 0], [-dLat, 0], [0, dLon], [0, -dLon]]) { const k = cellKey(ll.lat + dy, ll.lon + dx); if (!seen.has(k)) { seen.add(k); keys.push(k); } }
     }
     return keys.slice(0, 120);
   }
-  // Save cells onto the device (not into memory). One at a time so live loading keeps a free slot. Returns how many failed.
+  // Save cells onto the device (not into memory). One at a time. Returns how many failed (null = a newer download took over).
   let dlToken = 0;
-  async function downloadCells(keys, label, onProgress) {
+  async function downloadCells(keys, label, onProgress, pri = 1) {
     const token = ++dlToken; let missing = 0;
     S.pre = { done: 0, total: keys.length, label };
     for (const k of keys) {
-      if (token !== dlToken) return null; // a newer download took over
-      if (!CELLS.has(k) && !(await loadCell(k, false))) missing++;
+      if (token !== dlToken) return null;
+      if (!CELLS.has(k) && !(await loadCell(k, false, pri))) missing++;
       S.pre.done++; if (onProgress) onProgress(S.pre.done, S.pre.total);
     }
     S.pre = null; return missing;
   }
-  // As soon as there is a route, fetch everything along it so nothing downloads mid-walk.
-  async function preloadRoute() {
-    if (DEMO || !S.route || !S.proj) return;
-    const route = S.route, missing = await downloadCells(routeKeys(), 'along the route');
-    if (missing === null || route !== S.route) return;
-    toast(missing ? `Map saved along the route (${missing} area${missing > 1 ? 's' : ''} missing, will retry)` : 'Map saved for the whole route', 3500);
+  // As soon as there is a route, save the first ~1.5 km of it in the background (lowest priority: it never slows the map you
+  // are looking at); topUpRoute() keeps saving ahead of you as you walk.
+  const AHEAD = 1500; let preBusy = false;
+  async function preloadWindow(a0, a1) {
+    const route = S.route; preBusy = true;
+    try {
+      const missing = await downloadCells(routeKeys(a0, a1), 'for offline', null, 2);
+      if (missing === null || route !== S.route) return;
+      if (a0 === 0) toast(missing ? `Route map saved (${missing} area${missing > 1 ? 's' : ''} missing, will retry)` : a1 >= route.total ? 'Map saved for the whole route' : 'Map saved for the next 1.5 km', 3500);
+    } finally { preBusy = false; }
+  }
+  function preloadRoute() { if (DEMO || !S.route || !S.proj) return; S.preUntil = AHEAD; preloadWindow(0, AHEAD); }
+  function topUpRoute() {
+    if (DEMO || !S.route || !S.snap || preBusy || !S.preUntil || S.preUntil >= S.route.total || S.snap.along < S.preUntil - 1000) return;
+    const a0 = S.preUntil; S.preUntil += AHEAD; preloadWindow(a0, S.preUntil);
   }
   async function idbStats() {
     await idbReady; if (!idb) return null;
@@ -358,7 +404,7 @@
   async function warmLastArea() { // before GPS answers: bring the area you were last in into memory
     if (DEMO || !S.hint) return;
     ensureProj(S.hint.lat, S.hint.lon);
-    for (const k of ringKeys(S.hint.lat, S.hint.lon)) await loadCell(k);
+    for (const k of ringKeys(S.hint.lat, S.hint.lon)) await loadCell(k, true, 2, false); // from the device only; no downloads before we know where you are
   }
 
   // ---------------------------------------------------------------- search + routing
@@ -980,7 +1026,7 @@
     const eta = N.formatEta(S.route.duration * (S.prog.remaining / Math.max(1, S.route.total)));
     text(`${rem.v} ${rem.u} · ${eta}`, 16 * K, H - 16 * K, 24 * K, '#f2fbff');
     if (S.mapBusy && !S.ways.length && !S.mapErr) text('Loading map…', W / 2, H * 0.4, 22 * K, '#8fb0bb', 'center');
-    if (S.pre) text(`Saving map ${S.pre.label || ''}… ${S.pre.done}/${S.pre.total}`, 12 * K, H - 98 * K, 15 * K, '#8fb0bb', 'left', W - 24 * K);
+    if (S.pre) text(`Saving route map ${S.pre.label || ''} ${S.pre.done}/${S.pre.total} (you can start walking)`, 12 * K, H - 98 * K, 15 * K, '#8fb0bb', 'left', W - 24 * K);
     else if (S.mapErr && !DEMO && S.mapMissing) { // why the streets aren't showing
       text(S.ways.length ? 'Part of the map is missing' : 'Streets not loaded yet', 12 * K, H - 98 * K, 15 * K, '#ffb36b', 'left', W - 24 * K);
       text(S.mapErr, 12 * K, H - 80 * K, 13 * K, '#8fb0bb', 'left', W - 24 * K);
@@ -1174,7 +1220,7 @@
   $('bMaps').onclick = openMaps; $('bMapClose').onclick = closeMaps;
   $('bMapHere').onclick = () => (S.pos ? runDownload(ringKeys(S.pos.lat, S.pos.lon, 1), 'around you') : ($('mapsMsg').textContent = 'Waiting for your location first.'));
   $('bMapBig').onclick = () => (S.pos ? runDownload(ringKeys(S.pos.lat, S.pos.lon, 2), 'around you') : ($('mapsMsg').textContent = 'Waiting for your location first.'));
-  $('bMapRoute').onclick = () => { if (S.route) runDownload(routeKeys(), 'along the route'); };
+  $('bMapRoute').onclick = () => { if (S.route) runDownload(routeKeys(), 'for the whole route'); };
   $('bMapDel').onclick = async () => {
     await idbClear(); CELLS.clear(); failedUntil.clear(); S.ways = []; S.buildings = []; S.land = []; S.viewCell = '';
     $('mapsMsg').textContent = 'Saved maps deleted. They download again as needed.'; refreshMapStats(); ensureMap(); setTimeout(refreshMapStats, 3000); // the area around you is fetched again straight away
@@ -1295,5 +1341,5 @@
     if (!isNaN(pl) && !isNaN(pn)) setManualLocation(pl, pn); // e.g. ?lat=37.7749&lon=-122.4194
   }
   requestAnimationFrame(loop);
-  window.__walk = { S, Nav: N, onFix, draw, statusInfo, setFlip }; // handy for debugging in the console
+  window.__walk = { S, Nav: N, onFix, draw, statusInfo, routeKeys, ringKeys }; // handy for debugging in the console
 })();
