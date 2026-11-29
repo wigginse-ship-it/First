@@ -19,7 +19,7 @@
     heading: 0, headingInit: false,
     view: params.get('view') && VIEWS.includes(params.get('view')) ? params.get('view') : 'chase',
     zoom: params.has('zoom') ? clamp(+params.get('zoom') || 0, 0, 3) : 1,
-    ways: [], buildings: [], land: [], ground: params.get('ground') !== '0', destExtra: [], waysCenter: null, waysBusy: false,
+    ways: [], buildings: [], land: [], ground: params.get('ground') !== '0', destExtra: [], found: false, lastAcc: 0, mapErr: '', mapBusy: false, mapMissing: 0, pre: null, viewCell: '',
     route: null, dest: null, snapSeg: 0, snap: null, prog: null, offCount: 0, spoken: -1,
     q: params.has('q') ? clamp(+params.get('q') || 0, 0, 2) : 2, qForced: params.has('q'), ms: 0, fps: 0, est: null,
     permState: '', lastErr: '', fixCount: 0, hint: null, geoStart: performance.now(), manual: false, geoErr: '', pendingDest: null, muted: false, toast: '', toastUntil: 0, sim: null, lastFix: 0,
@@ -47,6 +47,7 @@
   function reproject() {
     for (const w of S.ways) projectWay(w);
     for (const b of S.buildings.concat(S.destExtra, S.land)) projectWay(b);
+    for (const c of CELLS.values()) for (const arr of [c.ways, c.blds, c.land]) arr.forEach(projectWay);
     findDestBuilding();
     if (S.route) { const raw = S.route.raw; S.route = N.buildRoute(raw, S.proj); S.route.raw = raw; S.snapSeg = 0; }
     if (S.pos) Object.assign(S.pos, S.proj.toXY(S.pos.lat, S.pos.lon));
@@ -78,10 +79,16 @@
     Object.assign(S.pos, { lat: ll.lat, lon: ll.lon, acc: acc || 0 });
     if (manual || first) { S.pos.x = e.x; S.pos.y = e.y; } // jump, don't glide
     S.est = { x: e.x, y: e.y };
+    if (!manual) { // tell the person it worked, and again when a rough fix sharpens into real GPS
+      const a = acc || 0, fmt = UNITS === 'metric' ? Math.round(a) + ' m' : Math.round(a * 3.28084) + ' ft';
+      if (!S.found) { S.found = true; toast(a > 50 ? `Location found (rough, ±${fmt}) · sharpening…` : `Location found · ±${fmt}`, 4000); }
+      else if (S.lastAcc > 60 && a <= 30) toast(`GPS locked · ±${fmt}`, 3500);
+    }
+    S.lastAcc = acc || 0;
     if (typeof speed === 'number' && !isNaN(speed)) S.speed = speed;
     if (typeof heading === 'number' && !isNaN(heading) && S.speed > 0.8) S.gpsHeading = heading;
     updateProgress(true);
-    maybeFetchWays();
+    ensureMap();
     if (S.pendingDest && !S.route && (S.manual || (acc || 0) <= 1500)) { const d = S.pendingDest; S.pendingDest = null; routeTo(d); }
   }
   // Last known position survives reloads, so search can favour the right area before GPS has locked.
@@ -192,40 +199,145 @@
     if (PATH_STYLE[hw]) return { path: true, w: PATH_STYLE[hw] };
     return { path: false, w: ROAD_STYLE[hw] || 6 };
   }
-  async function loadMap(lat, lon, roadR, bldR, landR, timeout) {
-    const at = `${lat.toFixed(5)},${lon.toFixed(5)}`;
-    let q = `[out:json][timeout:25];(way(around:${roadR},${at})[highway][highway!~"^(motorway|motorway_link|proposed|construction|raceway)$"];way(around:${bldR},${at})[building];`;
-    if (landR) q += `way(around:${landR},${at})[leisure~"^(park|garden|pitch|playground|recreation_ground|golf_course)$"];way(around:${landR},${at})[landuse~"^(grass|forest|meadow|recreation_ground|cemetery|village_green|orchard|allotments)$"];way(around:${landR},${at})[natural~"^(water|wood|scrub|grassland|wetland|beach)$"];way(around:${landR},${at})[amenity=parking];`;
-    q += ');out geom;';
-    const j = await getJSON('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q) }, timeout);
-    const ways = [], blds = [], land = [];
-    for (const e of j.elements) {
-      if (!e.geometry || e.geometry.length < (e.tags.building ? 4 : 2)) continue;
-      const ll = e.geometry.map((g) => ({ lat: g.lat, lon: g.lon }));
-      if (e.tags.building) {
-        const h = parseFloat(e.tags.height) || parseFloat(e.tags['building:levels']) * 3.2 || 9;
-        const b = { ll, h: clamp(h, 4, 80) }; projectWay(b); blds.push(b);
-      } else if (e.tags.highway) {
-        const w = { ll, name: e.tags.name || '', ...roadStyle(e.tags.highway) }; projectWay(w); ways.push(w);
-      } else if (e.geometry.length > 3) { // land cover polygon
-        const t = e.tags, kind = t.natural === 'water' || t.natural === 'wetland' ? 'water' : t.amenity === 'parking' ? 'parking' : t.natural === 'beach' ? 'sand' : 'green';
-        const l = { ll, kind }; projectWay(l); land.push(l);
-      }
+  // ---------------------------------------------------------------- map data: cached 600 m cells, preloaded
+  // The world is cut into fixed 600 m cells. Each cell is downloaded once, kept on the device (IndexedDB, 30 days)
+  // and read back instantly next time, even offline. We load the cells around you, warm the area you were last in
+  // before GPS answers, and as soon as a route exists we fetch every cell along it, so nothing downloads mid-walk.
+  const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+  let opIdx = 0;
+  // The free public Overpass servers are often busy or rate-limited: try several, remember the one that worked,
+  // and keep the reason for the screen when none do.
+  async function overpass(q, timeoutMs) {
+    let last;
+    for (let k = 0; k < OVERPASS.length; k++) {
+      const i = (opIdx + k) % OVERPASS.length, host = OVERPASS[i].split('/')[2];
+      try {
+        const j = await getJSON(OVERPASS[i], { method: 'POST', body: 'data=' + encodeURIComponent(q) }, timeoutMs);
+        if (j.remark && /error|timed out|out of memory/i.test(j.remark) && !(j.elements && j.elements.length)) throw new Error('server busy');
+        opIdx = i; return j;
+      } catch (e) { last = e; S.mapErr = `${host}: ${e.name === 'AbortError' ? 'timed out' : e.message}`; }
     }
-    return { ways, blds: blds.slice(0, 1800), land: land.slice(0, 500) };
+    throw last;
   }
-  async function maybeFetchWays() {
-    if (DEMO || S.waysBusy || !S.pos) return;
-    if (S.waysCenter && Math.hypot(S.pos.x - S.waysCenter.x, S.pos.y - S.waysCenter.y) < 120) return;
-    S.waysBusy = true;
-    const c = { x: S.pos.x, y: S.pos.y }, { lat, lon } = S.pos, apply = (m) => { S.ways = m.ways; S.buildings = m.blds; S.land = m.land; findDestBuilding(); };
-    try {
-      if (!S.ways.length) { // first load: a small patch right away so you see streets in a second or two
-        apply(await loadMap(lat, lon, 220, 140, 0, 12000)); S.waysCenter = c;
-      }
-      apply(await loadMap(lat, lon, 500, 300, 450, 30000)); S.waysCenter = c;
-    } catch (err) { toast('Map data unavailable — retrying'); if (!S.ways.length) S.waysCenter = null; setTimeout(() => (S.waysBusy = false), 8000); return; }
-    S.waysBusy = false;
+  // at most two downloads at once, spaced out: the servers are shared
+  let netActive = 0; const netWait = [];
+  const netSlot = () => new Promise((res) => { const go = () => (netActive < 2 ? (netActive++, res()) : netWait.push(go)); go(); });
+  const netDone = () => { netActive--; setTimeout(() => { const n = netWait.shift(); if (n) n(); }, 250); };
+
+  // small on-device store; if the web view blocks IndexedDB we simply run from memory
+  let idb = null;
+  const idbReady = new Promise((res) => {
+    try { const r = indexedDB.open('walk-map', 1); r.onupgradeneeded = () => r.result.createObjectStore('cells'); r.onsuccess = () => res((idb = r.result)); r.onerror = r.onblocked = () => res(null); } catch (e) { res(null); }
+  });
+  const idbGet = async (k) => { await idbReady; return idb ? new Promise((res) => { try { const q = idb.transaction('cells').objectStore('cells').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } }) : null; };
+  const idbPut = async (k, v) => { await idbReady; if (idb) try { idb.transaction('cells', 'readwrite').objectStore('cells').put(v, k); } catch (e) { /* full or blocked: fine */ } };
+
+  const CELL_M = 600, DLAT = CELL_M / 110540, CELLS = new Map(), failedUntil = new Map();
+  const dlonOf = (gy) => CELL_M / (111320 * Math.cos(((gy + 0.5) * DLAT * Math.PI) / 180));
+  const cellKey = (lat, lon) => { const gy = Math.floor(lat / DLAT); return gy + ':' + Math.floor(lon / dlonOf(gy)); };
+  function ringKeys(lat, lon, n = 1) { // the cell holding (lat, lon) first, then the cells within n steps of it
+    const dy = DLAT, dx = dlonOf(Math.floor(lat / DLAT)), keys = [cellKey(lat, lon)];
+    for (let oy = -n; oy <= n; oy++) for (let ox = -n; ox <= n; ox++) { if (!ox && !oy) continue; const k = cellKey(lat + oy * dy, lon + ox * dx); if (!keys.includes(k)) keys.push(k); }
+    return keys;
+  }
+  function cellQuery(key) {
+    const [gy, gx] = key.split(':').map(Number), dl = dlonOf(gy), bb = `(${(gy * DLAT).toFixed(6)},${(gx * dl).toFixed(6)},${((gy + 1) * DLAT).toFixed(6)},${((gx + 1) * dl).toFixed(6)})`;
+    return `[out:json][timeout:25];(way[${'highway][highway!~"^(motorway|motorway_link|proposed|construction|raceway)$"'}]${bb};way[building]${bb};way[leisure~"^(park|garden|pitch|playground|recreation_ground|golf_course)$"]${bb};way[landuse~"^(grass|forest|meadow|recreation_ground|cemetery|village_green|orchard|allotments)$"]${bb};way[natural~"^(water|wood|scrub|grassland|wetland|beach)$"]${bb};way[amenity=parking]${bb};);out geom;`;
+  }
+  const pack = (ll) => { const a = new Array(ll.length * 2); ll.forEach((p, i) => { a[2 * i] = +p.lat.toFixed(6); a[2 * i + 1] = +p.lon.toFixed(6); }); return a; };
+  const unpack = (a) => { const o = []; for (let i = 0; i < a.length; i += 2) o.push({ lat: a[i], lon: a[i + 1] }); return o; };
+  function parseCell(j) { // Overpass JSON -> compact stored form
+    const cell = { v: 1, t: Date.now(), ways: [], blds: [], land: [] };
+    for (const e of j.elements) {
+      if (!e.geometry || e.geometry.length < 2 || !e.tags) continue;
+      const p = pack(e.geometry.map((g) => ({ lat: g.lat, lon: g.lon }))), t = e.tags;
+      if (t.building) { if (e.geometry.length >= 4) cell.blds.push({ id: e.id, p, h: clamp(parseFloat(t.height) || parseFloat(t['building:levels']) * 3.2 || 9, 4, 80) }); }
+      else if (t.highway) cell.ways.push({ id: e.id, p, name: t.name || '', ...roadStyle(t.highway) });
+      else if (e.geometry.length > 3) cell.land.push({ id: e.id, p, kind: t.natural === 'water' || t.natural === 'wetland' ? 'water' : t.amenity === 'parking' ? 'parking' : t.natural === 'beach' ? 'sand' : 'green' });
+    }
+    cell.b = JSON.stringify(cell).length;
+    return cell;
+  }
+  function hydrate(st) { // stored form -> shapes the renderer draws (needs the map origin)
+    const mk = (o) => { const x = { ...o, ll: unpack(o.p) }; delete x.p; projectWay(x); return x; };
+    return { t: st.t, ways: st.ways.map(mk), blds: st.blds.map(mk), land: st.land.map(mk) };
+  }
+  // memory -> device store -> network. mem=false: just make sure it is saved on the device.
+  async function loadCell(key, mem = true) {
+    if (CELLS.has(key)) return CELLS.get(key);
+    let st = await idbGet(key);
+    if (st && (st.v !== 1 || Date.now() - st.t > 30 * 864e5)) st = null;
+    if (!st) {
+      if ((failedUntil.get(key) || 0) > Date.now()) return null;
+      await netSlot();
+      try { st = parseCell(await overpass(cellQuery(key), 30000)); idbPut(key, st); failedUntil.delete(key); }
+      catch (e) { failedUntil.set(key, Date.now() + 10000); return null; }
+      finally { netDone(); }
+    }
+    if (!mem) return st;
+    const cell = hydrate(st); CELLS.set(key, cell); return cell;
+  }
+  function rebuildView() { // what is drawn: the 3 x 3 cells around you, shared roads/buildings counted once
+    if (!S.pos) return;
+    const ways = new Map(), blds = new Map(), land = new Map(), ring = ringKeys(S.pos.lat, S.pos.lon);
+    for (const k of ring) { const c = CELLS.get(k); if (!c) continue; for (const w of c.ways) ways.set(w.id, w); for (const b of c.blds) blds.set(b.id, b); for (const l of c.land) land.set(l.id, l); }
+    const near = (o) => Math.hypot(o.c.x - S.pos.x, o.c.y - S.pos.y), cap = (m, n) => { const a = [...m.values()]; return a.length > n ? a.sort((p, q) => near(p) - near(q)).slice(0, n) : a; };
+    S.ways = [...ways.values()]; S.buildings = cap(blds, 2500); S.land = cap(land, 600);
+    if (CELLS.size > 30) for (const k of [...CELLS.keys()]) if (!ring.includes(k)) CELLS.delete(k);
+    findDestBuilding();
+  }
+  let ensuring = false;
+  async function ensureMap() { // called on every fix; cheap when nothing is missing
+    if (DEMO || !S.pos) return;
+    const ring = ringKeys(S.pos.lat, S.pos.lon), need = ring.filter((k) => !CELLS.has(k));
+    if (!need.length) { if (S.viewCell !== ring[0]) { S.viewCell = ring[0]; rebuildView(); } S.mapMissing = 0; return; }
+    if (ensuring || need.every((k) => (failedUntil.get(k) || 0) > Date.now())) return;
+    ensuring = true; S.mapBusy = true;
+    try { await Promise.all(need.map(async (k) => { if (await loadCell(k)) rebuildView(); })); } finally { ensuring = false; S.mapBusy = false; }
+    S.viewCell = ring[0]; rebuildView();
+    S.mapMissing = ringKeys(S.pos.lat, S.pos.lon).filter((k) => !CELLS.has(k)).length;
+    if (!S.mapMissing) S.mapErr = '';
+  }
+  // The cells along the route (the line is sampled every 150 m, not just at its corner points).
+  function routeKeys() {
+    const r = S.route, keys = [], seen = new Set(); let j = 0;
+    for (let a = 0; a <= r.total + 60; a += 150) {
+      const aa = Math.min(a, r.total);
+      while (j < r.pts.length - 2 && r.cum[j + 1] < aa) j++;
+      const A = r.pts[j], B = r.pts[Math.min(j + 1, r.pts.length - 1)], len = r.cum[Math.min(j + 1, r.cum.length - 1)] - r.cum[j] || 1, t = clamp((aa - r.cum[j]) / len, 0, 1);
+      const ll = S.proj.toLL(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t);
+      for (const k of ringKeys(ll.lat, ll.lon)) if (!seen.has(k)) { seen.add(k); keys.push(k); }
+    }
+    return keys.slice(0, 120);
+  }
+  // Save cells onto the device (not into memory). One at a time so live loading keeps a free slot. Returns how many failed.
+  let dlToken = 0;
+  async function downloadCells(keys, label, onProgress) {
+    const token = ++dlToken; let missing = 0;
+    S.pre = { done: 0, total: keys.length, label };
+    for (const k of keys) {
+      if (token !== dlToken) return null; // a newer download took over
+      if (!CELLS.has(k) && !(await loadCell(k, false))) missing++;
+      S.pre.done++; if (onProgress) onProgress(S.pre.done, S.pre.total);
+    }
+    S.pre = null; return missing;
+  }
+  // As soon as there is a route, fetch everything along it so nothing downloads mid-walk.
+  async function preloadRoute() {
+    if (DEMO || !S.route || !S.proj) return;
+    const route = S.route, missing = await downloadCells(routeKeys(), 'along the route');
+    if (missing === null || route !== S.route) return;
+    toast(missing ? `Map saved along the route (${missing} area${missing > 1 ? 's' : ''} missing, will retry)` : 'Map saved for the whole route', 3500);
+  }
+  async function idbStats() {
+    await idbReady; if (!idb) return null;
+    return new Promise((res) => { try { let n = 0, b = 0, oldest = Infinity; const rq = idb.transaction('cells').objectStore('cells').openCursor(); rq.onsuccess = () => { const c = rq.result; if (c) { n++; b += c.value.b || 0; oldest = Math.min(oldest, c.value.t || Infinity); c.continue(); } else res({ n, b, oldest }); }; rq.onerror = () => res(null); } catch (e) { res(null); } });
+  }
+  async function idbClear() { await idbReady; if (idb) try { idb.transaction('cells', 'readwrite').objectStore('cells').clear(); } catch (e) { /* ignore */ } }
+  async function warmLastArea() { // before GPS answers: bring the area you were last in into memory
+    if (DEMO || !S.hint) return;
+    ensureProj(S.hint.lat, S.hint.lon);
+    for (const k of ringKeys(S.hint.lat, S.hint.lon)) await loadCell(k);
   }
 
   // ---------------------------------------------------------------- search + routing
@@ -276,7 +388,7 @@
     S.route.raw = osrm;
     S.dest = dest; S.destExtra = []; S.snapSeg = 0; S.offCount = 0; S.spoken = -1; S.snap = null; S.prog = null;
     updateProgress();
-    findDestBuilding(); fetchDestBuilding(dest);
+    findDestBuilding(); fetchDestBuilding(dest); preloadRoute();
   }
   // ---- destination building: the footprint containing (or nearest to) the address
   const allBuildings = () => (S.destExtra.length ? S.buildings.concat(S.destExtra) : S.buildings);
@@ -808,7 +920,12 @@
       const lab = S.manual ? 'location set by you' : 'GPS ±' + (UNITS === 'metric' ? Math.round(a) + ' m' : Math.round(a * 3.28084) + ' ft');
       text(lab, W / 2, H - 52 * K, 16 * K, col, 'center');
     }
-    if (S.waysBusy && !S.ways.length) text('Loading map…', W / 2, H * 0.4, 22 * K, '#8fb0bb', 'center');
+    if (S.mapBusy && !S.ways.length && !S.mapErr) text('Loading map…', W / 2, H * 0.4, 22 * K, '#8fb0bb', 'center');
+    if (S.pre) text(`Saving map ${S.pre.label || ''}… ${S.pre.done}/${S.pre.total}`, 12 * K, H - 74 * K, 15 * K, '#8fb0bb', 'left', W - 24 * K);
+    else if (S.mapErr && !DEMO && S.mapMissing) { // why the streets aren't showing
+      text(S.ways.length ? 'Part of the map is missing' : 'Streets not loaded yet', 12 * K, H - 74 * K, 15 * K, '#ffb36b', 'left', W - 24 * K);
+      text(S.mapErr, 12 * K, H - 56 * K, 13 * K, '#8fb0bb', 'left', W - 24 * K);
+    }
     if (params.has('debug')) text(`${S.fps.toFixed(0)} fps · ${S.ms.toFixed(1)} ms · q${S.q}`, 12 * K, 150 * K, 16 * K, '#ffd650');
     text(S.view === 'overhead' ? `overhead ${S.zoom + 1}/4` : S.view, W - 16 * K, H - 16 * K, 20 * K, '#8fb0bb', 'right');
   }
@@ -834,8 +951,15 @@
   }
 
   function drawIdle() {
+    if (S.pos) { const cam = makeCamera(); drawWorld(cam); drawUser(cam); } // the scene first, so the text sits on top of it
     text('Where to?', W / 2, H * 0.42, 48 * K, '#fff', 'center');
-    if (S.pos) text(S.manual ? 'Using the location you set · tap to search' : 'Press Enter or tap to search', W / 2, H * 0.52, 24 * K, '#8fb0bb', 'center');
+    if (S.pos) {
+      const a = S.pos.acc || 0, fmt = UNITS === 'metric' ? Math.round(a) + ' m' : Math.round(a * 3.28084) + ' ft';
+      if (S.manual) text('Location set by you ✓', W / 2, H * 0.52, 26 * K, '#7dffb0', 'center');
+      else if (a > 50) text(`Location found (rough) · ±${fmt}`, W / 2, H * 0.52, 24 * K, '#ffd650', 'center');
+      else text(`Location found ✓ ±${fmt}`, W / 2, H * 0.52, 26 * K, '#7dffb0', 'center');
+      text('Tap or press Enter to search', W / 2, H * 0.6, 22 * K, '#8fb0bb', 'center');
+    }
     else {
       const secs = Math.round((performance.now() - S.geoStart) / 1000);
       text(S.geoErr || `Finding you… ${secs} s`, W / 2, H * 0.52, 24 * K, S.geoErr ? '#ff9d6b' : '#8fb0bb', 'center', W - 40 * K);
@@ -848,9 +972,7 @@
       text(`location API: ${api} · https: ${sec} · permission: ${S.permState || 'unknown'}`, W / 2, H * 0.74, 14 * K, '#8fb0bb', 'center', W - 24 * K);
       text(S.lastErr || 'no response from the location sensor yet', W / 2, H * 0.79, 14 * K, '#8fb0bb', 'center', W - 24 * K);
     }
-    if (S.pos && !S.manual && S.pos.acc > 50) text(`Sharpening GPS · ±${UNITS === 'metric' ? Math.round(S.pos.acc) + ' m' : Math.round(S.pos.acc * 3.28084) + ' ft'}`, W / 2, H * 0.6, 20 * K, '#ffd650', 'center');
-    if (S.waysBusy && !S.ways.length) text('Loading map…', W / 2, H * 0.68, 20 * K, '#8fb0bb', 'center');
-    if (S.pos) { const cam = makeCamera(); drawWorld(cam); drawUser(cam); }
+    if (S.mapBusy && !S.ways.length && !S.mapErr) text('Loading map…', W / 2, H * 0.68, 20 * K, '#8fb0bb', 'center');
   }
 
   function draw(now) {
@@ -868,8 +990,8 @@
     if (S.pos && performance.now() - S.lastFix > 10000 && !S.sim) text('GPS signal lost', W / 2, H * 0.3, 26 * K, '#ff6b6b', 'center');
     if (S.toast && now < S.toastUntil) {
       ctx.font = `700 ${22 * K}px system-ui`; const tw = Math.min(W - 30, ctx.measureText(S.toast).width + 36 * K);
-      ctx.fillStyle = 'rgba(10,20,26,.92)'; roundRect(W / 2 - tw / 2, H * 0.58, tw, 46 * K, 14 * K); ctx.fill();
-      text(S.toast, W / 2, H * 0.58 + 31 * K, 22 * K, '#f2fbff', 'center', tw - 20);
+      ctx.fillStyle = 'rgba(10,20,26,.92)'; roundRect(W / 2 - tw / 2, H * 0.67, tw, 46 * K, 14 * K); ctx.fill();
+      text(S.toast, W / 2, H * 0.67 + 31 * K, 22 * K, '#f2fbff', 'center', tw - 20);
     }
   }
 
@@ -902,6 +1024,31 @@
     W = window.innerWidth; H = window.innerHeight; K = Math.min(W, H) / 600;
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   }
+
+  // ---------------------------------------------------------------- Maps screen: download, see and delete saved areas
+  const maps = $('maps');
+  async function refreshMapStats() {
+    const st = await idbStats();
+    $('mapsInfo').textContent = !st ? 'This device can’t save maps here, so they load as you go.' : st.n ? `Saved on this device: ${st.n} areas · ${(st.b / 1048576).toFixed(1)} MB · oldest ${Math.max(0, Math.round((Date.now() - st.oldest) / 864e5))} days` : 'Nothing saved yet.';
+    $('bMapRoute').style.display = S.route ? '' : 'none';
+  }
+  function openMaps() { maps.classList.add('open'); $('mapsMsg').textContent = S.pos ? '' : 'Waiting for your location first.'; refreshMapStats(); setTimeout(() => $('bMapHere').focus(), 50); }
+  const closeMaps = () => maps.classList.remove('open');
+  async function runDownload(keys, label) {
+    $('mapsMsg').textContent = `Downloading ${keys.length} areas…`;
+    const miss = await downloadCells(keys, label, (d, t) => { $('mapsMsg').textContent = `Downloading… ${d}/${t}`; });
+    if (miss === null) return;
+    $('mapsMsg').textContent = miss ? `Done, but ${miss} area${miss > 1 ? 's' : ''} failed (${S.mapErr || 'server busy'}). Tap again to retry.` : `Saved ${keys.length} areas. This part of the map now works offline.`;
+    refreshMapStats();
+  }
+  $('bMaps').onclick = openMaps; $('bMapClose').onclick = closeMaps;
+  $('bMapHere').onclick = () => (S.pos ? runDownload(ringKeys(S.pos.lat, S.pos.lon, 1), 'around you') : ($('mapsMsg').textContent = 'Waiting for your location first.'));
+  $('bMapBig').onclick = () => (S.pos ? runDownload(ringKeys(S.pos.lat, S.pos.lon, 2), 'around you') : ($('mapsMsg').textContent = 'Waiting for your location first.'));
+  $('bMapRoute').onclick = () => { if (S.route) runDownload(routeKeys(), 'along the route'); };
+  $('bMapDel').onclick = async () => {
+    await idbClear(); CELLS.clear(); failedUntil.clear(); S.ways = []; S.buildings = []; S.land = []; S.viewCell = '';
+    $('mapsMsg').textContent = 'Saved maps deleted. They download again as needed.'; refreshMapStats(); ensureMap(); setTimeout(refreshMapStats, 3000); // the area around you is fetched again straight away
+  };
 
   // ---------------------------------------------------------------- UI
   const tb = $('toolbar'), search = $('search');
@@ -989,11 +1136,13 @@
   });
   canvas.addEventListener('wheel', (e) => { zoom(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   window.addEventListener('keydown', (e) => {
+    if (maps.classList.contains('open')) { if (e.key === 'Escape') closeMaps(); return; }
     if (search.classList.contains('open')) { if (e.key === 'Escape') closeSearch(); return; }
     const k = e.key;
     if (k === 'Enter' || k === ' ' || k === 'v' || k === 'V') { e.preventDefault(); if (!S.route) openSearch(); else cycleView(); }
     else if (k === '+' || k === '=' || k === 'ArrowUp') zoom(-1);
     else if (k === '-' || k === 'ArrowDown') zoom(1);
+    else if (k === 'd' || k === 'D') openMaps();
     else if (k === '/' || k === 's' || k === 'S') { e.preventDefault(); openSearch(); }
     else if (k === 'm' || k === 'M') { S.muted = !S.muted; updateButtons(); }
     else if (k === 'Escape') { endRoute(); }
@@ -1009,7 +1158,7 @@
   startCompass();
   if (DEMO) startDemo();
   else {
-    loadHint();
+    loadHint(); warmLastArea();
     startGeolocation();
     const pl = parseFloat(params.get('lat')), pn = parseFloat(params.get('lon'));
     if (!isNaN(pl) && !isNaN(pn)) setManualLocation(pl, pn); // e.g. ?lat=37.7749&lon=-122.4194

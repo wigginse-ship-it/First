@@ -20,14 +20,15 @@
   button:focus-visible, button:active, input:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
   button.on { border-color:var(--acc); color:var(--acc); }
 
-  #search { position:fixed; inset:0; background:#000; padding:16px; display:none; flex-direction:column; gap:12px; overflow:auto; }
-  #search.open { display:flex; }
-  #search h1 { margin:0; font-size:1.1em; color:var(--acc); }
+  #search, #maps { position:fixed; inset:0; background:#000; padding:16px; display:none; flex-direction:column; gap:12px; overflow:auto; }
+  #search.open, #maps.open { display:flex; }
+  #search h1, #maps h1 { margin:0; font-size:1.1em; color:var(--acc); }
   #search form { display:flex; gap:8px; }
   #q { flex:1; min-width:0; font:inherit; color:var(--fg); background:#0b1418; border:2px solid #2b4650; border-radius:12px; padding:12px; }
   #results { display:flex; flex-direction:column; gap:8px; }
   #results button { text-align:left; font-weight:500; font-size:.9em; }
   #results small { display:block; color:var(--dim); font-weight:500; font-size:.8em; margin-top:2px; }
+  .note { color:var(--dim); font-weight:500; font-size:.9em; }
   #msg { color:var(--dim); font-weight:500; font-size:.9em; }
 </style>
 </head>
@@ -39,6 +40,7 @@
   <button id="bOut">Zoom −</button>
   <button id="bIn">Zoom +</button>
   <button id="bSearch">Where to?</button>
+  <button id="bMaps">Maps</button>
   <button id="bGround">Ground on</button>
   <button id="bMute">Voice on</button>
   <button id="bEnd">End</button>
@@ -52,6 +54,17 @@
   <button id="bRetry" type="button">Try GPS again</button>
   <button id="bLoc" type="button">Set my location</button>
   <button id="bClose" type="button">Cancel</button>
+</div>
+
+<div id="maps">
+  <h1>Offline maps</h1>
+  <div id="mapsInfo" class="note"></div>
+  <button id="bMapHere" type="button">Download around me (2 km)</button>
+  <button id="bMapBig" type="button">Download a bigger area (3 km)</button>
+  <button id="bMapRoute" type="button">Download my whole route</button>
+  <button id="bMapDel" type="button">Delete saved maps</button>
+  <div id="mapsMsg" class="note"></div>
+  <button id="bMapClose" type="button">Close</button>
 </div>
 
 <script src="nav.js"></script>

@@ -33,7 +33,14 @@ Real mode (no `?demo`) needs location permission and an HTTPS origin.
 - **Position filter:** each GPS fix is weighted by its reported accuracy (Kalman filter), device speed/heading sharpen velocity, and the dot is dead-reckoned between fixes so it glides at full frame rate instead of hopping once a second. In simulation it cuts GPS error roughly in half (7.3 m → 3.6 m rms).
 - **Street lock:** when you're within ~12 m (or 1.2× the GPS accuracy) of the route the dot snaps to the street, and the camera faces along it. Standing still it follows the compass; walking it follows your direction of travel.
 - **Accuracy-aware:** rerouting and "head back to the route" thresholds widen when GPS is poor; the accuracy circle is drawn on the ground; the footer shows `GPS ±N ft`; turn prompts come earlier when you walk faster or the fix is poor.
-- **Fast start:** asks for a quick coarse fix (cached / Wi-Fi / cell) *and* precise GPS at the same time, so something shows within about a second and sharpens to full accuracy when the satellites lock; remembers your last area for search; loads a small patch of map first, then the full area. The start screen shows live status ("Finding you… 4 s", "Sharpening GPS ±120 ft").
+- **Fast start:** asks for a quick coarse fix (cached / Wi-Fi / cell) *and* precise GPS at the same time, so something shows within about a second and sharpens to full accuracy when the satellites lock; remembers your last area for search; loads a small patch of map first, then the full area. The start screen shows live status ("Finding you… 4 s"), then a green "Location found ✓ ±26 ft" (and a toast, and "GPS locked" when a rough fix sharpens).
+
+## Offline maps (downloaded once, kept on the device)
+- The map is cut into 600 m cells. Each cell is downloaded once, saved on the device (IndexedDB, 30 days) and read back instantly next time, even with no signal. Roads shared between cells are counted once.
+- **Preloading:** when you pick a destination the app saves every cell along the whole route in the background ("Saving map along the route… 7/15"); when it opens, it warms the area you were last in before GPS has answered; the cells around you load first.
+- **Maps screen** (toolbar → **Maps**, or press `D`): download the area around you (2 km or 3 km), download your whole route, see what's saved (areas, size, age), delete it.
+- Downloads use several free public Overpass servers in turn and say why on screen when none answer. They're shared servers with fair-use limits, so downloads are spaced out (two at a time).
+- If the device blocks IndexedDB the app still works; maps just load as you go.
 
 ## Ground and "get back to the route"
 - Instead of a black void, the scene has a tinted **ground** with OSM **parks (green), water (blue), car parks (gray)**, so roads read clearly against everything else. Toolbar → **Ground** turns it off (or `?ground=0`) if the tint is too bright on your glasses; black is see-through on additive displays.
