@@ -1843,7 +1843,7 @@
     for (let i = 0; i < pcs; i++) { const k = makeLoot('shard', x, y, Math.ceil(n / pcs)); k.vz += 140; k.vx *= 2.4; loot.push(k); }
     const heal = Math.round(maxHp() * ((burn ? .2 : .05) + .03 * h));
     if (P && P.hp > 0) { P.hp = Math.min(maxHp(), P.hp + heal); floatText(P.x, P.y, 92, '+' + heal, '#8AE8A0', 13); }
-    ease((burn ? 4 : 1.2) + .6 * h, burn ? 'the passing curse burnt out' : 'the passing curse broken (' + how + ')');
+    ease((burn ? 12 : 8) + 2 * h, burn ? 'the passing curse burnt out' : 'the passing curse broken (' + how + ')'); // (a big piece of the curse goes with it)
     clearInk();
     floatText(x, y, z + 56, burn ? 'THE CURSE BURNS OUT' : 'THE CURSE BREAKS', '#FFE2A0', burn ? 21 : 18); floatText(x, y, z + 36, HOW[how] || '', '#E8D0A0', 11);
     slowmo = Math.max(slowmo, burn ? 1.1 : .75); flashT = Math.max(flashT, .2); hitstop = Math.max(hitstop, .12); shakeMag = Math.max(shakeMag, burn ? 11 : 8); zoom = Math.max(zoom, .05);
