@@ -1,0 +1,35 @@
+{
+  "name": "noteworthier",
+  "productName": "Noteworthier",
+  "version": "1.0.0",
+  "description": "Noteworthier - write, play and print music scores. Opens NoteWorthy Composer files.",
+  "main": "main.js",
+  "author": "Noteworthier",
+  "license": "UNLICENSED",
+  "scripts": {
+    "sync": "node scripts/sync.js",
+    "start": "node scripts/sync.js && electron .",
+    "dist": "node scripts/sync.js && electron-builder --mac --universal --publish never"
+  },
+  "build": {
+    "appId": "app.noteworthier.mac",
+    "productName": "Noteworthier",
+    "files": ["main.js", "preload.js", "app/**/*", "package.json"],
+    "mac": {
+      "category": "public.app-category.music",
+      "icon": "icon.png",
+      "target": ["dmg", "zip"],
+      "identity": null,
+      "fileAssociations": [
+        { "ext": "nwc", "name": "NoteWorthy Composer score", "role": "Editor" },
+        { "ext": "nwctxt", "name": "NoteWorthy Composer text score", "role": "Editor" },
+        { "ext": ["mid", "midi"], "name": "MIDI file", "role": "Editor" }
+      ]
+    },
+    "dmg": { "title": "Noteworthier" }
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}

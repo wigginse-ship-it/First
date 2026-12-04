@@ -1,0 +1,43 @@
+/* Mobile / touch layer for Noteworthier. Everything here is scoped to narrow or touch screens. */
+#pad { display: none; flex: none; flex-direction: column; gap: 5px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--panel); border-top: 1px solid var(--line); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+body.pad-on #pad { display: flex; }
+#pad .pr { display: flex; gap: 5px; }
+#pad .pk { flex: 1 1 0; min-width: 0; min-height: 39px; padding: 0 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); font: 600 15px var(--ui); display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#pad .pk.sm { font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+#pad .pk.ltr { font: 700 18px var(--serif); }
+#pad .pk:active { background: var(--accent-soft); border-color: var(--accent); }
+#pad .pk.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#pad .pk.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#pad .pk.go.on { background: var(--warn); border-color: var(--warn); }
+body.compact-pad #pad .pk { min-height: 36px; }
+@media (max-width: 860px), (pointer: coarse) {
+  html, body, .app { height: 100dvh; }
+  body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+  .bar1, .bar2 { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-inline: 10px; }
+  .bar1::-webkit-scrollbar, .bar2::-webkit-scrollbar { display: none; }
+  .bar1 > *, .bar2 > * { flex: none; }
+  .btn { min-height: 38px; padding: 6px 11px; }
+  .tb { min-width: 38px; height: 38px; }
+  .tb kbd { display: none; }
+  select, input[type=text], input[type=number] { height: 36px; font-size: 16px; }
+  select { max-width: 130px; }
+  input[type=number] { width: 70px; }
+  #inText { width: 110px; }
+  .xport #seek { width: 150px; }
+  .brand { font-size: 14px; margin-right: 4px; }
+  #score { padding: 8px 6px 24px; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+  #paper { box-shadow: 0 1px 2px #0003; }
+  .lbl input[type=checkbox] { width: 20px; height: 20px; }
+  .side { width: min(86vw, 320px); }
+  .part { padding: 9px; gap: 8px; }
+  .part input[type=range] { height: 28px; }
+  .foot { padding-block: 3px; gap: 8px; }
+  #stat { gap: 10px; font-size: 11px; }
+  dialog { max-width: calc(100vw - 16px); }
+  .dlg { padding: 16px 14px; max-height: 86dvh; }
+  .keys { grid-template-columns: 1fr; }
+  .libitem .la .btn { min-height: 40px; }
+  #toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 70px); }
+}
+@media (max-width: 860px) { #bParts { display: inline-flex !important; } }
+@media (max-width: 520px) { .brand { display: none; } #stat span:nth-child(n+4) { display: none; } }
