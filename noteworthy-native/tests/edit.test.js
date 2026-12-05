@@ -20,3 +20,15 @@ const txt = NWC.serialize(E.score); const re = NWC.parse(txt); assert.equal(re.s
 E.addStaff(); assert.equal(E.score.staves.length, 2); E.deleteStaff(); assert.equal(E.score.staves.length, 1);
 E.doUndo(); E.doUndo();
 console.log('edit tests ok');
+// header insert replaces the existing Key/TimeSig and keeps clef,key,time order
+{
+  global.window = global; const E = require('../web/editor.js'); require('../web/tools.js');
+  const ed = new (global.NWCEditor || E)(() => {}); ed.load(NWC.parse(NWC.blankText('')), true);
+  ed.caret = 1; ed.insertLines(['|Key|Signature:D|Tonic:D']);
+  let t = ed.items().map(i => i.type + ':' + (i.f.Signature || i.f.Type || '')).join(' ');
+  console.assert(t === 'Clef:Treble Key:D TimeSig:4/4', 'key replaced: ' + t);
+  ed.caret = 0; ed.insertLines(['|TimeSig|Signature:3/4']);
+  t = ed.items().map(i => i.type + ':' + (i.f.Signature || i.f.Type || '')).join(' ');
+  console.assert(t === 'Clef:Treble Key:D TimeSig:3/4', 'time replaced: ' + t);
+  console.log('header insert ok');
+}

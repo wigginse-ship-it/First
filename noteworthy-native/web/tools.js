@@ -177,6 +177,23 @@
   };
   P.clearParams = function () { this.acc = ''; this.dots = 0; this.tie = false; this.flags = new Set(); this.stem = ''; this.courtesy = false; this.onChange(); };
   P.insertLines = function (lines) {
+    // Clef / Key / Time signature placed at the very start of the staff replace the one already there (a second one
+    // would be overridden by the first-measure rules) and are kept in clef, key, time order.
+    if (lines.length === 1) {
+      const nit = NWC.makeItem(lines[0]); const order = { Clef: 0, Key: 1, TimeSig: 2 };
+      if (order[nit.type] !== undefined) {
+        const items0 = this.items(); let lead = 0; while (lead < items0.length && /^(Clef|Key|TimeSig)$/.test(items0[lead].type)) lead++;
+        if (this.caret <= lead) {
+          this.commit(() => {
+            const items = this.items(); const at = items.findIndex((x, i) => i < lead && x.type === nit.type);
+            if (at >= 0) { items[at] = nit; this.caret = at + 1; }
+            else { let pos = 0; while (pos < lead && order[items[pos].type] < order[nit.type]) pos++; items.splice(pos, 0, nit); this.caret = pos + 1; }
+            this.sel = null;
+          });
+          return;
+        }
+      }
+    }
     this.commit(() => { this.items().splice(this.caret, 0, ...lines.map(l => NWC.makeItem(l))); this.caret += lines.length; this.sel = null; });
   };
   P.durStep = function (d) { const B = ['Whole', 'Half', '4th', '8th', '16th', '32nd', '64th']; const i = Math.max(0, Math.min(6, B.indexOf(this.dur) + (d > 0 ? -1 : 1))); this.dur = B[i]; this.onChange(); };
