@@ -3,6 +3,7 @@ name: Snow Forecast daily update
 on:
   schedule:
     - cron: "17 13,19 * * *"   # twice daily (UTC) to catch the morning post
+    - cron: "20 8 * * *"       # just after midnight Pacific, so the storm loop rolls over to the new day
   push:
     branches: [claude/happy-fermat-kpuzeu]
   workflow_dispatch:

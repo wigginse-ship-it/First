@@ -63,11 +63,11 @@
 <section class="page storm" id="s-west" data-region="west"><h1>California storms · 3 days</h1>
   <div class="smap"><canvas></canvas></div>
   <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
-  <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap pause · twist scrub</div></section>
+  <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap to pause</div></section>
 <section class="page storm" id="s-us" data-region="us"><h1>US storms · 3 days</h1>
   <div class="smap"><canvas></canvas></div>
   <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
-  <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap pause · twist scrub</div></section>
+  <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap to pause</div></section>
 <section class="page" id="p4"><h1>The West</h1><div class="dim" id="westhead"></div><div class="scroll" id="west"></div></section>
 <section class="page" id="p2"><h1>Day by day</h1><div class="scroll" id="days"></div></section>
 <section class="page" id="p1"><h1>By region (inches)</h1><div class="scroll" id="bars"></div></section>
@@ -311,8 +311,8 @@ const loadBase=()=>basePromise||(basePromise=Promise.all([
   fetch("basemap/countries-110m.json").then(r=>r.json()).then(t=>decodeTopo(t,"countries")),
 ]).then(([states,countries])=>({states,countries})));
 
-const SNOW=[[0.05,[59,111,216,0]],[0.1,[59,111,216,.55]],[0.5,[74,163,255,.75]],[1,[127,209,255,.85]],[2,[185,165,255,.9]],[4,[224,140,255,.95]],[8,[255,255,255,1]]];
-const RAIN=[[0.01,[31,122,58,0]],[0.03,[31,122,58,.55]],[0.1,[59,208,90,.75]],[0.3,[214,245,66,.9]],[0.8,[255,160,60,1]]];
+const SNOW=[[0.02,[59,111,216,0]],[0.06,[59,111,216,.5]],[0.1,[59,111,216,.6]],[0.5,[74,163,255,.75]],[1,[127,209,255,.85]],[2,[185,165,255,.9]],[4,[224,140,255,.95]],[8,[255,255,255,1]]];
+const RAIN=[[0.003,[31,122,58,0]],[0.015,[31,122,58,.6]],[0.1,[59,208,90,.75]],[0.3,[214,245,66,.9]],[0.8,[255,160,60,1]]];
 function ramp(st,v){
   const n=st.length;if(v<=st[0][0])return null;if(v>=st[n-1][0])return st[n-1][1];
   for(let i=1;i<n;i++)if(v<=st[i][0]){const f=(v-st[i-1][0])/(st[i][0]-st[i-1][0]),a=st[i-1][1],b=st[i][1];
@@ -372,6 +372,16 @@ function Storm(el){
     }
     return p;
   }
+  function cloudImage(fr){ // soft white/gray cloud cover beneath the precipitation, like his radar & sat view
+    const {mw,mh}=lay,W=Math.max(2,Math.round(mw/3)),H=Math.max(2,Math.round(mh/3)),{nx,ny}=data;
+    const c=document.createElement("canvas");c.width=W;c.height=H;
+    const g=c.getContext("2d"),im=g.createImageData(W,H);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const cc=(bil(fr.cloud,nx,ny,(x+.5)/W*(nx-1),(y+.5)/H*(ny-1))||0)/100,a=Math.max(0,(cc-.2)/.8);
+      const o=(y*W+x)*4,v=150+60*cc;im.data[o]=v;im.data[o+1]=v+4;im.data[o+2]=v+12;im.data[o+3]=a*150;
+    }
+    g.putImageData(im,0,0);return c;
+  }
   function fieldImage(fr){
     const kk=6/(data.stepHours||6),{b,mw,mh}=lay,W=Math.max(2,Math.round(mw/2)),H=Math.max(2,Math.round(mh/2)),{nx,ny}=data;
     const c=document.createElement("canvas");c.width=W;c.height=H;
@@ -418,7 +428,7 @@ function Storm(el){
       g.fillStyle="#000";g.fillRect(0,0,cw,ch);
       g.save();g.beginPath();g.rect(ox,oy,mw,mh);g.clip();
       g.fillStyle="#0b0b0b";g.fill(ctry);g.fill(land);
-      g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";g.drawImage(fieldImage(fr),ox,oy,mw,mh);
+      g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";if(fr.cloud)g.drawImage(cloudImage(fr),ox,oy,mw,mh);g.drawImage(fieldImage(fr),ox,oy,mw,mh);
       g.lineJoin="round";g.strokeStyle="rgba(150,150,150,.55)";g.lineWidth=1;g.stroke(ctry);
       g.strokeStyle="rgba(210,210,210,.7)";g.lineWidth=1.2;g.stroke(land);
       g.strokeStyle="rgba(255,255,255,.45)";g.lineWidth=1;g.stroke(isobarPath(fr));
@@ -439,7 +449,7 @@ function Storm(el){
     for(let k=0;k<n;k++){ctx.fillStyle=k===i?"#7CD4FF":"#2a2a2a";ctx.fillRect(k*(w+gap),ch-6,w,4)}
     const d=new Date(fr.t),peak=Math.max(...fr.snow),h=i*data.stepHours;
     note(stamp(d),
-      `+${h}h · peak snow ${peak.toFixed(peak<10?1:0)}″ per ${data.stepHours}h${paused?" · paused":""}`);
+      `+${h}h · peak snow ${peak.toFixed(peak<10?1:0)}″ · rain ${Math.max(...fr.rain).toFixed(2)}″ per ${data.stepHours}h${paused?" · paused":""}`);
   }
   function tick(){
     draw(idx);const last=idx===shots.length-1;idx=(idx+1)%shots.length;
