@@ -258,6 +258,21 @@
               out.push(`<text x="${num(sl.x + 2)}" y="${num(yOf(top, +e.item.f.Pos || 8))}" class="chordname">${esc(e.item.f.Name)}</text>`);
             } else if (e.type === 'Flow') {
               out.push(`<text x="${num(mx + mw - 6)}" y="${num(top - 12)}" text-anchor="end" class="flow">${esc(e.item.f.Style || '')}</text>`);
+            } else if (e.type === 'DynamicVariance') {
+              const sty = e.item.f.Style || '', yy = yOf(top, +e.item.f.Pos || -8), x0 = sl.x + 2, len = Math.max(28, Math.min(80, mx + mw - 8 - x0));
+              if (/^Cresc/i.test(sty)) out.push(line(x0, yy, x0 + len, yy - 4.5, 1, 'sl'), line(x0, yy, x0 + len, yy + 4.5, 1, 'sl'));
+              else if (/^(Decresc|Dimin)/i.test(sty)) out.push(line(x0, yy - 4.5, x0 + len, yy, 1, 'sl'), line(x0, yy + 4.5, x0 + len, yy, 1, 'sl'));
+              else out.push(`<text x="${num(x0)}" y="${num(yy + 4)}" class="dyn2">${/Sforz/i.test(sty) ? 'sfz' : esc(sty)}</text>`);
+            } else if (e.type === 'TempoVariance') {
+              const sty = e.item.f.Style || '', yy = yOf(top, +e.item.f.Pos || 8), x0 = sl.x + 6;
+              if (sty === 'Fermata') out.push(`<path d="M${num(x0 - 8)},${num(yy)} Q${num(x0)},${num(yy - 11)} ${num(x0 + 8)},${num(yy)}" class="arc" style="stroke-width:1.6"/><circle cx="${num(x0)}" cy="${num(yy - 3)}" r="1.6" class="fill"/>`);
+              else if (sty === 'Breath Mark') out.push(`<text x="${num(x0)}" y="${num(yy)}" class="dyn2" style="font-size:22px">,</text>`);
+              else out.push(`<text x="${num(sl.x + 2)}" y="${num(yy)}" class="lbl">${esc(sty.toLowerCase().replace(/^(\w+)$/, (m, w) => w) + (/^(Ritardando|Accelerando|Ritenuto)$/.test(sty) ? '.' : ''))}</text>`);
+            } else if (e.type === 'Pedal') {
+              const yy = yOf(top, +e.item.f.Pos || -14);
+              out.push(`<text x="${num(sl.x + 2)}" y="${num(yy)}" class="lbl">${/Released?/i.test(e.item.f.Style || '') ? '*' : 'Ped.'}</text>`);
+            } else if (e.type === 'PerformanceStyle') {
+              out.push(`<text x="${num(sl.x + 2)}" y="${num(yOf(top, +e.item.f.Pos || 8))}" class="lbl">${esc((e.item.f.Style || '').toLowerCase())}</text>`);
             } else if (e.type === 'Ending' && k === 0) {
               out.push(`<path d="M${num(mx + 2)},${num(top - 22)} v-9 h${num(mw - 6)}" class="ending"/><text x="${num(mx + 6)}" y="${num(top - 24)}" class="endn">${esc((e.item.f.Endings || '').split(',').join(', '))}.</text>`);
             }

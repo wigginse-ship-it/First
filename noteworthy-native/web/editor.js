@@ -9,6 +9,8 @@
     this.onChange = onChange || function () {};
     this.score = null; this.staff = 0; this.caret = 0;
     this.dur = '4th'; this.dots = 0; this.acc = ''; this.rest = false;
+    this.flags = new Set(); this.tie = false; this.stem = ''; this.head = ''; this.courtesy = false; this.curPos = 0;
+    this.persist = { acc: false, dot: false, tie: false, flags: false, stem: false, head: true };
     this.undo = []; this.redo = []; this.dirty = false;
   }
   const P = Editor.prototype;
@@ -42,18 +44,26 @@
     }
     return { clef, key, time, bar, lastPos };
   };
-  P.durString = function () {
-    const a = [this.dur]; if (this.dots === 1) a.push('Dotted'); else if (this.dots === 2) a.push('DblDotted'); return a.join(',');
-  };
 
   // ----- insertion -----
   P.insertLine = function (line) {
     this.commit(() => { this.items().splice(this.caret, 0, NWC.makeItem(line)); this.caret++; });
   };
+  P.durString = function (isRest) {
+    const a = [this.dur]; if (this.dots === 1) a.push('Dotted'); else if (this.dots === 2) a.push('DblDotted');
+    for (const f of this.flags) { if (isRest && !/^(Staccato|Staccatissimo|Tenuto|Accent|Marcato)$/.test(f)) continue; if (f === 'Grace' && isRest) continue; a.push(f); }
+    return a.join(',');
+  };
+  P.afterEntry = function () {
+    if (!this.persist.acc) this.acc = ''; if (!this.persist.dot) this.dots = 0; if (!this.persist.tie) this.tie = false;
+    if (!this.persist.flags) this.flags = new Set(); if (!this.persist.stem) this.stem = ''; this.courtesy = false;
+  };
   P.addNote = function (pos, forceAcc) {
-    const acc = forceAcc !== undefined ? forceAcc : this.acc;
-    const line = this.rest ? '|Rest|Dur:' + this.durString() : '|Note|Dur:' + this.durString() + '|Pos:' + acc + pos;
-    this.insertLine(line); this.acc = '';
+    const acc = forceAcc !== undefined ? forceAcc : this.acc; this.curPos = pos;
+    let line;
+    if (this.rest) { line = '|Rest|Dur:' + this.durString(true); }
+    else { line = '|Note|Dur:' + this.durString() + '|Pos:' + acc + pos + this.head + (this.courtesy ? ')' : '') + (this.tie ? '^' : '') + (this.stem ? '|Opts:Stem=' + this.stem : ''); }
+    this.insertLine(line); this.sel = null; this.afterEntry();
     this.onChange();
   };
   // shift-click: add a note to the chord just before the caret
@@ -95,7 +105,7 @@
     if (el && el.kind === 'chord' && el.notes.length === 1 && !this.rest) {
       const got = el.notes[0].midi - (st.instr.Trans ? +st.instr.Trans : 0);
       if (got !== midi) { const diff = midi - got; const a2 = diff > 0 ? (acc === 'b' ? 'n' : '#') : (acc === '#' ? 'n' : 'b');
-        this.items()[this.caret - 1] = NWC.makeItem('|Note|Dur:' + this.durString() + '|Pos:' + a2 + pos); this.score.source = NWC.serialize(this.score); this.onChange(); }
+        this.items()[this.caret - 1] = NWC.makeItem(this.items()[this.caret - 1].line.replace(/Pos:[^|]*/, 'Pos:' + a2 + pos)); this.score.source = NWC.serialize(this.score); this.onChange(); }
     }
   };
   P.addLetter = function (letter) { this.addNote(this.posForLetter(letter)); };
@@ -165,6 +175,150 @@
     const last = byIdx[byIdx.length - 1];
     return { x: last.x + (last.bar ? 10 : 20), top: last.top };
   };
+
+
+  // ======= raw line helpers (keep quoting exactly as stored) =======
+  function splitLine(line) {
+    const parts = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '\\' && q) { cur += c + line[++i]; continue; }
+      if (c === '"') q = !q;
+      if (c === '|' && !q) { parts.push(cur); cur = ''; continue; }
+      cur += c;
+    }
+    parts.push(cur); return parts;
+  }
+  function rawFields(line) {
+    const parts = splitLine(line), keys = [], vals = {};
+    for (const p of parts.slice(2)) { const k = p.indexOf(':'); if (k < 0) { keys.push(p); vals[p] = ''; } else { keys.push(p.slice(0, k)); vals[p.slice(0, k)] = p.slice(k + 1); } }
+    return { type: parts[1], keys, vals };
+  }
+  function buildLine(r) { return '|' + r.type + r.keys.filter(k => r.vals[k] !== null && r.vals[k] !== undefined).map(k => '|' + k + (r.vals[k] === '' && false ? '' : ':' + r.vals[k])).join(''); }
+  function setRaw(r, k, v) { if (v === null || v === undefined) { r.keys = r.keys.filter(x => x !== k); delete r.vals[k]; return; } if (!(k in r.vals)) r.keys.push(k); r.vals[k] = v; }
+  const q = s => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n') + '"';
+  NWC.q = q;
+  const isNote = it => it && (it.type === 'Note' || it.type === 'Chord' || it.type === 'Rest' || it.type === 'RestChord');
+  const hasPitch = it => it && (it.type === 'Note' || it.type === 'Chord');
+  const csv = v => v ? String(v).split(',').map(x => x.trim()).filter(Boolean) : [];
+  const BASE = ['Whole', 'Half', '4th', '8th', '16th', '32nd', '64th'];
+
+  // ======= selection =======
+  P.sel = null; P.clip = [];
+  P.setSel = function (staff, a, b) { this.sel = { staff, a: Math.min(a, b), b: Math.max(a, b) }; };
+  P.clearSel = function () { this.sel = null; };
+  P.selIdx = function () { const s = this.sel; if (!s || s.staff !== this.staff) return null; const o = []; for (let i = s.a; i <= s.b && i < this.items().length; i++) o.push(i); return o; };
+  P.selectAll = function () { const n = this.items().length; if (!n) return; this.sel = { staff: this.staff, a: 0, b: n - 1 }; this.onChange(); };
+  P.extendSel = function (d) {
+    const n = this.items().length; let s = this.sel && this.sel.staff === this.staff ? this.sel : null;
+    if (!s) { const c = this.caret; s = d > 0 ? { staff: this.staff, a: c, b: c - 1 } : { staff: this.staff, a: c, b: c - 1 }; this.selAnchor = c; }
+    const anchor = this.selAnchor === undefined ? this.caret : this.selAnchor;
+    const nc = Math.max(0, Math.min(n, this.caret + d)); this.caret = nc;
+    const a = Math.min(anchor, nc), b = Math.max(anchor, nc) - 1;
+    this.sel = b >= a ? { staff: this.staff, a, b } : null; this.onChange();
+  };
+  // items an edit applies to: selection, else the note/rest just before the caret
+  P.targets = function (pred) {
+    const items = this.items(); pred = pred || isNote;
+    const si = this.selIdx(); if (si) return si.filter(i => pred(items[i]));
+    return pred(items[this.caret - 1]) ? [this.caret - 1] : [];
+  };
+  P.editTargets = function (pred, fn) {
+    const t = this.targets(pred); if (!t.length) return false;
+    this.commit(() => { const items = this.items(); t.forEach((i, n) => { const r = rawFields(items[i].line); fn(r, items[i], n, t.length); items[i] = NWC.makeItem(buildLine(r)); }); });
+    return true;
+  };
+  // flag helpers on the Dur field
+  function durParts(r) { return csv(r.vals.Dur); }
+  function setDurParts(r, a) { setRaw(r, 'Dur', a.join(',')); }
+  P.toggleFlag = function (flag, exclusive) {
+    const t = this.targets(); if (!t.length) return;
+    const items = this.items(); const all = t.every(i => durParts(rawFields(items[i].line)).includes(flag));
+    this.editTargets(isNote, r => { let a = durParts(r).filter(x => x !== flag && !(exclusive || []).includes(x)); if (!all) a.push(flag); setDurParts(r, a); });
+  };
+  P.setBaseDur = function (d) { this.dur = d; if (this.sel) this.editTargets(isNote, r => { const a = durParts(r); const i = a.findIndex(x => BASE.includes(x)); if (i >= 0) a[i] = d; else a.unshift(d); setDurParts(r, a); }); };
+  P.setDots = function (n) {
+    this.dots = n;
+    if (this.sel) this.editTargets(isNote, r => { const a = durParts(r).filter(x => x !== 'Dotted' && x !== 'DblDotted'); if (n === 1) a.push('Dotted'); else if (n === 2) a.push('DblDotted'); setDurParts(r, a); });
+  };
+  P.setAcc = function (acc) {
+    this.acc = acc;
+    if (this.sel) this.editTargets(hasPitch, r => { const l = csv(r.vals.Pos).map(t => { const p = NWC.parsePos(t); return acc + p.pos + (p.tie ? '^' : ''); }); setRaw(r, 'Pos', l.join(',')); });
+  };
+  P.toggleTie = function () {
+    const items = this.items(), t = this.targets(hasPitch); if (!t.length) return;
+    const all = t.every(i => csv(rawFields(items[i].line).vals.Pos).every(x => NWC.parsePos(x).tie));
+    this.editTargets(hasPitch, r => { setRaw(r, 'Pos', csv(r.vals.Pos).map(x => { const p = NWC.parsePos(x); return (p.acc || '') + p.pos + (all ? '' : '^'); }).join(',')); });
+  };
+  function optMap(r) { return csv(r.vals.Opts); }
+  P.setOpt = function (name, val) { // val null removes; name e.g. Stem
+    this.editTargets(isNote, r => { const a = optMap(r).filter(x => x !== name && !x.startsWith(name + '=')); if (val) a.push(val === true ? name : name + '=' + val); setRaw(r, 'Opts', a.length ? a.join(',') : null); });
+  };
+  P.toggleBeam = function () {
+    const t = this.targets(isNote); if (!t.length) return;
+    const items = this.items(); const has = t.some(i => optMap(rawFields(items[i].line)).some(x => /^Beam/.test(x)));
+    this.editTargets(isNote, (r, it, n, N) => { const a = optMap(r).filter(x => !/^Beam/.test(x)); if (!has && N > 1) a.push(n === 0 ? 'Beam=First' : n === N - 1 ? 'Beam=End' : 'Beam'); setRaw(r, 'Opts', a.length ? a.join(',') : null); });
+  };
+  P.toggleTriplet = function () {
+    const items = this.items(); let t = this.targets(isNote);
+    if (!this.selIdx()) { t = []; for (let i = this.caret - 1; i >= 0 && t.length < 3; i--) if (isNote(items[i])) t.unshift(i); else if (items[i].type === 'Bar') break; }
+    if (!t.length) return;
+    const has = t.some(i => durParts(rawFields(items[i].line)).some(x => /^Triplet/.test(x)));
+    this.commit(() => { t.forEach((i, n) => { const r = rawFields(items[i].line); const a = durParts(r).filter(x => !/^Triplet/.test(x)); if (!has) a.push(n === 0 ? 'Triplet=First' : n === t.length - 1 ? 'Triplet=End' : 'Triplet'); setDurParts(r, a); items[i] = NWC.makeItem(buildLine(r)); }); });
+  };
+  P.stepShift = function (steps) {
+    this.editTargets(hasPitch, r => { setRaw(r, 'Pos', csv(r.vals.Pos).map(t => { const p = NWC.parsePos(t); return (p.acc || '') + (p.pos + steps) + (p.tie ? '^' : ''); }).join(',')); });
+  };
+  // ======= clipboard / delete =======
+  P.copy = function () { const si = this.selIdx(); if (!si) return false; this.clip = si.map(i => this.items()[i].line); try { navigator.clipboard && navigator.clipboard.writeText(this.clip.join('\n')); } catch (e) {} return true; };
+  P.cut = function () { if (this.copy()) this.deleteSel(); };
+  P.deleteSel = function () { const si = this.selIdx(); if (!si) return false; this.commit(() => { this.items().splice(si[0], si.length); this.caret = si[0]; this.sel = null; }); return true; };
+  P.paste = function () {
+    if (!this.clip.length) return; this.commit(() => { this.items().splice(this.caret, 0, ...this.clip.map(l => NWC.makeItem(l))); this.caret += this.clip.length; this.sel = null; });
+  };
+  const _db = P.deleteBefore, _da = P.deleteAt;
+  P.deleteBefore = function () { if (!this.deleteSel()) _db.call(this); };
+  P.deleteAt = function () { if (!this.deleteSel()) _da.call(this); };
+  // ======= staves =======
+  P.deleteStaff = function () { if (this.score.staves.length < 2) return false; this.commit(() => { this.score.staves.splice(this.staff, 1); this.staff = Math.max(0, this.staff - 1); this.caret = this.items().length; this.sel = null; }); return true; };
+  P.moveStaffOrder = function (d) { const n = this.staff + d; if (n < 0 || n >= this.score.staves.length) return; this.commit(() => { const a = this.score.staves; [a[this.staff], a[n]] = [a[n], a[this.staff]]; this.staff = n; }); };
+  P.getStaffProps = function (i) {
+    const st = this.score.staves[i === undefined ? this.staff : i];
+    const g = (type, k, d) => { for (const l of st.head) { const r = rawFields(l); if (r.type === type && k in r.vals) return r.vals[k].replace(/^"|"$/g, '').replace(/\\"/g, '"'); } return d; };
+    return { Name: st.name, Label: g('AddStaff', 'Label', ''), LabelAbbr: g('AddStaff', 'LabelAbbr', ''), Group: st.group || 'Standard',
+      EndingBar: g('StaffProperties', 'EndingBar', 'Section Close'), Visible: g('StaffProperties', 'Visible', 'Y'), Muted: g('StaffProperties', 'Muted', 'N'), Volume: g('StaffProperties', 'Volume', '127'),
+      StereoPan: g('StaffProperties', 'StereoPan', '64'), Channel: g('StaffProperties', 'Channel', '1'), Patch: g('StaffInstrument', 'Patch', '0'), Trans: g('StaffInstrument', 'Trans', '0'),
+      BoundaryTop: g('StaffProperties', 'BoundaryTop', '12'), BoundaryBottom: g('StaffProperties', 'BoundaryBottom', '12') };
+  };
+  P.setStaffProps = function (v, i) {
+    i = i === undefined ? this.staff : i;
+    this.commit(() => {
+      const st = this.score.staves[i]; const where = { Name: 'AddStaff', Label: 'AddStaff', LabelAbbr: 'AddStaff', Group: 'AddStaff', EndingBar: 'StaffProperties', Visible: 'StaffProperties', BoundaryTop: 'StaffProperties', BoundaryBottom: 'StaffProperties', Muted: 'StaffProperties', Volume: 'StaffProperties', StereoPan: 'StaffProperties', Channel: 'StaffProperties', Patch: 'StaffInstrument', Trans: 'StaffInstrument' };
+      const quoted = { Name: 1, Label: 1, LabelAbbr: 1, Group: 1 };
+      for (const k of Object.keys(v)) {
+        if (!where[k]) continue; const val = quoted[k] ? q(v[k]) : String(v[k]); let done = false;
+        for (let n = 0; n < st.head.length; n++) { const r = rawFields(st.head[n]); if (r.type === where[k] && (k in r.vals || (where[k] === 'StaffProperties' && ((k === 'Muted' || k === 'Volume' || k === 'StereoPan' || k === 'Channel') ? 'Muted' in r.vals : 'EndingBar' in r.vals)) || (where[k] !== 'StaffProperties' && !done && (r.type === 'AddStaff' || r.type === 'StaffInstrument')))) { setRaw(r, k, val); if (k === 'Label' || k === 'LabelAbbr') { if (v[k] === '') setRaw(r, k, null); } st.head[n] = buildLine(r); done = true; break; } }
+        if (k === 'Name') st.name = v[k]; if (k === 'Label') st.label = v[k]; if (k === 'LabelAbbr') st.abbr = v[k]; if (k === 'Group') st.group = v[k];
+      }
+      const r2 = this.getStaffProps(i); st.props = Object.assign(st.props || {}, { Channel: r2.Channel, Muted: r2.Muted, Volume: r2.Volume, StereoPan: r2.StereoPan, EndingBar: r2.EndingBar, Visible: r2.Visible });
+      st.instr = Object.assign(st.instr || {}, { Patch: r2.Patch, Trans: r2.Trans });
+    });
+  };
+  P.getLyrics = function (i) { const st = this.score.staves[i === undefined ? this.staff : i]; return (st.lyrics && st.lyrics[0]) || ''; };
+  P.setLyrics = function (text, i) {
+    i = i === undefined ? this.staff : i;
+    this.commit(() => {
+      const st = this.score.staves[i]; st.head = st.head.filter(l => !/^\|Lyric\d/.test(l));
+      if (!st.head.some(l => l.startsWith('|Lyrics'))) st.head.push('|Lyrics|Placement:Bottom|Align:Standard Rules|Offset:0');
+      if (text) { const n = st.head.findIndex(l => l.startsWith('|Lyrics')); st.head.splice(n + 1, 0, '|Lyric1|Text:' + q(text)); }
+      st.lyrics = text ? [text] : [];
+    });
+  };
+  P.setPage = function (k, v) {
+    this.commit(() => { const i = this.score.pre.findIndex(l => l.startsWith('|PgSetup')); if (i < 0) return; const r = rawFields(this.score.pre[i]); setRaw(r, k, v); this.score.pre[i] = buildLine(r); });
+  };
+  P.getPage = function (k, d) { const l = this.score.pre.find(l => l.startsWith('|PgSetup')); if (!l) return d; const r = rawFields(l); return k in r.vals ? r.vals[k] : d; };
+  NWC.rawFields = rawFields; NWC.buildLine = buildLine;
 
   root.NWCEditor = Editor; root.NWC_DURS = DURS;
 })(typeof self !== 'undefined' ? self : this);

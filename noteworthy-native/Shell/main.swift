@@ -3,12 +3,66 @@
 import Cocoa
 import WebKit
 import UniformTypeIdentifiers
+import AVFoundation
+import AudioToolbox
+
+/// General MIDI playback through Apple's built-in DLS sound bank (multi-timbral MIDISynth).
+final class GMAudio {
+    let engine = AVAudioEngine()
+    var synth: AVAudioUnitMIDIInstrument?
+    var sequencer: AVAudioSequencer?
+    var ready = false
+    static let bank = URL(fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls")
+
+    func start(_ done: @escaping (Bool) -> Void) {
+        let desc = AudioComponentDescription(componentType: kAudioUnitType_MusicDevice,
+                                             componentSubType: kAudioUnitSubType_MIDISynth,
+                                             componentManufacturer: kAudioUnitManufacturer_Apple,
+                                             componentFlags: 0, componentFlagsMask: 0)
+        AVAudioUnit.instantiate(with: desc, options: []) { [self] unit, _ in
+            guard let u = unit as? AVAudioUnitMIDIInstrument else { done(false); return }
+            var url = GMAudio.bank as CFURL
+            let st = AudioUnitSetProperty(u.audioUnit, AudioUnitPropertyID(kMusicDeviceProperty_SoundBankURL),
+                                          AudioUnitScope(kAudioUnitScope_Global), 0, &url,
+                                          UInt32(MemoryLayout<CFURL>.size))
+            if st != noErr { NSLog("GM bank load failed: \(st)") }
+            engine.attach(u)
+            engine.connect(u, to: engine.mainMixerNode, format: nil)
+            do { try engine.start() } catch { NSLog("engine: \(error)"); done(false); return }
+            synth = u; ready = true; done(true)
+        }
+    }
+
+    func play(smf: Data, from: Double) {
+        guard ready, let synth = synth else { return }
+        stop()
+        let seq = AVAudioSequencer(audioEngine: engine)
+        do { try seq.load(from: smf, options: []) } catch { NSLog("smf: \(error)"); return }
+        for t in seq.tracks { t.destinationAudioUnit = synth }
+        seq.prepareToPlay()
+        seq.currentPositionInSeconds = from
+        do { try seq.start() } catch { NSLog("seq: \(error)") }
+        sequencer = seq
+    }
+    func stop() {
+        sequencer?.stop(); sequencer = nil
+        guard let s = synth else { return }
+        for ch in 0..<16 { s.sendController(123, withValue: 0, onChannel: UInt8(ch)) }
+    }
+    func note(_ midi: UInt8, patch: UInt8, ch: UInt8) {
+        guard ready, let s = synth else { return }
+        s.sendProgramChange(patch, onChannel: ch)
+        s.startNote(midi, withVelocity: 96, onChannel: ch)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { s.stopNote(midi, onChannel: ch) }
+    }
+}
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate {
     var window: NSWindow!
     var web: WKWebView!
     var pending: [URL] = []
     var pageLoaded = false
+    let audio = GMAudio()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
@@ -40,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         pageLoaded = true
+        audio.start { ok in DispatchQueue.main.async { self.web.evaluateJavaScript("window.nwcNativeAudio && nwcNativeAudio(\(ok))", completionHandler: nil) } }
         flushPending()
     }
 
@@ -74,21 +129,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 do { try text.write(to: url, atomically: true, encoding: .utf8) }
                 catch { NSAlert(error: error).runModal() }
             }
+        case "saveb64":
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = (body["name"] as? String) ?? "song.mid"
+            if panel.runModal() == .OK, let url = panel.url, let b = body["b64"] as? String, let d = Data(base64Encoded: b) {
+                do { try d.write(to: url) } catch { NSAlert(error: error).runModal() }
+            }
+        case "audio":
+            switch body["op"] as? String ?? "" {
+            case "play":
+                if let b = body["midi"] as? String, let d = Data(base64Encoded: b) { audio.play(smf: d, from: (body["from"] as? Double) ?? 0) }
+            case "stop": audio.stop()
+            case "note":
+                audio.note(UInt8(truncatingIfNeeded: (body["midi"] as? Int) ?? 60), patch: UInt8(truncatingIfNeeded: (body["patch"] as? Int) ?? 0), ch: UInt8(truncatingIfNeeded: (body["ch"] as? Int) ?? 0))
+            default: break
+            }
+        case "url": if let u = (body["url"] as? String).flatMap(URL.init(string:)) { NSWorkspace.shared.open(u) }
+        case "quit": NSApp.terminate(nil)
         case "title":
             if let t = body["text"] as? String { window.title = t }
         default: break
         }
     }
-
-    func js(_ cmd: String) { web.evaluateJavaScript("window.nwcApp && nwcApp.cmd('\(cmd)')", completionHandler: nil) }
-    @objc func menuNew() { js("new") }
-    @objc func menuUndo() { js("undo") }
-    @objc func menuRedo() { js("redo") }
-    @objc func menuDelete() { js("del") }
-    @objc func menuInfo() { js("info") }
-    @objc func menuStaff() { js("staff") }
-
-    @objc func menuOpen() { js("open") }
 
     @objc func openDocument() {
         let panel = NSOpenPanel()
@@ -98,54 +160,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if panel.runModal() == .OK, let url = panel.url { openFile(url) }
     }
 
-    @objc func saveDocument() {
-        js("save")
-    }
-
-    @objc func togglePlay() {
-        js("play")
-    }
-
+    // The full File/Edit/View/Staff/Insert/Notes/Tools/Window/Help menu bar lives in the page (it is the
+    // original program's menu, with its shortcuts). The native menu only carries the app menu and Window.
     func buildMenu() {
         let main = NSMenu()
-        func add(_ menu: NSMenu, _ title: String, _ sel: Selector?, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) {
-            let item = NSMenuItem(title: title, action: sel, keyEquivalent: key)
-            item.keyEquivalentModifierMask = mods
-            item.target = target
-            menu.addItem(item)
-        }
         func submenu(_ title: String) -> NSMenu {
             let item = NSMenuItem(); main.addItem(item)
             let m = NSMenu(title: title); item.submenu = m
             return m
         }
         let app = submenu("NoteWorthy Composer")
-        add(app, "About NoteWorthy Composer", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+        app.addItem(NSMenuItem(title: "About NoteWorthy Composer", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""))
         app.addItem(.separator())
-        add(app, "Hide NoteWorthy Composer", #selector(NSApplication.hide(_:)), "h")
-        add(app, "Quit NoteWorthy Composer", #selector(NSApplication.terminate(_:)), "q")
-
-        let file = submenu("File")
-        add(file, "New", #selector(menuNew), "n", target: self)
-        add(file, "Open…", #selector(menuOpen), "o", target: self)
-        add(file, "Save as .nwctxt…", #selector(saveDocument), "s", target: self)
-        file.addItem(.separator())
-        add(file, "Close Window", #selector(NSWindow.performClose(_:)), "w")
-
-        let edit = submenu("Edit")
-        add(edit, "Undo", #selector(menuUndo), "z", target: self)
-        add(edit, "Redo", #selector(menuRedo), "z", [.command, .shift], target: self)
-        add(edit, "Song Info…", #selector(menuInfo), "i", target: self)
-        add(edit, "Add Staff", #selector(menuStaff), "t", target: self)
-        edit.addItem(.separator())
-        add(edit, "Copy", #selector(NSText.copy(_:)), "c")
-        add(edit, "Select All", #selector(NSText.selectAll(_:)), "a")
-
-        let play = submenu("Play")
-        add(play, "Play / Restart", #selector(togglePlay), "p", target: self)
-
+        app.addItem(NSMenuItem(title: "Hide NoteWorthy Composer", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        app.addItem(NSMenuItem(title: "Quit NoteWorthy Composer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         let win = submenu("Window")
-        add(win, "Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")
+        win.addItem(NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
         NSApp.windowsMenu = win
         NSApp.mainMenu = main
     }

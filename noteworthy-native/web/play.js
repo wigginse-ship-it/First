@@ -34,7 +34,7 @@
       if (e < (fromSec || 0)) continue;
       const st = staves[ev.staff];
       const start = t0 + s; let dur = Math.max(0.05, e - s); if (ev.stac) dur *= 0.5;
-      this.note(ev, st, Math.max(start, ctx.currentTime), start + dur, master);
+      if (!this.silent) this.note(ev, st, Math.max(start, ctx.currentTime), start + dur, master);
       this.timers.push({ at: s, rid: ev.staff + '_' + ev.src.idx, off: e });
     }
     const total = this.duration();
