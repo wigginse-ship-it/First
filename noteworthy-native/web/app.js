@@ -408,10 +408,10 @@
     if (ex) {
       ed.staff = hit.staff;
       if (selMode && ed.sel && ed.sel.staff === hit.staff) ed.setSel(hit.staff, ed.sel.a, ex.i); else { ed.setSel(hit.staff, ex.i, ex.i); ed.selAnchor = ex.i; }
-      ed.caret = ex.i + 1; ed.onChange(); return;
+      ed.caret = ex.i + 1; ed.onChange(); return false;
     }
     ed.staff = hit.staff; ed.sel = null; ed.curPos = hit.pos;
-    const hc = ed.headerCaretAt(layout, hit); ed.caret = hc !== null ? hc : ed.insertIndexAt(layout, hit); ed.onChange();
+    const hc = ed.headerCaretAt(layout, hit); ed.caret = hc !== null ? hc : ed.insertIndexAt(layout, hit); ed.onChange(); return hc === null;
   }
   // ----- drag to select: press on a note and drag across the staff (mouse), or in Select mode drag with a finger
   let drag = null, dragRaf = 0, dragLast = null;
@@ -438,7 +438,10 @@
   $('page').addEventListener('pointermove', ev => { if (drag && ev.pointerType === 'touch') { dragLast = ev; dragTo(ev); if (drag.moved) { dragNoTap = true; suppressClick = true; } if (!dragRaf) dragRaf = requestAnimationFrame(dragEdge); } });
   const dragEnd = ev => { if (drag && ev.pointerType === 'touch') { const m = drag.moved; drag = null; if (m) setTimeout(() => { suppressClick = false; }, 80); } };
   $('page').addEventListener('pointerup', dragEnd); $('page').addEventListener('pointercancel', dragEnd);
-  $('page').addEventListener('click', ev => { if (lastPtr !== 'touch') return; if (suppressClick) { suppressClick = false; return; } touchTap(ev); });
+  $('page').addEventListener('click', ev => { if (lastPtr !== 'touch') return; if (suppressClick) { suppressClick = false; return; }
+    const moved = touchTap(ev), now = performance.now();   // double-tap on empty staff space = rest of the chosen length
+    if (moved) { if (lastTap && now - lastTap.t < 360 && Math.hypot(ev.clientX - lastTap.x, ev.clientY - lastTap.y) < 30) { lastTap = null; run(129); } else lastTap = { t: now, x: ev.clientX, y: ev.clientY }; } else lastTap = null; });
+  let lastTap = null;
   (function () {   // long-press = right-click menu; two fingers = pinch zoom
     const st = $('stage'), pts = new Map(); let timer = null, sx = 0, sy = 0, d0 = 0, z0 = 1, raf = 0;
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
@@ -493,6 +496,7 @@
     else if (k === 'PageUp') ed.moveStaff(-1); else if (k === 'PageDown') ed.moveStaff(1);
     else if (k === 'Backspace' && !ctrl && !ev.altKey) ed.deleteBefore(); else if (k === 'Delete' && !ctrl && !ev.shiftKey) ed.deleteAt();
     else if (k === 'ContextMenu') { const [x, y] = caretPoint(); NWCUI.popup(ed.selIdx() ? window.NWC_POPUPS[2].sub : window.NWC_POPUPS[1].sub, x, y, run, S); }
+    else if (k === ' ' && !ctrl && !ev.altKey) run(129);
     else { const id = keyId(ev); if (id && CMD[id]) { run(id); } else used = false; }
     if (used) ev.preventDefault();
   });
