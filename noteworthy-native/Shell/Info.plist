@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>NoteWorthy Composer</string>
+<key>CFBundleDisplayName</key><string>NoteWorthy Composer</string>
+<key>CFBundleIdentifier</key><string>com.noteworthy.composer.mac</string>
+<key>CFBundleExecutable</key><string>NoteWorthy</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>3.0-preview</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>13.3</string>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+<key>CFBundleDocumentTypes</key><array>
+<dict><key>CFBundleTypeName</key><string>NoteWorthy Composer Song</string>
+<key>CFBundleTypeExtensions</key><array><string>nwc</string></array>
+<key>CFBundleTypeRole</key><string>Editor</string><key>LSHandlerRank</key><string>Default</string></dict>
+<dict><key>CFBundleTypeName</key><string>NoteWorthy Composer Text</string>
+<key>CFBundleTypeExtensions</key><array><string>nwctxt</string></array>
+<key>CFBundleTypeRole</key><string>Editor</string><key>LSHandlerRank</key><string>Default</string></dict>
+</array>
+</dict></plist>

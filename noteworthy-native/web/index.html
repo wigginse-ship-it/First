@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>NoteWorthy Composer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:'NWC2STDA';src:url('fonts/NWC2STDA.ttf')}
+:root{color-scheme:light}
+html,body{margin:0;height:100%;background:#e9e7e2;font:13px -apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#222}
+#bar{position:fixed;top:0;left:0;right:0;height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#f6f5f2;border-bottom:1px solid #cfccc4;z-index:5;box-sizing:border-box}
+#bar button{font:inherit;padding:5px 12px;border:1px solid #b9b5ab;border-radius:6px;background:#fff;cursor:pointer}
+#bar button:hover{background:#f0efe9}#bar button:disabled{opacity:.45;cursor:default}
+#bar .sp{flex:1}#name{font-weight:600;max-width:36%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#time{font-variant-numeric:tabular-nums;color:#666;min-width:84px;text-align:right}
+#tempo{width:90px}
+#stage{position:absolute;top:44px;bottom:0;left:0;right:0;overflow:auto;padding:18px 0 40px}
+#page{margin:0 auto;background:#fff;box-shadow:0 1px 8px rgba(0,0,0,.18);width:min(1000px,calc(100% - 24px))}
+#page svg{display:block;width:100%;height:auto}
+#empty{padding:120px 40px;text-align:center;color:#777;font-size:16px}
+#err{padding:40px;color:#a22;text-align:center;font-size:15px}
+svg .m{font-family:'NWC2STDA';font-size:40px;fill:#000}
+svg .m.sm{font-size:28px}
+svg .dyn{font-size:40px}
+svg line,svg path.arc{stroke:#000}
+svg line.sl{stroke:#000}
+svg .fill{fill:#000}
+svg .stem{stroke:#000}
+svg path.arc{fill:none;stroke-width:1.4}
+svg path.brace{fill:none;stroke:#000;stroke-width:2.4}
+svg path.ending{fill:none;stroke:#000;stroke-width:1}
+svg .title{font:700 28px 'Times New Roman',Georgia,serif}
+svg .sub{font:italic 15px 'Times New Roman',Georgia,serif}
+svg .copy{font:11px 'Times New Roman',Georgia,serif;fill:#444}
+svg .lyr{font:13px 'Times New Roman',Georgia,serif}
+svg .lbl{font:italic 12px 'Times New Roman',Georgia,serif}
+svg .tempo{font:700 14px 'Times New Roman',Georgia,serif}
+svg .dyn2{font:italic 700 15px 'Times New Roman',Georgia,serif}
+svg .chordname{font:700 15px 'Helvetica Neue',Arial,sans-serif}
+svg .flow,svg .endn{font:italic 12px 'Times New Roman',Georgia,serif}
+svg .n.on *{fill:#d6230a !important;stroke:#d6230a !important}
+</style></head>
+<body>
+<div id="bar">
+  <button id="open">Open…</button>
+  <button id="play" disabled>▶ Play</button>
+  <button id="stop" disabled>■ Stop</button>
+  <label>Tempo <input id="tempo" type="range" min="50" max="150" value="100"></label><span id="tv">100%</span>
+  <span class="sp"></span><span id="name"></span><span id="time"></span>
+  <button id="save" disabled>Save as .nwctxt</button>
+</div>
+<div id="stage"><div id="page"><div id="empty">Open a NoteWorthy Composer file (.nwc or .nwctxt), or drop one here.</div></div></div>
+<input type="file" id="file" accept=".nwc,.nwctxt,.txt" hidden>
+<script src="nwc.js"></script><script src="render.js"></script><script src="play.js"></script><script src="app.js"></script>
+</body></html>
