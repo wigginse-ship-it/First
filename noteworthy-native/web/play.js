@@ -25,28 +25,54 @@
     if (!this.pb) return;
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     await this.ctx.resume();
-    this.stop(); this.playing = true;
-    const ctx = this.ctx, t0 = ctx.currentTime + 0.1 - (fromSec || 0);
-    const master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination); this.master = master;
+    this.stop(); const token = this.token = (this.token || 0) + 1;
     const evs = this.pb.events; const staves = this.score.staves;
+    await this.prepare(evs, staves); if (token !== this.token) return; this.playing = true;
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.15 - (fromSec || 0);
+    const master = this.makeBus(); this.master = master; this.chan = {};
     for (const ev of evs) {
       const s = this.toSec(ev.t), e = this.toSec(ev.t + ev.len);
       if (e < (fromSec || 0)) continue;
       const st = staves[ev.staff];
       const start = t0 + s; let dur = Math.max(0.05, e - s); if (ev.stac) dur *= 0.5;
-      if (!this.silent) this.note(ev, st, Math.max(start, ctx.currentTime), start + dur, master);
+      if (!this.silent) this.note(ev, st, Math.max(start, ctx.currentTime), start + dur, this.dest(ev.staff, st));
       this.timers.push({ at: s, rid: ev.staff + '_' + ev.src.idx, off: e });
     }
     const total = this.duration();
     this.startedAt = t0; this.tick(); this.endAt = total;
+  };
+  // shared mix bus: per-staff volume/pan -> master -> compressor (many voices stay clean) + short room reverb
+  Player.prototype.makeBus = function () {
+    const ctx = this.ctx, m = ctx.createGain(); m.gain.value = 0.8;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+    m.connect(comp); comp.connect(ctx.destination);
+    if (ctx.createConvolver) {
+      if (!this.ir) { const n = Math.floor(ctx.sampleRate * 1.5), ir = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); } this.ir = ir; }
+      const cv = ctx.createConvolver(); cv.buffer = this.ir; const wet = ctx.createGain(); wet.gain.value = 0.16; m.connect(cv); cv.connect(wet); wet.connect(comp);
+    }
+    this.bus = m; return m;
+  };
+  Player.prototype.dest = function (si, st) {
+    if (this.chan[si]) return this.chan[si]; const ctx = this.ctx, g = ctx.createGain(); g.gain.value = Math.min(1, (+st.props.Volume || 127) / 127) * 0.9;
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = ((+st.props.StereoPan || 64) - 64) / 64; g.connect(p); p.connect(this.master); } else g.connect(this.master);
+    return (this.chan[si] = g);
+  };
+  // Load the instrument banks a score needs (all staves play at once, each with its own General MIDI program).
+  Player.prototype.prepare = async function (evs, staves) {
+    this.banks = this.banks || {}; if (!root.NWCSampler || this.silent) return; const need = new Map();
+    for (const ev of evs) { const st = staves[ev.staff]; const patch = ev.patch !== undefined ? ev.patch : (+st.instr.Patch || 0); need.set(NWCSampler.key(patch, ev.perc), [patch, !!ev.perc]); }
+    const todo = [...need].filter(([k]) => !this.banks[k]); if (!todo.length) return;
+    if (this.onLoading) this.onLoading(true, todo.length);
+    await Promise.all(todo.map(async ([k, [p, pc]]) => { const b = await NWCSampler.load(this.ctx, p, pc); if (b) this.banks[k] = b; }));
+    if (this.onLoading) this.onLoading(false, 0);
   };
   Player.prototype.note = function (ev, st, start, end, dest) {
     const ctx = this.ctx; const patch = ev.patch !== undefined ? ev.patch : (+st.instr.Patch || 0);
     const vol = (+st.props.Volume || 127) / 127;
     const dv = (st.instr.DynVel || '10,30,45,60,75,92,108,127').split(',').map(Number);
     const vel = (ev.vel || dv[3] || 75) * (ev.acc ? 1.25 : 1) / 127;
-    const g = ctx.createGain(); const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    if (pan) { pan.pan.value = ((+st.props.StereoPan || 64) - 64) / 64; g.connect(pan); pan.connect(dest); } else g.connect(dest);
+    const g = ctx.createGain(); g.connect(dest);
+    if (root.NWCSampler && this.banks) { const bk = this.banks[NWCSampler.key(patch, ev.perc)]; if (bk && NWCSampler.play(ctx, bk, { midi: ev.midi, vel: Math.min(1, vel), when: start, until: end, dest: dest, perc: ev.perc, nodes: this.nodes, gain: 1 })) return; }
     const v = voiceFor(patch, ev.perc), peak = Math.min(1, vel * vol) * 0.5;
     let src;
     if (v.type === 'noise') {
@@ -71,20 +97,24 @@
     if (now > this.endAt + 0.3) { this.stop(); if (this.onEnd) this.onEnd(); return; }
     this.raf = requestAnimationFrame(() => this.tick());
   };
-  Player.prototype.preview = async function (midi, patch) {
+  Player.prototype.preview = async function (midi, patch, perc) {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    await this.ctx.resume();
-    const g = this.ctx.createGain(); g.connect(this.ctx.destination);
-    const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), t = this.ctx.currentTime;
+    await this.ctx.resume(); const ctx = this.ctx;
+    if (root.NWCSampler) {
+      this.banks = this.banks || {}; const k = NWCSampler.key(patch, perc); if (!this.banks[k]) { const b = await NWCSampler.load(ctx, patch, perc); if (b) this.banks[k] = b; }
+      if (this.banks[k]) { if (!this.pbus) { const g = ctx.createGain(); g.gain.value = 0.9; g.connect(ctx.destination); this.pbus = g; } if (NWCSampler.play(ctx, this.banks[k], { midi, vel: 0.7, when: ctx.currentTime + 0.01, until: ctx.currentTime + 0.5, dest: this.pbus, perc })) return; }
+    }
+    const g = ctx.createGain(); g.connect(ctx.destination);
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), t = ctx.currentTime;
     o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12); f.type = 'lowpass'; f.frequency.value = 3000;
     o.connect(f); f.connect(g); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0002, t + 0.7);
     o.start(t); o.stop(t + 0.75);
   };
   Player.prototype.stop = function () {
-    this.playing = false; cancelAnimationFrame(this.raf);
+    this.playing = false; this.token = (this.token || 0) + 1; cancelAnimationFrame(this.raf);
     for (const n of this.nodes) { try { n.stop(); } catch (e) {} }
     this.nodes = []; this.timers = [];
-    if (this.master) { try { this.master.disconnect(); } catch (e) {} this.master = null; }
+    if (this.master) { try { this.master.disconnect(); } catch (e) {} this.master = null; } this.chan = {};
     if (this.onHighlight) this.onHighlight([], 0);
   };
   root.NWCPlayer = Player;

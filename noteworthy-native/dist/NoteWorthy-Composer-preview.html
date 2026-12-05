@@ -77,14 +77,16 @@ body.touch .d-box input,body.touch .d-box select,body.touch .d-box textarea{font
 body.touch .d-btns button{padding:10px 18px;font-size:15px}
 body.touch .d-box{max-height:92dvh;max-width:96vw}
 body.touch .d-row{flex-wrap:wrap}body.touch .d-l{width:100%}
-body.touch #piano{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+body.touch #piano{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x;bottom:0;border-top:1px solid #8a8a8a}
 body.touch #keys{left:0;margin:3px 8px 0 8px}
-body.touch #keys .wk{font:600 9px sans-serif;color:#777;text-align:center;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px}
-body.touch #dock{display:flex;position:fixed;left:0;right:0;z-index:6;background:#e4e4ea;border-top:1px solid #9a9a9a;flex-wrap:wrap;gap:4px;padding:5px 6px calc(5px)}
-#dock button{flex:1 1 44px;min-width:44px;height:44px;border:1px solid #9aa0b8;border-radius:9px;background:#fff;font:600 15px -apple-system,sans-serif;color:#1c1c40;padding:0 6px;display:flex;align-items:center;justify-content:center;gap:4px}
+body.touch #piano::-webkit-scrollbar{display:none}
+body.touch #keys .wk{font:600 9px sans-serif;color:#777;text-align:center;display:flex;align-items:flex-end;justify-content:center;padding-bottom:22px}
+body.touch #dock{display:flex;flex-direction:column;position:fixed;left:0;right:0;z-index:6;background:#e4e4ea;border-top:1px solid #9a9a9a;gap:4px;padding:4px 6px}
+#dock .dr{display:flex;gap:4px;flex-wrap:wrap}#dock .dr1{flex-wrap:nowrap}#dock .dr1 button{min-width:0;padding:0 2px}#dock .dr2{display:none}#dock.more .dr2{display:flex}
+#dock button{flex:1 1 40px;min-width:36px;height:42px;border:1px solid #9aa0b8;border-radius:9px;background:#fff;font:600 15px -apple-system,sans-serif;color:#1c1c40;padding:0 6px;display:flex;align-items:center;justify-content:center;gap:4px}
 #dock button:active,#dock button.on{background:#2f6df6;color:#fff;border-color:#2f6df6}
 #dock button:disabled{opacity:.35}
-#dock .big{flex:2 1 80px;background:#fff6dc;border-color:#d6a24a}
+#dock .big{flex:2 1 60px;background:#fff6dc;border-color:#d6a24a}
 #dock .gap{flex:0 0 6px}
 body.compact #topbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:31;background:#f4f4f4;border-bottom:1px solid #b5b5b5;align-items:center;gap:2px;padding:env(safe-area-inset-top) calc(4px + env(safe-area-inset-right)) 0 calc(4px + env(safe-area-inset-left));min-height:48px}
 #topbar button{min-width:42px;height:42px;border:0;background:transparent;border-radius:8px;display:flex;align-items:center;justify-content:center;font:600 15px -apple-system,sans-serif;color:#1c1c40;padding:0 6px}
@@ -94,7 +96,7 @@ body.compact #topbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:31
 body.compact #mbar{display:none}
 body.compact:not(.tools) #tbs{display:none}
 body.compact #tbs{border-bottom:1px solid #9a9a9a}
-body.touch #status{padding-bottom:env(safe-area-inset-bottom);height:auto;min-height:22px}
+body.touch #status{position:fixed;left:8px;right:auto;height:auto;min-height:0;padding:1px 4px;background:rgba(236,236,236,.88);border:0;border-radius:9px;font-size:11px;pointer-events:none;z-index:7}body.touch #status span{padding:0 7px;border-left-color:#aaa}
 body.touch #stage{padding-left:env(safe-area-inset-left)}
 .sh{position:fixed;inset:0;z-index:90;background:#f4f4f6;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .sh-h{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #ccc;background:#fff;min-height:52px}
@@ -103,7 +105,7 @@ body.touch #stage{padding-left:env(safe-area-inset-left)}
 .sh-i{display:flex;align-items:center;padding:0 14px 0 6px;min-height:52px;border-bottom:1px solid #e3e3e8;font-size:17px;background:#fff}
 .sh-i.dis{color:#aaa}.sh-i:active:not(.dis){background:#dfe8ff}.sh-c{width:28px;text-align:center;color:#2f6df6}.sh-t{flex:1}.sh-k{color:#999;font-size:22px}
 .sh-sep{height:10px;background:#f4f4f6}
-.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;z-index:95;max-width:90vw;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:calc(190px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;z-index:95;max-width:90vw;pointer-events:none}
 </style></head>
 <body>
 <div id="mbar"></div>
@@ -326,7 +328,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
           const add = (str, d, voice) => {
             for (const tok of list(str)) {
               const pp = parsePos(tok); if (!pp) continue;
-              const pi = percussion() ? { midi: 0, letter: 'C', d: CLEF_MIDDLE.Treble + pp.pos, acc: pp.acc } : pitchOf(pp);
+              const pi = percussion() ? { midi: midiOf(CLEF_MIDDLE.Treble + pp.pos, 0), letter: 'C', d: CLEF_MIDDLE.Treble + pp.pos, acc: pp.acc } : pitchOf(pp);
               notes.push({ pos: pp.pos, acc: pp.acc, tie: pp.tie, head: pp.head, midi: pi.midi, dur: d, voice });
             }
           };
@@ -1164,6 +1166,54 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   const api = { render, F, SP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NWCRender = api;
 })(typeof self !== 'undefined' ? self : this);
+</script><script>/* General MIDI sampler: lazy-loads one compact bank per GM program (GeneralUser GS samples, see snd/) and plays
+   polyphonic, velocity-layered, looped, enveloped notes through WebAudio. */
+(function (root) {
+  'use strict';
+  const banks = new Map(); // key -> Promise<bank|null>
+  let base = 'snd/';
+  const key = (patch, perc) => perc ? 'drums' : 'p' + String(Math.max(0, Math.min(127, patch | 0))).padStart(3, '0');
+  async function fetchBank(ctx, k) {
+    const r = await fetch(base + k + '.bin'); if (!r.ok) throw new Error(k + ' ' + r.status);
+    const buf = await r.arrayBuffer(), dv = new DataView(buf), hl = dv.getUint32(0, true);
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), off = 4 + hl;
+    const cache = new Map();
+    await Promise.all(head.zones.map(async z => {
+      const id = z.o; if (!cache.has(id)) cache.set(id, ctx.decodeAudioData(buf.slice(off + z.o, off + z.o + z.n)));
+      z.buf = await cache.get(id);
+    }));
+    return head;
+  }
+  function load(ctx, patch, perc) {
+    const k = key(patch, perc);
+    if (!banks.has(k)) banks.set(k, fetchBank(ctx, k).catch(e => { banks.delete(k); return null; }));
+    return banks.get(k);
+  }
+  // Start one note. Returns the stop() function's nodes list item, or false if the bank has no sample for it.
+  function play(ctx, bank, o) { // o: {midi, vel(0..1), when, until, dest, perc}
+    if (!bank) return false;
+    const vv = Math.max(1, Math.min(127, Math.round(o.vel * 127))); let hit = false;
+    for (const z of bank.zones) {
+      if (o.midi < z.k[0] || o.midi > z.k[1] || vv < z.v[0] || vv > z.v[1] || !z.buf) continue; hit = true;
+      const src = ctx.createBufferSource(); src.buffer = z.buf;
+      src.playbackRate.value = Math.pow(2, ((o.midi - z.root) * z.sc + z.tune) / 1200);
+      if (z.loop && !o.perc) { src.loop = true; src.loopStart = z.loop[0] / z.sr; src.loopEnd = z.loop[1] / z.sr; }
+      const g = ctx.createGain(), when = o.when, peak = z.g * (0.25 + 0.75 * (vv / 127)) * (o.gain || 1);
+      const a = Math.max(0.004, z.a), hold = z.h, dec = Math.max(0.001, z.d), sus = Math.max(0.0005, z.s);
+      g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(peak, when + a);
+      const t1 = when + a + hold; g.gain.setValueAtTime(peak, t1); g.gain.setTargetAtTime(peak * sus, t1, dec / 3.2);
+      let out = g;
+      if (z.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, z.pan)); g.connect(p); out = p; }
+      src.connect(g); out.connect(o.dest);
+      let end;
+      if (o.perc) { end = when + z.buf.duration / src.playbackRate.value + 0.05; }
+      else { const rel = Math.min(1.6, Math.max(0.06, z.r)); const until = Math.max(o.until, when + a + 0.02); g.gain.cancelScheduledValues(until); const tau = dec / 3.2, cur = until <= t1 ? peak : peak * (sus + (1 - sus) * Math.exp(-(until - t1) / tau)); g.gain.setValueAtTime(Math.max(0.0002, cur), until); g.gain.setTargetAtTime(0.0001, until, rel / 4); end = until + rel * 1.2 + 0.05; }
+      src.start(when); src.stop(end); o.nodes && o.nodes.push(src);
+    }
+    return hit;
+  }
+  root.NWCSampler = { load, play, key, setBase: b => { base = b; }, has: k => banks.has(k) };
+})(typeof self !== 'undefined' ? self : this);
 </script><script>/* Playback: a small WebAudio synthesiser driven by NWC.buildPlayback events. */
 (function (root) {
   'use strict';
@@ -1191,28 +1241,54 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     if (!this.pb) return;
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     await this.ctx.resume();
-    this.stop(); this.playing = true;
-    const ctx = this.ctx, t0 = ctx.currentTime + 0.1 - (fromSec || 0);
-    const master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination); this.master = master;
+    this.stop(); const token = this.token = (this.token || 0) + 1;
     const evs = this.pb.events; const staves = this.score.staves;
+    await this.prepare(evs, staves); if (token !== this.token) return; this.playing = true;
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.15 - (fromSec || 0);
+    const master = this.makeBus(); this.master = master; this.chan = {};
     for (const ev of evs) {
       const s = this.toSec(ev.t), e = this.toSec(ev.t + ev.len);
       if (e < (fromSec || 0)) continue;
       const st = staves[ev.staff];
       const start = t0 + s; let dur = Math.max(0.05, e - s); if (ev.stac) dur *= 0.5;
-      if (!this.silent) this.note(ev, st, Math.max(start, ctx.currentTime), start + dur, master);
+      if (!this.silent) this.note(ev, st, Math.max(start, ctx.currentTime), start + dur, this.dest(ev.staff, st));
       this.timers.push({ at: s, rid: ev.staff + '_' + ev.src.idx, off: e });
     }
     const total = this.duration();
     this.startedAt = t0; this.tick(); this.endAt = total;
+  };
+  // shared mix bus: per-staff volume/pan -> master -> compressor (many voices stay clean) + short room reverb
+  Player.prototype.makeBus = function () {
+    const ctx = this.ctx, m = ctx.createGain(); m.gain.value = 0.8;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+    m.connect(comp); comp.connect(ctx.destination);
+    if (ctx.createConvolver) {
+      if (!this.ir) { const n = Math.floor(ctx.sampleRate * 1.5), ir = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); } this.ir = ir; }
+      const cv = ctx.createConvolver(); cv.buffer = this.ir; const wet = ctx.createGain(); wet.gain.value = 0.16; m.connect(cv); cv.connect(wet); wet.connect(comp);
+    }
+    this.bus = m; return m;
+  };
+  Player.prototype.dest = function (si, st) {
+    if (this.chan[si]) return this.chan[si]; const ctx = this.ctx, g = ctx.createGain(); g.gain.value = Math.min(1, (+st.props.Volume || 127) / 127) * 0.9;
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = ((+st.props.StereoPan || 64) - 64) / 64; g.connect(p); p.connect(this.master); } else g.connect(this.master);
+    return (this.chan[si] = g);
+  };
+  // Load the instrument banks a score needs (all staves play at once, each with its own General MIDI program).
+  Player.prototype.prepare = async function (evs, staves) {
+    this.banks = this.banks || {}; if (!root.NWCSampler || this.silent) return; const need = new Map();
+    for (const ev of evs) { const st = staves[ev.staff]; const patch = ev.patch !== undefined ? ev.patch : (+st.instr.Patch || 0); need.set(NWCSampler.key(patch, ev.perc), [patch, !!ev.perc]); }
+    const todo = [...need].filter(([k]) => !this.banks[k]); if (!todo.length) return;
+    if (this.onLoading) this.onLoading(true, todo.length);
+    await Promise.all(todo.map(async ([k, [p, pc]]) => { const b = await NWCSampler.load(this.ctx, p, pc); if (b) this.banks[k] = b; }));
+    if (this.onLoading) this.onLoading(false, 0);
   };
   Player.prototype.note = function (ev, st, start, end, dest) {
     const ctx = this.ctx; const patch = ev.patch !== undefined ? ev.patch : (+st.instr.Patch || 0);
     const vol = (+st.props.Volume || 127) / 127;
     const dv = (st.instr.DynVel || '10,30,45,60,75,92,108,127').split(',').map(Number);
     const vel = (ev.vel || dv[3] || 75) * (ev.acc ? 1.25 : 1) / 127;
-    const g = ctx.createGain(); const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    if (pan) { pan.pan.value = ((+st.props.StereoPan || 64) - 64) / 64; g.connect(pan); pan.connect(dest); } else g.connect(dest);
+    const g = ctx.createGain(); g.connect(dest);
+    if (root.NWCSampler && this.banks) { const bk = this.banks[NWCSampler.key(patch, ev.perc)]; if (bk && NWCSampler.play(ctx, bk, { midi: ev.midi, vel: Math.min(1, vel), when: start, until: end, dest: dest, perc: ev.perc, nodes: this.nodes, gain: 1 })) return; }
     const v = voiceFor(patch, ev.perc), peak = Math.min(1, vel * vol) * 0.5;
     let src;
     if (v.type === 'noise') {
@@ -1237,20 +1313,24 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     if (now > this.endAt + 0.3) { this.stop(); if (this.onEnd) this.onEnd(); return; }
     this.raf = requestAnimationFrame(() => this.tick());
   };
-  Player.prototype.preview = async function (midi, patch) {
+  Player.prototype.preview = async function (midi, patch, perc) {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    await this.ctx.resume();
-    const g = this.ctx.createGain(); g.connect(this.ctx.destination);
-    const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), t = this.ctx.currentTime;
+    await this.ctx.resume(); const ctx = this.ctx;
+    if (root.NWCSampler) {
+      this.banks = this.banks || {}; const k = NWCSampler.key(patch, perc); if (!this.banks[k]) { const b = await NWCSampler.load(ctx, patch, perc); if (b) this.banks[k] = b; }
+      if (this.banks[k]) { if (!this.pbus) { const g = ctx.createGain(); g.gain.value = 0.9; g.connect(ctx.destination); this.pbus = g; } if (NWCSampler.play(ctx, this.banks[k], { midi, vel: 0.7, when: ctx.currentTime + 0.01, until: ctx.currentTime + 0.5, dest: this.pbus, perc })) return; }
+    }
+    const g = ctx.createGain(); g.connect(ctx.destination);
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), t = ctx.currentTime;
     o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12); f.type = 'lowpass'; f.frequency.value = 3000;
     o.connect(f); f.connect(g); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0002, t + 0.7);
     o.start(t); o.stop(t + 0.75);
   };
   Player.prototype.stop = function () {
-    this.playing = false; cancelAnimationFrame(this.raf);
+    this.playing = false; this.token = (this.token || 0) + 1; cancelAnimationFrame(this.raf);
     for (const n of this.nodes) { try { n.stop(); } catch (e) {} }
     this.nodes = []; this.timers = [];
-    if (this.master) { try { this.master.disconnect(); } catch (e) {} this.master = null; }
+    if (this.master) { try { this.master.disconnect(); } catch (e) {} this.master = null; } this.chan = {};
     if (this.onHighlight) this.onHighlight([], 0);
   };
   root.NWCPlayer = Player;
@@ -2411,7 +2491,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 1;
   let toolsOpen = false, pianoTouched = false, lastPtr = 'mouse', selMode = false;
   function setMode() {
-    const b = document.body; b.classList.toggle('touch', IS_TOUCH); b.classList.toggle('compact', IS_TOUCH ? innerWidth < 720 : innerWidth < 560);
+    const b = document.body; b.classList.toggle('touch', IS_TOUCH); b.classList.toggle('compact', IS_TOUCH || innerWidth < 560);
     b.classList.toggle('tools', toolsOpen || !b.classList.contains('compact'));
     if (IS_TOUCH && !pianoTouched) VIEW.piano = innerHeight >= 520;
   }
@@ -2424,8 +2504,8 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   function layoutBars() {
     const tb = $('mbar').offsetHeight && getComputedStyle($('mbar')).display !== 'none' ? $('mbar').offsetHeight : 0, tp = hgt($('topbar'));
     $('tbs').style.top = (tb + tp) + 'px'; const top = tb + tp + hgt($('tbs'));
-    const sH = hgt($('status')), pH = hgt($('piano')), dH = hgt($('dock'));
-    $('status').style.bottom = '0px'; $('piano').style.bottom = sH + 'px'; $('dock').style.bottom = (sH + pH) + 'px';
+    const sH = IS_TOUCH ? 0 : hgt($('status')), pH = hgt($('piano')), dH = hgt($('dock'));
+    $('status').style.bottom = IS_TOUCH ? (pH + dH + 4) + 'px' : '0px'; $('piano').style.bottom = sH + 'px'; $('dock').style.bottom = (sH + pH) + 'px';
     $('stage').style.top = top + 'px'; $('stage').style.bottom = (sH + pH + dH) + 'px'; $('ver').style.bottom = (sH + pH + dH + 6) + 'px';
   }
 
@@ -2439,8 +2519,9 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     playStart = performance.now() - (from || 0) * 1000; playingStaff = staffOnly ? ed.staff : null;
     await player.start(from || 0); player.silent = prev;
   }
+  player.onLoading = on => { if (on) toast('Loading instrument sounds…'); };
   player.onEnd = () => { if (nativeAudio) post({ type: 'audio', op: 'stop' }); };
-  function previewNote(midi) { const st = ed.score && ed.score.staves[ed.staff]; const patch = st ? +st.instr.Patch || 0 : 0; const ch = st ? (+st.props.Channel || 1) : 1; if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch, ch: ch - 1 }); else player.preview(midi, patch); }
+  function previewNote(midi) { const st = ed.score && ed.score.staves[ed.staff]; const patch = st ? +st.instr.Patch || 0 : 0; const ch = st ? (+st.props.Channel || 1) : 1; if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch, ch: ch - 1 }); else player.preview(midi, patch, st && +st.props.Channel === 10); }
   async function toggleMidiIn() {
     if (midiInOn) { midiInOn = false; syncTools(); return; }
     if (!navigator.requestMIDIAccess) { D.message('MIDI Input', 'This web view cannot open MIDI input devices. Use the on-screen piano keys, or play a connected keyboard through an app that supports Web MIDI (Chrome, Edge).'); return; }
@@ -2718,7 +2799,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   function buildPiano() {
     const W = IS_TOUCH ? (innerWidth < 560 ? 34 : 30) : 14, H = IS_TOUCH ? (innerHeight < 700 ? 84 : 112) : 60, key = W + '/' + H; if (key === pianoKey) return; pianoKey = key;
     const keys = $('keys'); keys.innerHTML = ''; const first = 36, last = 95; const isB = m => [1, 3, 6, 8, 10].includes(m % 12); let wc = 0;
-    for (let m = first; m <= last; m++) if (!isB(m)) wc++; keys.style.width = wc * W + 'px'; keys.style.height = H + 'px'; $('piano').style.height = (H + 6 + (IS_TOUCH ? 4 : 0)) + 'px'; let wi = 0; const wk = [], bk = [];
+    for (let m = first; m <= last; m++) if (!isB(m)) wc++; keys.style.width = wc * W + 'px'; keys.style.height = H + 'px'; $('piano').style.height = IS_TOUCH ? (H - 8) + 'px' : (H + 6) + 'px'; let wi = 0; const wk = [], bk = [];
     for (let m = first; m <= last; m++) { const d = h('div', { 'data-m': m }); if (isB(m)) { d.className = 'bk'; d.style.left = (wi * W - W * 0.32) + 'px'; d.style.width = W * 0.64 + 'px'; d.style.height = H * 0.62 + 'px'; bk.push(d); } else { d.className = 'wk'; d.style.left = (wi * W) + 'px'; d.style.width = W + 'px'; d.style.height = H + 'px'; if (IS_TOUCH && m % 12 === 0) d.textContent = 'C' + (Math.floor(m / 12) - 1); wi++; wk.push(d); } }
     wk.concat(bk).forEach(d => keys.append(d));
     if (IS_TOUCH) { const mc = (60 - first) , px = Math.round((mc - (mc % 12 ? 0 : 0)) / 12 * 7 * W); $('piano').scrollLeft = Math.max(0, px - 8); }
@@ -2750,18 +2831,20 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     const nav = (d) => () => { if (!doc) return; if (selMode) ed.extendSel(d); else { ed.sel = null; ed.move(d); } };
     const vert = (d) => () => { if (!doc) return; if (ed.selIdx()) ed.stepShift(d); else { ed.curPos += d; ed.onChange(); } };
     const act = (b, fn, rep) => { if (rep) bindHold(b, fn, true); else b.addEventListener('click', () => { if (!b.disabled) fn(); }); };
-    act(mk(dock, '◀', 'Cursor left'), nav(-1), true); act(mk(dock, '▶', 'Cursor right'), nav(1), true);
-    act(mk(dock, '▲', 'Pitch up (or move selected notes up)'), vert(1), true); act(mk(dock, '▼', 'Pitch down'), vert(-1), true);
-    act(mk(dock, '8va ▲', 'Octave up'), () => doc && ed.octaveCursor(1), false); act(mk(dock, '8va ▼', 'Octave down'), () => doc && ed.octaveCursor(-1), false);
-    dock.append(h('span', { class: 'gap' }));
-    act(mk(dock, 'Note', 'Add note at the cursor (Enter)', { c: 128, cls: 'big' }), () => doc && addAndPreview(() => run(128)));
-    act(mk(dock, 'Rest', 'Add rest', { c: 129 }), () => run(129)); act(mk(dock, '+Chord', 'Add to chord', { c: 130 }), () => doc && addAndPreview(() => run(130))); act(mk(dock, 'Bar', 'Bar line', { c: 131 }), () => run(131));
-    act(mk(dock, '⌫', 'Delete before cursor', { c: 212 }), () => run(212), true); act(mk(dock, 'Del', 'Delete selection', { c: 35 }), () => run(35));
-    act(mk(dock, 'Undo', 'Undo', { c: 40 }), () => run(40)); act(mk(dock, 'Redo', 'Redo', { c: 41 }), () => run(41));
-    const sel = mk(dock, 'Select', 'Selection mode: arrows extend the selection'); act(sel, () => { selMode = !selMode; sel.classList.toggle('on', selMode); if (!selMode) { /* keep selection */ } });
-    act(mk(dock, 'All', 'Select all', { c: 39 }), () => run(39)); act(mk(dock, 'Props', 'Properties of the selection', { c: 51 }), () => run(51));
-    act(mk(dock, '⌨', 'Show / hide piano'), () => { pianoTouched = true; VIEW.piano = !VIEW.piano; saveView(); applyAll(); });
-    act(mk(dock, 'Open', 'Open a file', { c: 3 }), () => run(3)); act(mk(dock, 'Save', 'Save / export', { c: 4 }), () => run(4));
+    const r1 = h('div', { class: 'dr dr1' }), r2 = h('div', { class: 'dr dr2' }); dock.append(r1, r2);
+    act(mk(r1, '◀', 'Cursor left'), nav(-1), true); act(mk(r1, '▶', 'Cursor right'), nav(1), true);
+    act(mk(r1, '▲', 'Pitch up (or move selected notes up)'), vert(1), true); act(mk(r1, '▼', 'Pitch down'), vert(-1), true);
+    act(mk(r1, 'Note', 'Add note at the cursor (Enter)', { c: 128, cls: 'big' }), () => doc && addAndPreview(() => run(128)));
+    act(mk(r1, 'Rest', 'Add rest', { c: 129 }), () => run(129));
+    act(mk(r1, '⌫', 'Delete before cursor', { c: 212 }), () => run(212), true);
+    const more = mk(r1, '⋯', 'More controls'); act(more, () => { dock.classList.toggle('more', !dock.classList.contains('more')); more.classList.toggle('on', dock.classList.contains('more')); layoutBars(); });
+    act(mk(r2, '8va ▲', 'Octave up'), () => doc && ed.octaveCursor(1), false); act(mk(r2, '8va ▼', 'Octave down'), () => doc && ed.octaveCursor(-1), false);
+    act(mk(r2, '+Chord', 'Add to chord', { c: 130 }), () => doc && addAndPreview(() => run(130))); act(mk(r2, 'Bar', 'Bar line', { c: 131 }), () => run(131));
+    act(mk(r2, 'Del', 'Delete selection', { c: 35 }), () => run(35));
+    act(mk(r2, 'Undo', 'Undo', { c: 40 }), () => run(40)); act(mk(r2, 'Redo', 'Redo', { c: 41 }), () => run(41));
+    const sel = mk(r2, 'Select', 'Selection mode: arrows extend the selection'); act(sel, () => { selMode = !selMode; sel.classList.toggle('on', selMode); });
+    act(mk(r2, 'All', 'Select all', { c: 39 }), () => run(39)); act(mk(r2, 'Props', 'Properties of the selection', { c: 51 }), () => run(51));
+    act(mk(r2, '⌨', 'Show / hide piano'), () => { pianoTouched = true; VIEW.piano = !VIEW.piano; saveView(); applyAll(); });
     // top bar
     act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
     top.append(h('span', { class: 'ttl' }, 'NoteWorthy Composer'));

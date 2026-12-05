@@ -142,7 +142,7 @@
   const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 1;
   let toolsOpen = false, pianoTouched = false, lastPtr = 'mouse', selMode = false;
   function setMode() {
-    const b = document.body; b.classList.toggle('touch', IS_TOUCH); b.classList.toggle('compact', IS_TOUCH ? innerWidth < 720 : innerWidth < 560);
+    const b = document.body; b.classList.toggle('touch', IS_TOUCH); b.classList.toggle('compact', IS_TOUCH || innerWidth < 560);
     b.classList.toggle('tools', toolsOpen || !b.classList.contains('compact'));
     if (IS_TOUCH && !pianoTouched) VIEW.piano = innerHeight >= 520;
   }
@@ -155,8 +155,8 @@
   function layoutBars() {
     const tb = $('mbar').offsetHeight && getComputedStyle($('mbar')).display !== 'none' ? $('mbar').offsetHeight : 0, tp = hgt($('topbar'));
     $('tbs').style.top = (tb + tp) + 'px'; const top = tb + tp + hgt($('tbs'));
-    const sH = hgt($('status')), pH = hgt($('piano')), dH = hgt($('dock'));
-    $('status').style.bottom = '0px'; $('piano').style.bottom = sH + 'px'; $('dock').style.bottom = (sH + pH) + 'px';
+    const sH = IS_TOUCH ? 0 : hgt($('status')), pH = hgt($('piano')), dH = hgt($('dock'));
+    $('status').style.bottom = IS_TOUCH ? (pH + dH + 4) + 'px' : '0px'; $('piano').style.bottom = sH + 'px'; $('dock').style.bottom = (sH + pH) + 'px';
     $('stage').style.top = top + 'px'; $('stage').style.bottom = (sH + pH + dH) + 'px'; $('ver').style.bottom = (sH + pH + dH + 6) + 'px';
   }
 
@@ -170,8 +170,9 @@
     playStart = performance.now() - (from || 0) * 1000; playingStaff = staffOnly ? ed.staff : null;
     await player.start(from || 0); player.silent = prev;
   }
+  player.onLoading = on => { if (on) toast('Loading instrument sounds…'); };
   player.onEnd = () => { if (nativeAudio) post({ type: 'audio', op: 'stop' }); };
-  function previewNote(midi) { const st = ed.score && ed.score.staves[ed.staff]; const patch = st ? +st.instr.Patch || 0 : 0; const ch = st ? (+st.props.Channel || 1) : 1; if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch, ch: ch - 1 }); else player.preview(midi, patch); }
+  function previewNote(midi) { const st = ed.score && ed.score.staves[ed.staff]; const patch = st ? +st.instr.Patch || 0 : 0; const ch = st ? (+st.props.Channel || 1) : 1; if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch, ch: ch - 1 }); else player.preview(midi, patch, st && +st.props.Channel === 10); }
   async function toggleMidiIn() {
     if (midiInOn) { midiInOn = false; syncTools(); return; }
     if (!navigator.requestMIDIAccess) { D.message('MIDI Input', 'This web view cannot open MIDI input devices. Use the on-screen piano keys, or play a connected keyboard through an app that supports Web MIDI (Chrome, Edge).'); return; }
@@ -449,7 +450,7 @@
   function buildPiano() {
     const W = IS_TOUCH ? (innerWidth < 560 ? 34 : 30) : 14, H = IS_TOUCH ? (innerHeight < 700 ? 84 : 112) : 60, key = W + '/' + H; if (key === pianoKey) return; pianoKey = key;
     const keys = $('keys'); keys.innerHTML = ''; const first = 36, last = 95; const isB = m => [1, 3, 6, 8, 10].includes(m % 12); let wc = 0;
-    for (let m = first; m <= last; m++) if (!isB(m)) wc++; keys.style.width = wc * W + 'px'; keys.style.height = H + 'px'; $('piano').style.height = (H + 6 + (IS_TOUCH ? 4 : 0)) + 'px'; let wi = 0; const wk = [], bk = [];
+    for (let m = first; m <= last; m++) if (!isB(m)) wc++; keys.style.width = wc * W + 'px'; keys.style.height = H + 'px'; $('piano').style.height = IS_TOUCH ? (H - 8) + 'px' : (H + 6) + 'px'; let wi = 0; const wk = [], bk = [];
     for (let m = first; m <= last; m++) { const d = h('div', { 'data-m': m }); if (isB(m)) { d.className = 'bk'; d.style.left = (wi * W - W * 0.32) + 'px'; d.style.width = W * 0.64 + 'px'; d.style.height = H * 0.62 + 'px'; bk.push(d); } else { d.className = 'wk'; d.style.left = (wi * W) + 'px'; d.style.width = W + 'px'; d.style.height = H + 'px'; if (IS_TOUCH && m % 12 === 0) d.textContent = 'C' + (Math.floor(m / 12) - 1); wi++; wk.push(d); } }
     wk.concat(bk).forEach(d => keys.append(d));
     if (IS_TOUCH) { const mc = (60 - first) , px = Math.round((mc - (mc % 12 ? 0 : 0)) / 12 * 7 * W); $('piano').scrollLeft = Math.max(0, px - 8); }
@@ -481,18 +482,20 @@
     const nav = (d) => () => { if (!doc) return; if (selMode) ed.extendSel(d); else { ed.sel = null; ed.move(d); } };
     const vert = (d) => () => { if (!doc) return; if (ed.selIdx()) ed.stepShift(d); else { ed.curPos += d; ed.onChange(); } };
     const act = (b, fn, rep) => { if (rep) bindHold(b, fn, true); else b.addEventListener('click', () => { if (!b.disabled) fn(); }); };
-    act(mk(dock, '◀', 'Cursor left'), nav(-1), true); act(mk(dock, '▶', 'Cursor right'), nav(1), true);
-    act(mk(dock, '▲', 'Pitch up (or move selected notes up)'), vert(1), true); act(mk(dock, '▼', 'Pitch down'), vert(-1), true);
-    act(mk(dock, '8va ▲', 'Octave up'), () => doc && ed.octaveCursor(1), false); act(mk(dock, '8va ▼', 'Octave down'), () => doc && ed.octaveCursor(-1), false);
-    dock.append(h('span', { class: 'gap' }));
-    act(mk(dock, 'Note', 'Add note at the cursor (Enter)', { c: 128, cls: 'big' }), () => doc && addAndPreview(() => run(128)));
-    act(mk(dock, 'Rest', 'Add rest', { c: 129 }), () => run(129)); act(mk(dock, '+Chord', 'Add to chord', { c: 130 }), () => doc && addAndPreview(() => run(130))); act(mk(dock, 'Bar', 'Bar line', { c: 131 }), () => run(131));
-    act(mk(dock, '⌫', 'Delete before cursor', { c: 212 }), () => run(212), true); act(mk(dock, 'Del', 'Delete selection', { c: 35 }), () => run(35));
-    act(mk(dock, 'Undo', 'Undo', { c: 40 }), () => run(40)); act(mk(dock, 'Redo', 'Redo', { c: 41 }), () => run(41));
-    const sel = mk(dock, 'Select', 'Selection mode: arrows extend the selection'); act(sel, () => { selMode = !selMode; sel.classList.toggle('on', selMode); if (!selMode) { /* keep selection */ } });
-    act(mk(dock, 'All', 'Select all', { c: 39 }), () => run(39)); act(mk(dock, 'Props', 'Properties of the selection', { c: 51 }), () => run(51));
-    act(mk(dock, '⌨', 'Show / hide piano'), () => { pianoTouched = true; VIEW.piano = !VIEW.piano; saveView(); applyAll(); });
-    act(mk(dock, 'Open', 'Open a file', { c: 3 }), () => run(3)); act(mk(dock, 'Save', 'Save / export', { c: 4 }), () => run(4));
+    const r1 = h('div', { class: 'dr dr1' }), r2 = h('div', { class: 'dr dr2' }); dock.append(r1, r2);
+    act(mk(r1, '◀', 'Cursor left'), nav(-1), true); act(mk(r1, '▶', 'Cursor right'), nav(1), true);
+    act(mk(r1, '▲', 'Pitch up (or move selected notes up)'), vert(1), true); act(mk(r1, '▼', 'Pitch down'), vert(-1), true);
+    act(mk(r1, 'Note', 'Add note at the cursor (Enter)', { c: 128, cls: 'big' }), () => doc && addAndPreview(() => run(128)));
+    act(mk(r1, 'Rest', 'Add rest', { c: 129 }), () => run(129));
+    act(mk(r1, '⌫', 'Delete before cursor', { c: 212 }), () => run(212), true);
+    const more = mk(r1, '⋯', 'More controls'); act(more, () => { dock.classList.toggle('more', !dock.classList.contains('more')); more.classList.toggle('on', dock.classList.contains('more')); layoutBars(); });
+    act(mk(r2, '8va ▲', 'Octave up'), () => doc && ed.octaveCursor(1), false); act(mk(r2, '8va ▼', 'Octave down'), () => doc && ed.octaveCursor(-1), false);
+    act(mk(r2, '+Chord', 'Add to chord', { c: 130 }), () => doc && addAndPreview(() => run(130))); act(mk(r2, 'Bar', 'Bar line', { c: 131 }), () => run(131));
+    act(mk(r2, 'Del', 'Delete selection', { c: 35 }), () => run(35));
+    act(mk(r2, 'Undo', 'Undo', { c: 40 }), () => run(40)); act(mk(r2, 'Redo', 'Redo', { c: 41 }), () => run(41));
+    const sel = mk(r2, 'Select', 'Selection mode: arrows extend the selection'); act(sel, () => { selMode = !selMode; sel.classList.toggle('on', selMode); });
+    act(mk(r2, 'All', 'Select all', { c: 39 }), () => run(39)); act(mk(r2, 'Props', 'Properties of the selection', { c: 51 }), () => run(51));
+    act(mk(r2, '⌨', 'Show / hide piano'), () => { pianoTouched = true; VIEW.piano = !VIEW.piano; saveView(); applyAll(); });
     // top bar
     act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
     top.append(h('span', { class: 'ttl' }, 'NoteWorthy Composer'));

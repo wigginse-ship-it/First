@@ -199,7 +199,7 @@
           const add = (str, d, voice) => {
             for (const tok of list(str)) {
               const pp = parsePos(tok); if (!pp) continue;
-              const pi = percussion() ? { midi: 0, letter: 'C', d: CLEF_MIDDLE.Treble + pp.pos, acc: pp.acc } : pitchOf(pp);
+              const pi = percussion() ? { midi: midiOf(CLEF_MIDDLE.Treble + pp.pos, 0), letter: 'C', d: CLEF_MIDDLE.Treble + pp.pos, acc: pp.acc } : pitchOf(pp);
               notes.push({ pos: pp.pos, acc: pp.acc, tie: pp.tie, head: pp.head, midi: pi.midi, dur: d, voice });
             }
           };

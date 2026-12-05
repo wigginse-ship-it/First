@@ -1,0 +1,48 @@
+/* General MIDI sampler: lazy-loads one compact bank per GM program (GeneralUser GS samples, see snd/) and plays
+   polyphonic, velocity-layered, looped, enveloped notes through WebAudio. */
+(function (root) {
+  'use strict';
+  const banks = new Map(); // key -> Promise<bank|null>
+  let base = 'snd/';
+  const key = (patch, perc) => perc ? 'drums' : 'p' + String(Math.max(0, Math.min(127, patch | 0))).padStart(3, '0');
+  async function fetchBank(ctx, k) {
+    const r = await fetch(base + k + '.bin'); if (!r.ok) throw new Error(k + ' ' + r.status);
+    const buf = await r.arrayBuffer(), dv = new DataView(buf), hl = dv.getUint32(0, true);
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), off = 4 + hl;
+    const cache = new Map();
+    await Promise.all(head.zones.map(async z => {
+      const id = z.o; if (!cache.has(id)) cache.set(id, ctx.decodeAudioData(buf.slice(off + z.o, off + z.o + z.n)));
+      z.buf = await cache.get(id);
+    }));
+    return head;
+  }
+  function load(ctx, patch, perc) {
+    const k = key(patch, perc);
+    if (!banks.has(k)) banks.set(k, fetchBank(ctx, k).catch(e => { banks.delete(k); return null; }));
+    return banks.get(k);
+  }
+  // Start one note. Returns the stop() function's nodes list item, or false if the bank has no sample for it.
+  function play(ctx, bank, o) { // o: {midi, vel(0..1), when, until, dest, perc}
+    if (!bank) return false;
+    const vv = Math.max(1, Math.min(127, Math.round(o.vel * 127))); let hit = false;
+    for (const z of bank.zones) {
+      if (o.midi < z.k[0] || o.midi > z.k[1] || vv < z.v[0] || vv > z.v[1] || !z.buf) continue; hit = true;
+      const src = ctx.createBufferSource(); src.buffer = z.buf;
+      src.playbackRate.value = Math.pow(2, ((o.midi - z.root) * z.sc + z.tune) / 1200);
+      if (z.loop && !o.perc) { src.loop = true; src.loopStart = z.loop[0] / z.sr; src.loopEnd = z.loop[1] / z.sr; }
+      const g = ctx.createGain(), when = o.when, peak = z.g * (0.25 + 0.75 * (vv / 127)) * (o.gain || 1);
+      const a = Math.max(0.004, z.a), hold = z.h, dec = Math.max(0.001, z.d), sus = Math.max(0.0005, z.s);
+      g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(peak, when + a);
+      const t1 = when + a + hold; g.gain.setValueAtTime(peak, t1); g.gain.setTargetAtTime(peak * sus, t1, dec / 3.2);
+      let out = g;
+      if (z.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, z.pan)); g.connect(p); out = p; }
+      src.connect(g); out.connect(o.dest);
+      let end;
+      if (o.perc) { end = when + z.buf.duration / src.playbackRate.value + 0.05; }
+      else { const rel = Math.min(1.6, Math.max(0.06, z.r)); const until = Math.max(o.until, when + a + 0.02); g.gain.cancelScheduledValues(until); const tau = dec / 3.2, cur = until <= t1 ? peak : peak * (sus + (1 - sus) * Math.exp(-(until - t1) / tau)); g.gain.setValueAtTime(Math.max(0.0002, cur), until); g.gain.setTargetAtTime(0.0001, until, rel / 4); end = until + rel * 1.2 + 0.05; }
+      src.start(when); src.stop(end); o.nodes && o.nodes.push(src);
+    }
+    return hit;
+  }
+  root.NWCSampler = { load, play, key, setBase: b => { base = b; }, has: k => banks.has(k) };
+})(typeof self !== 'undefined' ? self : this);
