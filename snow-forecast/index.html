@@ -60,7 +60,7 @@
 <body>
 <section class="page on" id="p3"><h1>California</h1><div class="dim" id="cahead"></div><div class="scroll" id="ca"></div></section>
 <section class="page" id="p5"><h1>Star chart</h1><svg id="star" viewBox="-340 -255 680 510" role="img" aria-label="Radar chart of snowfall by region"></svg></section>
-<section class="page storm" id="s-west" data-region="west"><h1>West Coast storms · 3 days</h1>
+<section class="page storm" id="s-west" data-region="west"><h1>California storms · 3 days</h1>
   <div class="smap"><canvas></canvas></div>
   <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
   <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap to pause</div></section>
@@ -389,12 +389,13 @@ function Storm(el){
     let lo=1e9,hi=-1e9;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=bil(fr.mslp,nx,ny,x/U,y/U);f[y*w+x]=v;if(v===v){if(v<lo)lo=v;if(v>hi)hi=v}}
     const p=new Path2D(),to=(gx,gy)=>xy(b.lon0+gx/(w-1)*(b.lon1-b.lon0),b.lat1-gy/(h-1)*(b.lat1-b.lat0));
-    for(let L=Math.ceil(lo/4)*4;L<=hi;L+=4)
+    const iv=(b.lon1-b.lon0)<20?2:4; // finer pressure lines on the zoomed California view
+    for(let L=Math.ceil(lo/iv)*iv;L<=hi;L+=iv)
       contours(f,w,h,L,(x1,y1,x2,y2)=>{const a=to(x1,y1),c=to(x2,y2);p.moveTo(a[0],a[1]);p.lineTo(c[0],c[1])});
     return p;
   }
   function extremes(fr){ // pressure centers: [kind, lon, lat, hPa]
-    const {nx,ny}=data,{b}=lay,R=2,out=[];
+    const {nx,ny}=data,{b}=lay,R=Math.max(2,Math.round(4/((b.lon1-b.lon0)/(nx-1)))),out=[]; // look 4 degrees around each point
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
       const v=fr.mslp[y*nx+x];if(v==null)continue;let lowest=true,highest=true;
       for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){

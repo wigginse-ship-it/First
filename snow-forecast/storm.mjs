@@ -5,7 +5,7 @@ import { writeFile, mkdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 export const REGIONS = {
-  west: { name: "West Coast", lon0: -127, lon1: -109, lat0: 32, lat1: 47, step: 1 },
+  west: { name: "California", lon0: -125.5, lon1: -113.5, lat0: 32, lat1: 42.5, step: 0.5 },
   us:   { name: "United States", lon0: -127, lon1: -66, lat0: 24, lat1: 50, step: 2 },
 };
 const FRAMES = 25, STEP_H = 3, BATCH = 50; // 25 frames, 3 hours apart = 72 hours
