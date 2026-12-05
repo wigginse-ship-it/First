@@ -151,7 +151,7 @@
   }
   const hgt = el => (!el || getComputedStyle(el).display === 'none') ? 0 : el.offsetHeight;
   function applyAll() {
-    setMode(); document.documentElement.classList.toggle('dark', !!VIEW.dark);
+    setMode(); document.documentElement.classList.toggle('dark', !!VIEW.dark); document.querySelectorAll('.dkb').forEach(b => { b.textContent = VIEW.dark ? '☀' : '☾'; });
     if (IS_TOUCH && !VIEW.zoomSet) VIEW.zoom = innerWidth < 520 ? 0.7 : innerWidth < 720 ? 0.9 : 1.1;
     ['r1', 'r2', 'r3'].forEach((r, i) => { $(r).style.display = (IS_TOUCH ? toolRow === i + 1 : VIEW[r]) ? '' : 'none'; }); $('piano').style.display = VIEW.piano ? '' : 'none'; $('status').style.display = VIEW.status ? '' : 'none';
     buildPiano(); layoutBars(); refresh();
@@ -504,7 +504,6 @@
     act(mk(r2, 'Undo', 'Undo', { c: 40 }), () => run(40)); act(mk(r2, 'Redo', 'Redo', { c: 41 }), () => run(41));
     const sel = mk(r2, 'Select', 'Selection mode: arrows extend the selection'); act(sel, () => { selMode = !selMode; sel.classList.toggle('on', selMode); });
     act(mk(r2, 'All', 'Select all', { c: 39 }), () => run(39)); act(mk(r2, 'Props', 'Properties of the selection', { c: 51 }), () => run(51));
-    const dk = mk(r2, 'Dark', 'Dark mode on / off'); act(dk, () => run(20400)); dk.dataset.c = '20400';
     act(mk(r2, '⌨', 'Show / hide piano'), () => { pianoTouched = true; VIEW.piano = !VIEW.piano; saveView(); applyAll(); });
     // top bar
     act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
@@ -513,12 +512,13 @@
     const TB = ['File / Edit / Play', 'Insert', 'Note entry'];
     const tb = mk(top, '', 'Cycle the toolbars: File / Edit / Play, Insert, Note entry'); tb.classList.add('tl');
     const lab = () => { tb.innerHTML = 'Tools' + (toolRow ? '<small>(' + TB[toolRow - 1] + ')</small>' : ''); };
+    const dk = mk(top, '☾', 'Dark mode on / off'); dk.classList.add('dkb'); act(dk, () => run(20400));
     lab(); act(tb, () => { toolRow = (toolRow + 1) % 4; lab(); applyAll(); const rs = () => { $('tbs').scrollLeft = 0; ['r1', 'r2', 'r3'].forEach(r => { $(r).scrollLeft = 0; }); }; rs(); requestAnimationFrame(rs); setTimeout(rs, 120); });
   }
 
   // ================= start =================
   { const vm = window.NWC_MENU.find(m => m.l === 'View'); if (vm && !vm.sub.some(x => x.id === 20400)) vm.sub.push({ sep: true }, { l: 'Dark Mode', id: 20400 }); }
-  NWCUI.menubar($('mbar'), run, S); NWCUI.toolbars($('tbs'), run); buildTouchUI();
+  NWCUI.menubar($('mbar'), run, S); { const b = h('button', { type: 'button', class: 'dkb', title: 'Dark mode on / off' }, '☾'); b.onclick = () => run(20400); $('mbar').append(b); } NWCUI.toolbars($('tbs'), run); buildTouchUI();
   applyAll(); post({ type: 'ready', menu: window.NWC_MENU });
   const qs = new URLSearchParams(location.search);
   if (qs.get('file')) fetch(qs.get('file')).then(r => r.arrayBuffer()).then(b => openBytes(qs.get('file').split('/').pop(), new Uint8Array(b))); else if (qs.get('new')) newBlank();
