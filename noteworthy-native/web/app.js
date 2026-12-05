@@ -72,8 +72,11 @@
   const fileBase = () => (doc ? doc.name : 'song').replace(/[<>:"/\\|?*]/g, '').replace(/\s+/g, '_') || 'song';
 
   // ================= drawing =================
+  let warmKey = '';
+  function warmSound() { const st = ed.score && ed.score.staves[ed.staff]; if (!st) return; const p = +st.instr.Patch || 0, pc = +st.props.Channel === 10, k = p + '/' + pc; if (k === warmKey) return; warmKey = k; player.warm(p, pc); }
   function refresh() {
     if (!doc) { $('page').innerHTML = ''; setStatus(); setTitle(); syncTools(); return; }
+    warmSound();
     const r = NWCRender.render(ed.score, { width: Math.max(600, Math.ceil(($('stage').clientWidth || 600) / (VIEW.zoom === 'fit' ? 1 : VIEW.zoom))), scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg;
     const z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom; $('page').style.width = Math.round(svgW * z) + 'px';
     overlays(); syncTools(); setStatus(); setTitle();
@@ -149,6 +152,7 @@
   const hgt = el => (!el || getComputedStyle(el).display === 'none') ? 0 : el.offsetHeight;
   function applyAll() {
     setMode();
+    if (IS_TOUCH && !VIEW.zoomSet) VIEW.zoom = innerWidth < 520 ? 0.7 : innerWidth < 720 ? 0.9 : 1.1;
     ['r1', 'r2', 'r3'].forEach((r, i) => { $(r).style.display = (IS_TOUCH ? toolRow === i + 1 : VIEW[r]) ? '' : 'none'; }); $('piano').style.display = VIEW.piano ? '' : 'none'; $('status').style.display = VIEW.status ? '' : 'none';
     buildPiano(); layoutBars(); refresh();
   }
@@ -262,7 +266,7 @@
   def(61, toggleView('edges')); def(60, toggleView('cross')); def(58, toggleView('labels')); def(165, toggleView('barnums')); def(52, toggleView('layering'));
   def(53, () => { VIEW.viewer = !VIEW.viewer; saveView(); refresh(); }); def(69, () => refresh());
   def(32040, () => { VIEW.status = !VIEW.status; saveView(); applyAll(); });
-  const setZoom = z => { VIEW.zoom = Math.max(0.25, Math.min(4, z)); saveView(); applyAll(); };
+  const setZoom = z => { VIEW.zoom = Math.max(0.25, Math.min(4, z)); VIEW.zoomSet = true; saveView(); applyAll(); };
   const curZoom = () => VIEW.zoom === 'fit' ? 1 : VIEW.zoom;
   def(48, () => setZoom(curZoom() * 1.15)); def(49, () => setZoom(curZoom() / 1.15));
   def(50, async () => { const r = await D.form('Editor Zoom', [{ key: 'z', label: 'Zoom (%)', type: 'number', min: 25, max: 400, value: Math.round(curZoom() * 100) }, { key: 'fit', label: 'Fit to window width', type: 'check', value: VIEW.zoom === 'fit' }], {}); if (!r) return; if (r.fit) { VIEW.zoom = 'fit'; saveView(); applyAll(); } else setZoom(+r.z / 100); });
@@ -456,7 +460,11 @@
     if (IS_TOUCH) { const mc = (60 - first) , px = Math.round((mc - (mc % 12 ? 0 : 0)) / 12 * 7 * W); $('piano').scrollLeft = Math.max(0, px - 8); }
   }
   $('keys').addEventListener('mousedown', ev => { if (IS_TOUCH && lastPtr === 'touch') return; const t = ev.target.closest('[data-m]'); if (!t) return; ev.preventDefault(); const m = +t.dataset.m; previewNote(m); if (doc) ed.addMidi(m); });
-  $('keys').addEventListener('click', ev => { if (lastPtr !== 'touch') return; const t = ev.target.closest('[data-m]'); if (!t) return; const m = +t.dataset.m; previewNote(m); if (doc) ed.addMidi(m); });
+  { let moved = null; const pk = $('piano');
+    $('keys').addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse') return; const t = ev.target.closest('[data-m]'); if (!t) return; moved = { x: ev.clientX, y: ev.clientY, m: +t.dataset.m, sl: pk.scrollLeft, id: ev.pointerId }; previewNote(moved.m); });
+    // sound starts the instant a finger lands; the note is entered on release unless the finger scrolled the keyboard
+    $('keys').addEventListener('pointerup', ev => { if (!moved || ev.pointerId !== moved.id) return; const d = Math.abs(ev.clientX - moved.x) + Math.abs(ev.clientY - moved.y), same = pk.scrollLeft === moved.sl; const m = moved.m; moved = null; if (d > 12 || !same) return; if (doc) ed.addMidi(m); });
+  }
   addEventListener('dragover', e => e.preventDefault());
   addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && await confirmDiscard()) openBytes(f.name, new Uint8Array(await f.arrayBuffer())); });
   $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) openBytes(f.name, new Uint8Array(await f.arrayBuffer())); };
@@ -503,7 +511,7 @@
     const TB = ['File / Edit / Play', 'Insert', 'Note entry'];
     const tb = mk(top, '', 'Cycle the toolbars: File / Edit / Play, Insert, Note entry'); tb.classList.add('tl');
     const lab = () => { tb.innerHTML = 'Tools' + (toolRow ? '<small>(' + TB[toolRow - 1] + ')</small>' : ''); };
-    lab(); act(tb, () => { toolRow = (toolRow + 1) % 4; lab(); applyAll(); });
+    lab(); act(tb, () => { toolRow = (toolRow + 1) % 4; lab(); applyAll(); const rs = () => { $('tbs').scrollLeft = 0; ['r1', 'r2', 'r3'].forEach(r => { $(r).scrollLeft = 0; }); }; rs(); requestAnimationFrame(rs); setTimeout(rs, 120); });
   }
 
   // ================= start =================

@@ -97,12 +97,16 @@
     if (now > this.endAt + 0.3) { this.stop(); if (this.onEnd) this.onEnd(); return; }
     this.raf = requestAnimationFrame(() => this.tick());
   };
+  Player.prototype.warm = function (patch, perc) {
+    if (!root.NWCSampler) return; try { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    this.banks = this.banks || {}; const k = NWCSampler.key(patch, perc); if (!this.banks[k]) NWCSampler.load(this.ctx, patch, perc).then(b => { if (b) this.banks[k] = b; });
+  };
   Player.prototype.preview = async function (midi, patch, perc) {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    await this.ctx.resume(); const ctx = this.ctx;
+    const ctx = this.ctx; const r = ctx.state !== 'running' ? ctx.resume() : null; if (r) await r;
     if (root.NWCSampler) {
       this.banks = this.banks || {}; const k = NWCSampler.key(patch, perc); if (!this.banks[k]) { const b = await NWCSampler.load(ctx, patch, perc); if (b) this.banks[k] = b; }
-      if (this.banks[k]) { if (!this.pbus) { const g = ctx.createGain(); g.gain.value = 0.9; g.connect(ctx.destination); this.pbus = g; } if (NWCSampler.play(ctx, this.banks[k], { midi, vel: 0.7, when: ctx.currentTime + 0.01, until: ctx.currentTime + 0.5, dest: this.pbus, perc })) return; }
+      if (this.banks[k]) { if (!this.pbus) { const g = ctx.createGain(); g.gain.value = 0.9; g.connect(ctx.destination); this.pbus = g; } if (NWCSampler.play(ctx, this.banks[k], { midi, vel: 0.7, when: ctx.currentTime, until: ctx.currentTime + 0.5, dest: this.pbus, perc })) return; }
     }
     const g = ctx.createGain(); g.connect(ctx.destination);
     const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), t = ctx.currentTime;
