@@ -164,6 +164,14 @@
     for (const e of layout.items) if (e.s === h.staff && e.sys === h.sys && e.chord && Math.abs(e.x + 5 - h.x) < 7) { if (!best || Math.abs(e.x - h.x) < Math.abs(best.x - h.x)) best = e; }
     return best;
   };
+  // index at which an item clicked at h.x should be inserted: after every laid-out item to the left of the pointer
+  P.insertIndexAt = function (layout, h) {
+    const items = this.score.staves[h.staff].items; let lead = 0;
+    while (lead < items.length && /^(Clef|Key|TimeSig)$/.test(items[lead].type)) lead++;
+    let idx = lead;
+    for (const e of layout.items) if (e.s === h.staff && e.sys === h.sys) { const cx = e.chord ? e.x + 5 : e.x; if (cx < h.x && e.i + 1 > idx) idx = e.i + 1; }
+    return Math.min(idx, items.length);
+  };
   // caret geometry from the layout
   P.caretXY = function (layout) {
     const items = layout.items.filter(e => e.s === this.staff);
