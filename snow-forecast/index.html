@@ -64,7 +64,7 @@
   <div class="smap"><canvas></canvas></div>
   <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
   <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap to pause</div></section>
-<section class="page storm" id="s-us" data-region="us"><h1>US storms · 3 days</h1>
+<section class="page storm" id="s-us" data-region="us"><h1>Pacific &amp; West storms</h1>
   <div class="smap"><canvas></canvas></div>
   <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
   <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap to pause</div></section>
@@ -340,11 +340,89 @@ const bil=(arr,nx,ny,gx,gy)=>{ // bilinear sample; NaN when a corner is missing
   return A*(1-fx)*(1-fy)+B*fx*(1-fy)+C*(1-fx)*fy+D*fx*fy;
 };
 
+/* ---- motion interpolation: estimate how the weather is moving between two forecast frames, then
+   synthesize in-between frames by sliding both frames along that motion. Works on the small forecast
+   grid (a few thousand cells), not on screen pixels, so it stays cheap. ---- */
+function upFrame(data,fr,U){
+  const {nx,ny}=data,w=(nx-1)*U+1,h=(ny-1)*U+1,kk=6/(data.stepHours||6);
+  const sn=new Float32Array(w*h),rn=new Float32Array(w*h),cl=new Float32Array(w*h),I=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const gx=x/U,gy=y/U,i=y*w+x;
+    const s=(bil(fr.snow,nx,ny,gx,gy)||0)*kk,r=(bil(fr.rain,nx,ny,gx,gy)||0)*kk,c=fr.cloud?(bil(fr.cloud,nx,ny,gx,gy)||0):0;
+    sn[i]=s;rn[i]=r;cl[i]=c;I[i]=.6*c/100+Math.sqrt(Math.min(1,(r+s/10)*3)); // "how much weather" for matching
+  }
+  return {w,h,sn,rn,cl,I};
+}
+function smp(a,w,h,x,y){ // bilinear sample, clamped
+  x=x<0?0:x>w-1?w-1:x;y=y<0?0:y>h-1?h-1:y;
+  const x0=x|0,y0=y|0,x1=x0+1<w?x0+1:x0,y1=y0+1<h?y0+1:y0,fx=x-x0,fy=y-y0;
+  return a[y0*w+x0]*(1-fx)*(1-fy)+a[y0*w+x1]*fx*(1-fy)+a[y1*w+x0]*(1-fx)*fy+a[y1*w+x1]*fx*fy;
+}
+function blockFlow(A,B,R){ // block matching; vectors in grid px per interval
+  const {w,h}=A,BS=18,bw=Math.max(1,Math.floor(w/BS)),bh=Math.max(1,Math.floor(h/BS));
+  const xo=(w-bw*BS)>>1,yo=(h-bh*BS)>>1,vx=new Float32Array(bw*bh),vy=new Float32Array(bw*bh),tx=new Float32Array(bw*bh);
+  let gx=0,gy=0,gw=0;const cl=v=>v<0?0:v;
+  const sad=(x0,y0,dx,dy)=>{let t=0;
+    for(let y=y0;y<y0+BS;y+=3){const yy=Math.min(h-1,cl(y+dy)),r=y*w,rr=yy*w;
+      for(let x=x0;x<x0+BS;x+=3)t+=Math.abs(A.I[r+x]-B.I[rr+Math.min(w-1,cl(x+dx))])}return t};
+  for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){
+    const x0=xo+bx*BS,y0=yo+by*BS,b=by*bw+bx;let tex=0;
+    for(let y=y0;y<y0+BS;y+=3)for(let x=x0;x<x0+BS;x+=3)tex+=A.I[y*w+x];
+    if(tex<1)continue;                                   // hardly any weather here: fall back to the overall motion
+    let best=1e9,bdx=0,bdy=0;
+    for(let dy=-R;dy<=R;dy+=2)for(let dx=-R;dx<=R;dx+=2){
+      const c=sad(x0,y0,dx,dy)+.02*(Math.abs(dx)+Math.abs(dy));if(c<best){best=c;bdx=dx;bdy=dy}}
+    const cx=bdx,cy=bdy;                                 // refine around the coarse winner
+    for(let dy=cy-1;dy<=cy+1;dy++)for(let dx=cx-1;dx<=cx+1;dx++){
+      if(Math.abs(dx)>R||Math.abs(dy)>R)continue;
+      const c=sad(x0,y0,dx,dy)+.02*(Math.abs(dx)+Math.abs(dy));if(c<best){best=c;bdx=dx;bdy=dy}}
+    vx[b]=bdx;vy[b]=bdy;tx[b]=tex;gx+=bdx*tex;gy+=bdy*tex;gw+=tex;
+  }
+  const mx=gw?gx/gw:0,my=gw?gy/gw:0;
+  for(let b=0;b<bw*bh;b++)if(!tx[b]){vx[b]=mx;vy[b]=my}
+  const sx=new Float32Array(bw*bh),sy=new Float32Array(bw*bh); // 3x3 smoothing so neighbouring blocks agree
+  for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){let n=0,ax=0,ay=0;
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const X=bx+i,Y=by+j;if(X<0||Y<0||X>=bw||Y>=bh)continue;ax+=vx[Y*bw+X];ay+=vy[Y*bw+X];n++}
+    sx[by*bw+bx]=ax/n;sy[by*bw+bx]=ay/n}
+  return {bw,bh,xo,yo,BS,vx:sx,vy:sy};
+}
+const FV=[0,0];
+function flowAt(fl,x,y){
+  const fx=Math.max(0,Math.min(fl.bw-1,(x-fl.xo-fl.BS/2)/fl.BS)),fy=Math.max(0,Math.min(fl.bh-1,(y-fl.yo-fl.BS/2)/fl.BS));
+  const i0=fx|0,j0=fy|0,i1=Math.min(fl.bw-1,i0+1),j1=Math.min(fl.bh-1,j0+1),ux=fx-i0,uy=fy-j0,W=fl.bw;
+  FV[0]=fl.vx[j0*W+i0]*(1-ux)*(1-uy)+fl.vx[j0*W+i1]*ux*(1-uy)+fl.vx[j1*W+i0]*(1-ux)*uy+fl.vx[j1*W+i1]*ux*uy;
+  FV[1]=fl.vy[j0*W+i0]*(1-ux)*(1-uy)+fl.vy[j0*W+i1]*ux*(1-uy)+fl.vy[j1*W+i0]*(1-ux)*uy+fl.vy[j1*W+i1]*ux*uy;
+}
+function warpFrames(A,B,fl,u){ // frame at fraction u between A and B: both slid along the motion, then blended
+  const {w,h}=A,sn=new Float32Array(w*h),rn=new Float32Array(w*h),cl=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    flowAt(fl,x,y);const vx=FV[0],vy=FV[1],ax=x-u*vx,ay=y-u*vy,bx=x+(1-u)*vx,by=y+(1-u)*vy,i=y*w+x;
+    sn[i]=(1-u)*smp(A.sn,w,h,ax,ay)+u*smp(B.sn,w,h,bx,by);
+    rn[i]=(1-u)*smp(A.rn,w,h,ax,ay)+u*smp(B.rn,w,h,bx,by);
+    cl[i]=(1-u)*smp(A.cl,w,h,ax,ay)+u*smp(B.cl,w,h,bx,by);
+  }
+  return {w,h,sn,rn,cl};
+}
+function fieldCanvas(f){ // colors one grid frame (precipitation over cloud) into a tiny canvas
+  const {w,h}=f,c=document.createElement("canvas");c.width=w;c.height=h;
+  const g=c.getContext("2d"),im=g.createImageData(w,h),d=im.data;
+  for(let i=0;i<w*h;i++){
+    const s=f.sn[i],r=f.rn[i],cc=f.cl[i]/100,col=s/10>=r?ramp(SNOW,s):ramp(RAIN,r);
+    const ac=Math.max(0,(cc-.2)/.8)*150/255,vc=150+60*cc,ap=col?col[3]:0,ao=ap+ac*(1-ap);
+    if(ao<.003)continue;const o=i*4,k=ac*(1-ap);
+    d[o]=((col?col[0]*ap:0)+vc*k)/ao;d[o+1]=((col?col[1]*ap:0)+(vc+4)*k)/ao;d[o+2]=((col?col[2]*ap:0)+(vc+12)*k)/ao;d[o+3]=ao*255;
+  }
+  g.putImageData(im,0,0);return c;
+}
+
 function Storm(el){
   const region=el.dataset.region,cv=el.querySelector("canvas"),ctx=cv.getContext("2d");
   const st=el.querySelector(".st"),sub=el.querySelector(".sub");
-  let data=null,base=null,shots=[],labels=[],paused=false,lay=null,state="idle";
-  const note=(a,b="")=>{st.textContent=a;sub.textContent=b};
+  const K=6,U=3,SEG=360,HOLD=1400,FADE=600,ease=u=>u*u*(3-2*u); // K in-between images per 3-hour interval
+  let data=null,base=null,lay=null,state="idle",paused=false;
+  let baseC=null,bordC=null,subs=[],pres=[],ctr=[],pw=0,ph=0,pbuf=null,prep=null,prepared=false,gen=0;
+  let raf=null,lastT=0,phase="run",pStart=0,qBase=0,qNow=0,noteKey="";
+  const note=(a,b="")=>{st.textContent=a;sub.textContent=b;noteKey=""};
 
   async function load(){
     state="loading";note("Loading storm loop…");
@@ -372,39 +450,6 @@ function Storm(el){
     }
     return p;
   }
-  function cloudImage(fr){ // soft white/gray cloud cover beneath the precipitation, like his radar & sat view
-    const {mw,mh}=lay,W=Math.max(2,Math.round(mw/3)),H=Math.max(2,Math.round(mh/3)),{nx,ny}=data;
-    const c=document.createElement("canvas");c.width=W;c.height=H;
-    const g=c.getContext("2d"),im=g.createImageData(W,H);
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-      const cc=(bil(fr.cloud,nx,ny,(x+.5)/W*(nx-1),(y+.5)/H*(ny-1))||0)/100,a=Math.max(0,(cc-.2)/.8);
-      const o=(y*W+x)*4,v=150+60*cc;im.data[o]=v;im.data[o+1]=v+4;im.data[o+2]=v+12;im.data[o+3]=a*150;
-    }
-    g.putImageData(im,0,0);return c;
-  }
-  function fieldImage(fr){
-    const kk=6/(data.stepHours||6),{b,mw,mh}=lay,W=Math.max(2,Math.round(mw/2)),H=Math.max(2,Math.round(mh/2)),{nx,ny}=data;
-    const c=document.createElement("canvas");c.width=W;c.height=H;
-    const g=c.getContext("2d"),im=g.createImageData(W,H);
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-      const gx=(x+.5)/W*(nx-1),gy=(y+.5)/H*(ny-1);
-      const sn=(bil(fr.snow,nx,ny,gx,gy)||0)*kk,rn=(bil(fr.rain,nx,ny,gx,gy)||0)*kk; // colors are keyed to a 6-hour rate
-      const col=sn/10>=rn?ramp(SNOW,sn):ramp(RAIN,rn);
-      if(!col)continue;const o=(y*W+x)*4;
-      im.data[o]=col[0];im.data[o+1]=col[1];im.data[o+2]=col[2];im.data[o+3]=col[3]*255;
-    }
-    g.putImageData(im,0,0);return c;
-  }
-  function isobarPath(fr){
-    const {b,xy}=lay,{nx,ny}=data,U=3,w=(nx-1)*U+1,h=(ny-1)*U+1,f=new Float32Array(w*h);
-    let lo=1e9,hi=-1e9;
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=bil(fr.mslp,nx,ny,x/U,y/U);f[y*w+x]=v;if(v===v){if(v<lo)lo=v;if(v>hi)hi=v}}
-    const p=new Path2D(),to=(gx,gy)=>xy(b.lon0+gx/(w-1)*(b.lon1-b.lon0),b.lat1-gy/(h-1)*(b.lat1-b.lat0));
-    const iv=(b.lon1-b.lon0)<20?2:4; // finer pressure lines on the zoomed California view
-    for(let L=Math.ceil(lo/iv)*iv;L<=hi;L+=iv)
-      contours(f,w,h,L,(x1,y1,x2,y2)=>{const a=to(x1,y1),c=to(x2,y2);p.moveTo(a[0],a[1]);p.lineTo(c[0],c[1])});
-    return p;
-  }
   function extremes(fr){ // pressure centers: [kind, lon, lat, hPa]
     const {nx,ny}=data,{b}=lay,R=Math.max(2,Math.round(4/((b.lon1-b.lon0)/(nx-1)))),out=[]; // look 4 degrees around each point
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
@@ -418,36 +463,71 @@ function Storm(el){
     }
     return out.sort((a,c)=>Math.abs(c[3]-1013)-Math.abs(a[3]-1013)).slice(0,5);
   }
-  function build(){
+  function buildStatic(){ // everything that does not change from frame to frame is drawn once
     layout();
-    const {cw,ch,dpr,mw,mh,ox,oy,xy,b}=lay;
-    const land=ringsPath(base.states),ctry=ringsPath(base.countries);
-    shots=data.frames.map(fr=>{
-      const c=document.createElement("canvas");c.width=cv.width;c.height=cv.height;
-      const g=c.getContext("2d");g.scale(dpr,dpr);
-      g.fillStyle="#000";g.fillRect(0,0,cw,ch);
-      g.save();g.beginPath();g.rect(ox,oy,mw,mh);g.clip();
-      g.fillStyle="#0b0b0b";g.fill(ctry);g.fill(land);
-      g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";if(fr.cloud)g.drawImage(cloudImage(fr),ox,oy,mw,mh);g.drawImage(fieldImage(fr),ox,oy,mw,mh);
-      g.lineJoin="round";g.strokeStyle="rgba(150,150,150,.55)";g.lineWidth=1;g.stroke(ctry);
-      g.strokeStyle="rgba(210,210,210,.7)";g.lineWidth=1.2;g.stroke(land);
-      g.strokeStyle="rgba(255,255,255,.45)";g.lineWidth=1;g.stroke(isobarPath(fr));
-      g.font="700 20px system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";
-      for(const [k,lon,lat,v] of extremes(fr)){const [x,y]=xy(lon,lat);
-        g.fillStyle=k==="L"?"#ff7a59":"#59b0ff";g.strokeStyle="#000";g.lineWidth=4;g.strokeText(k,x,y);g.fillText(k,x,y);
-        g.font="600 12px system-ui,sans-serif";g.lineWidth=3;g.strokeText(Math.round(v),x,y+15);g.fillText(Math.round(v),x,y+15);g.font="700 20px system-ui,sans-serif"}
-      g.restore();
-      g.strokeStyle="#2a2a2a";g.lineWidth=1;g.strokeRect(ox+.5,oy+.5,mw-1,mh-1);
-      return c;
-    });
+    const {cw,ch,dpr,mw,mh,ox,oy,xy}=lay,land=ringsPath(base.states),ctry=ringsPath(base.countries);
+    const mk=(w,h)=>{const c=document.createElement("canvas");c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);const g=c.getContext("2d");g.scale(dpr,dpr);return [c,g]};
+    let g;[baseC,g]=mk(cw,ch);
+    g.fillStyle="#000";g.fillRect(0,0,cw,ch);
+    g.save();g.beginPath();g.rect(ox,oy,mw,mh);g.clip();g.fillStyle="#0b0b0b";g.fill(ctry);g.fill(land);g.restore();
+    [bordC,g]=mk(cw,ch);
+    g.save();g.beginPath();g.rect(ox,oy,mw,mh);g.clip();g.lineJoin="round";
+    g.strokeStyle="rgba(150,150,150,.55)";g.lineWidth=1;g.stroke(ctry);
+    g.strokeStyle="rgba(210,210,210,.7)";g.lineWidth=1.2;g.stroke(land);g.restore();
+    g.strokeStyle="#2a2a2a";g.lineWidth=1;g.strokeRect(ox+.5,oy+.5,mw-1,mh-1);
   }
-  /* Playback: frames are pre-rendered, so smoothing is just a cross-fade between two ready images
-     (two drawImage calls, capped near 25 fps), instead of recomputing anything per frame. */
-  const SEG=360,HOLD=1400,FADE=600,ease=u=>u*u*(3-2*u);
-  let shown=0,nearest=0,raf=null,segStart=0,lastT=0,noteKey="";
+  async function prepare(myGen){ // forecast frames + K-1 motion-interpolated frames between each pair
+    const n=data.frames.length,G=data.frames.map(fr=>upFrame(data,fr,U)),b=data.bounds;
+    const stepDeg=(b.lon1-b.lon0)/(data.nx-1),R=Math.min(24,Math.max(2,Math.ceil(5/stepDeg*U))); // search up to ~5 degrees of motion per 3 hours
+    pw=G[0].w;ph=G[0].h;pbuf=new Float32Array(pw*ph);
+    pres=data.frames.map(fr=>{const a=new Float32Array(pw*ph),nx=data.nx,ny=data.ny;
+      for(let y=0;y<ph;y++)for(let x=0;x<pw;x++)a[y*pw+x]=bil(fr.mslp,nx,ny,x/U,y/U);return a});
+    ctr=data.frames.map(extremes);
+    const out=[];
+    for(let k=0;k<n;k++){
+      if(myGen!==gen)return false;
+      out.push(fieldCanvas(G[k]));
+      if(k<n-1){const fl=blockFlow(G[k],G[k+1],R);for(let j=1;j<K;j++)out.push(fieldCanvas(warpFrames(G[k],G[k+1],fl,j/K)))}
+      if(k%3===2)await new Promise(r=>setTimeout(r,0)); // let the page breathe
+    }
+    if(myGen!==gen)return false;
+    subs=out;prepared=true;return true;
+  }
+
+  /* ---- drawing: a handful of drawImage calls per paint ---- */
+  function drawField(c,alpha){
+    const {ox,oy,mw,mh}=lay,w=c.width,h=c.height,dw=mw*w/(w-1),dh=mh*h/(h-1);
+    ctx.save();ctx.beginPath();ctx.rect(ox,oy,mw,mh);ctx.clip();ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=true;
+    ctx.drawImage(c,ox-(dw-mw)/2,oy-(dh-mh)/2,dw,dh);ctx.restore();
+  }
+  function drawIsobars(ka,kb,w){ // contours of the blended pressure field (cheap: a few thousand cells)
+    const {ox,oy,mw,mh,b}=lay,A=pres[ka],B=pres[kb];let lo=1e9,hi=-1e9;
+    for(let i=0;i<pw*ph;i++){const v=A[i]+(B[i]-A[i])*w;pbuf[i]=v;if(v===v){if(v<lo)lo=v;if(v>hi)hi=v}}
+    const iv=(b.lon1-b.lon0)<20?2:4,p=new Path2D(),sx=mw/(pw-1),sy=mh/(ph-1);
+    for(let L=Math.ceil(lo/iv)*iv;L<=hi;L+=iv)
+      contours(pbuf,pw,ph,L,(x1,y1,x2,y2)=>{p.moveTo(ox+x1*sx,oy+y1*sy);p.lineTo(ox+x2*sx,oy+y2*sy)});
+    ctx.save();ctx.beginPath();ctx.rect(ox,oy,mw,mh);ctx.clip();ctx.strokeStyle="rgba(255,255,255,.45)";ctx.lineWidth=1;ctx.stroke(p);ctx.restore();
+  }
+  function drawCenters(ka,kb,w){ // L/H markers glide between matching centers; unmatched ones fade
+    const {ox,oy,mw,mh,b}=lay,A=ctr[ka],B=ctr[kb],near=(c,list)=>{let m=null,md=25;for(const d of list)if(d[0]===c[0]){const q=(d[1]-c[1])**2+(d[2]-c[2])**2;if(q<md){md=q;m=d}}return m};
+    const put=(kind,lon,lat,v,al)=>{
+      const x=ox+(lon-b.lon0)/(b.lon1-b.lon0)*mw,y=oy+(b.lat1-lat)/(b.lat1-b.lat0)*mh;
+      ctx.save();ctx.globalAlpha=al;ctx.font="700 20px system-ui,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillStyle=kind==="L"?"#ff7a59":"#59b0ff";ctx.strokeStyle="#000";ctx.lineWidth=4;ctx.strokeText(kind,x,y);ctx.fillText(kind,x,y);
+      ctx.font="600 12px system-ui,sans-serif";ctx.lineWidth=3;ctx.strokeText(Math.round(v),x,y+15);ctx.fillText(Math.round(v),x,y+15);ctx.restore()};
+    for(const a of A){const m=near(a,B);if(m)put(a[0],a[1]+(m[1]-a[1])*w,a[2]+(m[2]-a[2])*w,a[3]+(m[3]-a[3])*w,1);else put(a[0],a[1],a[2],a[3],1-w)}
+    for(const c of B)if(!near(c,A))put(c[0],c[1],c[2],c[3],w);
+  }
+  function compose(fa,fb,fw,ka,kb,kw){
+    const {dpr,cw,ch,ox,oy,mw,mh}=lay;
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;
+    ctx.drawImage(baseC,0,0,cw,ch);
+    drawField(subs[fa],1);if(fw>0)drawField(subs[fb],fw);
+    ctx.drawImage(bordC,0,0,cw,ch);
+    ctx.globalAlpha=1;drawIsobars(ka,kb,kw);drawCenters(ka,kb,kw);
+  }
   function hud(i){ // progress bar every paint; caption only when the frame changes
-    const {dpr,cw,ch}=lay,n=shots.length,gap=3,w=(cw-gap*(n-1))/n;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const {cw,ch}=lay,n=data.frames.length,gap=3,w=(cw-gap*(n-1))/n;
     for(let k=0;k<n;k++){ctx.fillStyle=k===i?"#7CD4FF":"#2a2a2a";ctx.fillRect(k*(w+gap),ch-6,w,4)}
     const key=i+(paused?"p":"");if(key===noteKey)return;
     const fr=data.frames[i],peak=Math.max(...fr.snow);
@@ -455,40 +535,50 @@ function Storm(el){
       `+${i*data.stepHours}h · peak snow ${peak.toFixed(peak<10?1:0)}″ · rain ${Math.max(...fr.rain).toFixed(2)}″ per ${data.stepHours}h${paused?" · paused":""}`);
     noteKey=key;
   }
-  function paint(a,b,u){ // frame a, then frame b on top at opacity u
-    ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.drawImage(shots[a],0,0);
-    if(b!==a&&u>0){ctx.globalAlpha=u;ctx.drawImage(shots[b],0,0);ctx.globalAlpha=1}
-    nearest=u<.5?a:b;hud(nearest);
+  function paintQ(q){ // q = position in forecast frames (fractions are the in-between images)
+    const n=data.frames.length,M=subs.length;q=Math.max(0,Math.min(n-1,q));qNow=q;
+    let i=Math.floor(q*K),f=q*K-i;if(i>=M-1){i=M-1;f=0}
+    const k=Math.min(n-1,Math.floor(q)),kw=k>=n-1?0:q-k;
+    compose(i,Math.min(M-1,i+1),f,k,Math.min(n-1,k+1),kw);hud(Math.round(q));
+  }
+  function paintFade(u){ // last frame -> first frame
+    const n=data.frames.length;qNow=u<.5?n-1:0;
+    compose(subs.length-1,0,u,n-1,0,u);hud(qNow);
   }
   function loop(now){
     raf=requestAnimationFrame(loop);
-    if(now-lastT<40)return;lastT=now;
-    const n=shots.length;if(!segStart)segStart=now;
-    const holding=shown===n-1,b=(shown+1)%n,t=now-segStart,dur=holding?HOLD+FADE:SEG;
-    if(t>=dur){shown=b;segStart=now;paint(b,b,0);return}
-    paint(shown,b,ease(holding?Math.max(0,(t-HOLD)/FADE):t/SEG));
+    if(now-lastT<40)return;lastT=now;            // ~25 fps cap keeps the GPU/CPU quiet
+    const n=data.frames.length;if(!pStart)pStart=now;const t=now-pStart;
+    if(phase==="run"){const q=qBase+t/SEG;if(q>=n-1){phase="hold";pStart=now;paintQ(n-1)}else paintQ(q)}
+    else if(phase==="hold"){if(t>=HOLD){phase="fade";pStart=now}}   // nothing to redraw while holding
+    else{const u=Math.min(1,t/FADE);paintFade(ease(u));if(u>=1){phase="run";qBase=0;pStart=now;paintQ(0)}}
   }
   const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=null};
-  const play=()=>{if(raf==null){segStart=0;raf=requestAnimationFrame(loop)}};
+  const play=()=>{if(raf==null){qBase=qNow;phase="run";pStart=0;raf=requestAnimationFrame(loop)}};
   function retitle(){const f=data.frames,a=new Date(f[0].t),z=new Date(f[f.length-1].t);
     el.querySelector("h1").textContent=`${data.name} · ${fmt(a)} – ${fmt(z)}`}
+  async function ensureReady(){
+    if(state==="idle"||state==="failed")await load();
+    if(state!=="ready"||!el.classList.contains("on")||!cv.clientWidth)return false; // user already swiped away
+    retitle();
+    if(!lay||lay.cw!==cv.clientWidth||lay.ch!==cv.clientHeight){gen++;prepared=false;prep=null;subs=[];buildStatic()}
+    if(!prepared){note("Smoothing frames…","one moment");prep=prep||prepare(gen);const ok=await prep;prep=null;if(!ok)return false}
+    return el.classList.contains("on");
+  }
   async function setActive(on){
     if(!on){stop();return}
-    if(state==="idle"||state==="failed")await load();
-    if(state!=="ready"||!el.classList.contains("on")||!cv.clientWidth)return; // user already swiped away
-    retitle();
-    if(!lay||lay.cw!==cv.clientWidth||lay.ch!==cv.clientHeight||!shots.length)build();
-    if(shown>=shots.length)shown=0;noteKey="";
-    if(paused){shown=nearest;paint(shown,shown,0)}else play();
+    if(!await ensureReady())return;
+    noteKey="";if(paused)paintQ(qNow);else play();
   }
   cv.addEventListener("click",()=>{
-    if(state!=="ready")return;paused=!paused;noteKey="";
-    if(paused){stop();shown=nearest;paint(shown,shown,0)}else play();
+    if(state!=="ready"||!prepared)return;paused=!paused;noteKey="";
+    if(paused){stop();paintQ(qNow)}else play();
   });
-  function step(dir){ // scrub one frame back/forward; pauses the loop
-    if(state!=="ready"||!shots.length)return false;
-    const n=shots.length;paused=true;stop();shown=(nearest+dir+n)%n;noteKey="";paint(shown,shown,0);return true;
+  function step(dir){ // scrub one forecast frame back/forward; pauses the loop
+    if(state!=="ready"||!prepared)return false;
+    const n=data.frames.length;paused=true;stop();noteKey="";paintQ((Math.round(qNow)+dir+n)%n);return true;
   }
+  el.__paintQ=q=>{if(prepared)paintQ(q)};   // handy for testing
   return {el,setActive,step};
 }
 const storms=[...document.querySelectorAll(".storm")].map(Storm);

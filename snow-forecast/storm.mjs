@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 
 export const REGIONS = {
   west: { name: "California", lon0: -125.5, lon1: -113.5, lat0: 32, lat1: 42.5, step: 0.5 },
-  us:   { name: "United States", lon0: -127, lon1: -66, lat0: 24, lat1: 50, step: 2 },
+  us:   { name: "Pacific & West", lon0: -150, lon1: -100, lat0: 25, lat1: 55, step: 2 }, // the Pacific storm track into the West
 };
 const FRAMES = 33, STEP_H = 3, BATCH = 50; // 33 frames, 3 hours apart = 4 days, starting at midnight Pacific today
 const API = "https://api.open-meteo.com/v1/forecast";
