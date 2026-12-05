@@ -1,5 +1,5 @@
 // Builds the storm-loop data (data/storm-west.json, data/storm-us.json) from the Open-Meteo
-// forecast API: 13 frames, 6 hours apart (3 days), of snowfall, rain and sea-level pressure on a grid.
+// forecast API: 25 frames, 3 hours apart (3 days), of snowfall, rain and sea-level pressure on a grid.
 // Run daily by .github/workflows/snow-daily.yml. Node 20+, no dependencies.
 import { writeFile, mkdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -8,7 +8,7 @@ export const REGIONS = {
   west: { name: "West Coast", lon0: -127, lon1: -109, lat0: 32, lat1: 47, step: 1 },
   us:   { name: "United States", lon0: -127, lon1: -66, lat0: 24, lat1: 50, step: 2 },
 };
-const FRAMES = 13, STEP_H = 6, BATCH = 50;
+const FRAMES = 25, STEP_H = 3, BATCH = 50; // 25 frames, 3 hours apart = 72 hours
 const API = "https://api.open-meteo.com/v1/forecast";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

@@ -372,12 +372,12 @@ function Storm(el){
     return p;
   }
   function fieldImage(fr){
-    const {b,mw,mh}=lay,W=Math.max(2,Math.round(mw/2)),H=Math.max(2,Math.round(mh/2)),{nx,ny}=data;
+    const kk=6/(data.stepHours||6),{b,mw,mh}=lay,W=Math.max(2,Math.round(mw/2)),H=Math.max(2,Math.round(mh/2)),{nx,ny}=data;
     const c=document.createElement("canvas");c.width=W;c.height=H;
     const g=c.getContext("2d"),im=g.createImageData(W,H);
     for(let y=0;y<H;y++)for(let x=0;x<W;x++){
       const gx=(x+.5)/W*(nx-1),gy=(y+.5)/H*(ny-1);
-      const sn=bil(fr.snow,nx,ny,gx,gy)||0,rn=bil(fr.rain,nx,ny,gx,gy)||0;
+      const sn=(bil(fr.snow,nx,ny,gx,gy)||0)*kk,rn=(bil(fr.rain,nx,ny,gx,gy)||0)*kk; // colors are keyed to a 6-hour rate
       const col=sn/10>=rn?ramp(SNOW,sn):ramp(RAIN,rn);
       if(!col)continue;const o=(y*W+x)*4;
       im.data[o]=col[0];im.data[o+1]=col[1];im.data[o+2]=col[2];im.data[o+3]=col[3]*255;
@@ -437,11 +437,11 @@ function Storm(el){
     for(let k=0;k<n;k++){ctx.fillStyle=k===i?"#7CD4FF":"#2a2a2a";ctx.fillRect(k*(w+gap),ch-6,w,4)}
     const d=new Date(fr.t),peak=Math.max(...fr.snow),h=i*data.stepHours;
     note(stamp(d),
-      `+${h}h · peak snow ${peak.toFixed(peak<10?1:0)}″ per 6h${paused?" · paused":""}`);
+      `+${h}h · peak snow ${peak.toFixed(peak<10?1:0)}″ per ${data.stepHours}h${paused?" · paused":""}`);
   }
   function tick(){
     draw(idx);const last=idx===shots.length-1;idx=(idx+1)%shots.length;
-    timer=setTimeout(tick,last?1500:620);
+    timer=setTimeout(tick,last?1500:360);
   }
   const stop=()=>{clearTimeout(timer);timer=null};
   function retitle(){const f=data.frames,a=new Date(f[0].t),z=new Date(f[f.length-1].t);
