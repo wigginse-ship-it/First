@@ -79,6 +79,7 @@ html.dark body.touch #keys .wk{color:#aaa}
 #topbar,#dock{display:none}
 body.touch{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
 body.touch #stage{touch-action:pan-x pan-y}
+body.touch.vfit #stage{touch-action:pan-x}
 body.selmode #stage,body.selmode #page{touch-action:none}
 body.touch #ver{display:none}
 body.touch button.t{min-width:38px;height:38px}
@@ -2459,7 +2460,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     warmSound();
     const r = NWCRender.render(ed.score, { width: Math.max(600, Math.ceil(($('stage').clientWidth || 600) / (VIEW.zoom === 'fit' ? 1 : VIEW.zoom))), scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg;
     const z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom; $('page').style.width = Math.round(svgW * z) + 'px';
-    overlays(); syncTools(); setStatus(); setTitle();
+    overlays(); syncTools(); setStatus(); setTitle(); fitCheck();
   }
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -2529,6 +2530,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     toolsOpen = toolRow > 0; b.classList.toggle('tools', toolsOpen || !b.classList.contains('compact'));
     if (IS_TOUCH && !pianoTouched) VIEW.piano = innerHeight >= 520;
   }
+  function fitCheck() { const st = $('stage'); document.body.classList.toggle('vfit', st.scrollHeight <= st.clientHeight + 4); }
   const hgt = el => (!el || getComputedStyle(el).display === 'none') ? 0 : el.offsetHeight;
   function applyAll() {
     setMode(); document.documentElement.classList.toggle('dark', !!VIEW.dark); document.body.classList.toggle('free', !!VIEW.free); document.querySelectorAll('.dkb').forEach(b => { b.textContent = VIEW.dark ? '☀' : '☾'; });
@@ -2541,7 +2543,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     $('tbs').style.top = (tb + tp) + 'px'; const top = tb + tp + hgt($('tbs'));
     const sH = IS_TOUCH ? 0 : hgt($('status')), pH = hgt($('piano')), dH = hgt($('dock'));
     $('status').style.bottom = IS_TOUCH ? (pH + dH + 4) + 'px' : '0px'; $('piano').style.bottom = sH + 'px'; $('dock').style.bottom = (sH + pH) + 'px';
-    $('stage').style.top = top + 'px'; $('stage').style.bottom = (sH + pH + dH) + 'px'; $('ver').style.bottom = (sH + pH + dH + 6) + 'px';
+    fitCheck(); $('stage').style.top = top + 'px'; $('stage').style.bottom = (sH + pH + dH) + 'px'; $('ver').style.bottom = (sH + pH + dH + 6) + 'px';
   }
 
   // ================= sound =================
@@ -2831,7 +2833,17 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       if (pts.size === 1 && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clearTimeout(timer);
       if (pts.size === 2 && d0 > 0 && !raf) raf = requestAnimationFrame(() => { raf = 0; if (pts.size === 2) setZoom(z0 * dist() / d0); });
     });
-    const up = e => { pts.delete(e.pointerId); clearTimeout(timer); if (pts.size === 0) setTimeout(() => { suppressClick = false; }, 60); };
+    let t0 = 0, multi = false;
+    st.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; if (pts.size === 0) { t0 = performance.now(); multi = false; } else multi = true; }, true);
+    const up = e => {
+      // quick vertical swipe on the staff = bar line at that spot
+      if (e.type === 'pointerup' && e.pointerType === 'touch' && pts.size === 1 && !multi && !selMode && !drag && doc && layout && performance.now() - t0 < 450) {
+        const dx = e.clientX - sx, dy = e.clientY - sy;
+        if (Math.abs(dy) > 34 && Math.abs(dx) < 36 && Math.abs(dy) > 1.6 * Math.abs(dx) && e.target.closest && e.target.closest('#page')) {
+          suppressClick = true; touchTap({ clientX: sx, clientY: sy }); ed.sel = null; if (ed.caret > 0 || true) { run(131); if (navigator.vibrate) try { navigator.vibrate(10); } catch (x) {} }
+        }
+      }
+      pts.delete(e.pointerId); clearTimeout(timer); if (pts.size === 0) setTimeout(() => { suppressClick = false; }, 60); };
     st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
   })();
 
