@@ -4,25 +4,39 @@
 <style>
 @font-face{font-family:'NWC2STDA';src:url('fonts/NWC2STDA.ttf')}
 :root{color-scheme:light}
-html,body{margin:0;height:100%;background:#e9e7e2;font:13px -apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#222}
-#bar{position:fixed;top:0;left:0;right:0;height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#f6f5f2;border-bottom:1px solid #cfccc4;z-index:5;box-sizing:border-box}
-#bar button{font:inherit;padding:5px 12px;border:1px solid #b9b5ab;border-radius:6px;background:#fff;cursor:pointer}
-#bar button:hover{background:#f0efe9}#bar button:disabled{opacity:.45;cursor:default}
-#bar .sp{flex:1}#name{font-weight:600;max-width:36%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#time{font-variant-numeric:tabular-nums;color:#666;min-width:84px;text-align:right}
-#tempo{width:90px}
-#stage{position:absolute;top:44px;bottom:0;left:0;right:0;overflow:auto;padding:18px 0 40px}
-#page{margin:0 auto;background:#fff;box-shadow:0 1px 8px rgba(0,0,0,.18);width:min(1000px,calc(100% - 24px))}
-#page svg{display:block;width:100%;height:auto}
-#empty{padding:120px 40px;text-align:center;color:#777;font-size:16px}
-#err{padding:40px;color:#a22;text-align:center;font-size:15px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#808080;font:12px -apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#111;user-select:none;-webkit-user-select:none}
+#tb{position:fixed;top:0;left:0;right:0;background:#f0f0f0;border-bottom:1px solid #9a9a9a;z-index:5;padding:2px 4px}
+.row{display:flex;align-items:center;gap:2px;height:30px;flex-wrap:nowrap;overflow:hidden}
+.sep{width:1px;height:22px;background:#bdbdbd;margin:0 5px}
+button.t{min-width:28px;height:26px;padding:0 6px;border:1px solid transparent;border-radius:3px;background:transparent;font:inherit;cursor:pointer;color:#111;display:flex;align-items:center;justify-content:center}
+button.t:hover:not(:disabled){background:#e2e2e2;border-color:#c4c4c4}
+button.t.on{background:#fff;border-color:#4a6fd6;box-shadow:inset 0 0 0 1px #4a6fd6}
+button.t:disabled{opacity:.35;cursor:default}
+.g{font-family:'NWC2STDA';font-size:24px;line-height:1;height:26px;display:flex;align-items:center}
+.g.sm{font-size:19px}
+select.t{height:24px;font:inherit;border:1px solid #bdbdbd;border-radius:3px;background:#fff}
+select.t:disabled{opacity:.4}
+#tempo{width:80px}
+#stage{position:absolute;top:96px;bottom:92px;left:0;right:0;overflow:auto;background:#808080}
+#stage.doc{background:#fff}
+#page{margin:0 auto;background:#fff;width:100%}
+#page svg{display:block;width:100%;height:auto;cursor:crosshair}
+#ver{position:fixed;right:10px;bottom:98px;color:#fff;font-weight:700;font-size:12px;pointer-events:none}
+#piano{position:fixed;left:0;right:0;bottom:26px;height:66px;background:#e8e8e8;border-top:1px solid #9a9a9a;overflow:hidden}
+#keys{position:absolute;left:36px;top:3px;height:60px}
+.wk,.bk{position:absolute;cursor:pointer}
+.wk{top:0;width:14px;height:60px;background:#fff;border:1px solid #222;border-top:none}
+.wk:active{background:#cde}
+.bk{top:0;width:9px;height:37px;background:#111;z-index:2;border-radius:0 0 2px 2px}
+.bk:active{background:#446}
+#status{position:fixed;left:0;right:0;bottom:0;height:26px;background:#ececec;border-top:1px solid #9a9a9a;display:flex;align-items:center;padding:0 10px;gap:0;font-size:12px}
+#status .c{border-left:1px solid #bdbdbd;padding:0 12px;height:100%;display:flex;align-items:center}
+#status .c.grow{flex:1;border:none}
 svg .m{font-family:'NWC2STDA';font-size:40px;fill:#000}
 svg .m.sm{font-size:28px}
-svg .dyn{font-size:40px}
 svg line,svg path.arc{stroke:#000}
-svg line.sl{stroke:#000}
 svg .fill{fill:#000}
-svg .stem{stroke:#000}
 svg path.arc{fill:none;stroke-width:1.4}
 svg path.brace{fill:none;stroke:#000;stroke-width:2.4}
 svg path.ending{fill:none;stroke:#000;stroke-width:1}
@@ -36,17 +50,72 @@ svg .dyn2{font:italic 700 15px 'Times New Roman',Georgia,serif}
 svg .chordname{font:700 15px 'Helvetica Neue',Arial,sans-serif}
 svg .flow,svg .endn{font:italic 12px 'Times New Roman',Georgia,serif}
 svg .n.on *{fill:#d6230a !important;stroke:#d6230a !important}
+svg #caret{stroke:#2a3fbf;stroke-width:1.6}
+svg .actstaff{fill:#2a3fbf}
+#err{padding:40px;color:#a22;text-align:center;font-size:15px;background:#fff}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.25);display:none;align-items:center;justify-content:center;z-index:20}
+#modal .box{background:#f4f4f4;border:1px solid #888;border-radius:8px;padding:16px 18px;min-width:320px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#modal h3{margin:0 0 10px;font-size:13px}
+#modal label{display:block;margin:6px 0 2px;color:#444}
+#modal input{width:100%;padding:5px 7px;font:inherit;border:1px solid #aaa;border-radius:4px;user-select:text;-webkit-user-select:text}
+#modal .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#modal button{font:inherit;padding:4px 14px;border:1px solid #999;border-radius:5px;background:#fff;cursor:pointer}
+#modal button.def{background:#2f6df6;color:#fff;border-color:#2f6df6}
 </style></head>
 <body>
-<div id="bar">
-  <button id="open">Open…</button>
-  <button id="play" disabled>▶ Play</button>
-  <button id="stop" disabled>■ Stop</button>
-  <label>Tempo <input id="tempo" type="range" min="50" max="150" value="100"></label><span id="tv">100%</span>
-  <span class="sp"></span><span id="name"></span><span id="time"></span>
-  <button id="save" disabled>Save as .nwctxt</button>
+<div id="tb">
+  <div class="row" id="r1">
+    <button class="t" id="b-new" title="New (⌘N)">New</button><button class="t" id="b-open" title="Open (⌘O)">Open</button><button class="t" id="b-save" title="Save (⌘S)" disabled>Save</button>
+    <span class="sep"></span>
+    <button class="t" id="b-undo" title="Undo (⌘Z)" disabled>↶</button><button class="t" id="b-redo" title="Redo (⇧⌘Z)" disabled>↷</button><button class="t" id="b-del" title="Delete (⌫)" disabled>⌫</button>
+    <span class="sep"></span>
+    <button class="t" id="b-play" title="Play (Space)" disabled>▶ Play</button><button class="t" id="b-stop" title="Stop" disabled>■ Stop</button>
+    <label style="margin-left:8px">Tempo&nbsp;<input id="tempo" type="range" min="50" max="150" value="100" disabled></label><span id="tv" style="width:34px">100%</span>
+    <span class="sep"></span>
+    <button class="t" id="b-info" title="Song info (title, author)" disabled>Info…</button>
+    <button class="t" id="b-staff" title="Add a staff" disabled>+ Staff</button>
+  </div>
+  <div class="row" id="r2">
+    <button class="t" id="b-treble" title="Treble clef" disabled><span class="g sm">&#xF061;</span></button>
+    <button class="t" id="b-bass" title="Bass clef" disabled><span class="g sm">&#xF062;</span></button>
+    <button class="t" id="b-alto" title="Alto clef" disabled><span class="g sm">&#xF063;</span></button>
+    <select class="t" id="s-key" title="Key signature" disabled></select>
+    <select class="t" id="s-time" title="Time signature" disabled></select>
+    <button class="t" id="b-bar" title="Bar line (Enter)" disabled>|</button>
+    <button class="t" id="b-rbar" title="Repeat close bar" disabled>:|</button>
+    <span class="sep"></span>
+    <span id="dyns"></span>
+    <span class="sep"></span>
+    <button class="t" id="b-tempo" title="Insert tempo" disabled>♩=</button>
+    <button class="t" id="b-text" title="Insert text" disabled>Text</button>
+  </div>
+  <div class="row" id="r3">
+    <button class="t" id="a-n" title="Natural (=)" disabled><span class="g sm">&#xF065;</span></button>
+    <button class="t" id="a-b" title="Flat (-)" disabled><span class="g sm">&#xF066;</span></button>
+    <button class="t" id="a-s" title="Sharp (#)" disabled><span class="g sm">&#xF064;</span></button>
+    <button class="t" id="a-x" title="Double sharp" disabled><span class="g sm">&#xF067;</span></button>
+    <button class="t" id="a-v" title="Double flat" disabled><span class="g sm">&#xF068;</span></button>
+    <span class="sep"></span>
+    <button class="t d" data-d="Whole" title="Whole note (1)" disabled><span class="g">&#xF069;</span></button>
+    <button class="t d" data-d="Half" title="Half note (2)" disabled><span class="g">&#xF046;</span></button>
+    <button class="t d" data-d="4th" title="Quarter note (3)" disabled><span class="g">&#xF047;</span></button>
+    <button class="t d" data-d="8th" title="Eighth note (4)" disabled><span class="g">&#xF048;</span></button>
+    <button class="t d" data-d="16th" title="16th note (5)" disabled><b>16</b></button>
+    <button class="t d" data-d="32nd" title="32nd note (6)" disabled><b>32</b></button>
+    <button class="t d" data-d="64th" title="64th note (7)" disabled><b>64</b></button>
+    <span class="sep"></span>
+    <button class="t" id="b-dot" title="Dotted (.)" disabled><b style="font-size:18px">•</b></button>
+    <button class="t" id="b-ddot" title="Double dotted" disabled><b style="font-size:18px">••</b></button>
+    <button class="t" id="b-rest" title="Rests: tick to enter rests instead of notes (R inserts one)" disabled>Rest</button>
+    <span class="sep"></span>
+    <span style="color:#555" id="hint">Click the staff to place notes · A–G keys · ←/→ move · ↑/↓ change pitch · 1–7 durations</span>
+  </div>
 </div>
-<div id="stage"><div id="page"><div id="empty">Open a NoteWorthy Composer file (.nwc or .nwctxt), or drop one here.</div></div></div>
+<div id="stage"><div id="page"></div></div>
+<div id="ver">Version 3.0 preview</div>
+<div id="piano"><div id="keys"></div></div>
+<div id="status"><span class="c" id="st-pos"></span><span class="c grow"></span><span class="c" id="st-staff"></span></div>
+<div id="modal"><div class="box"><h3 id="m-title"></h3><div id="m-fields"></div><div class="btns"><button id="m-cancel">Cancel</button><button class="def" id="m-ok">OK</button></div></div></div>
 <input type="file" id="file" accept=".nwc,.nwctxt,.txt" hidden>
-<script src="nwc.js"></script><script src="render.js"></script><script src="play.js"></script><script src="app.js"></script>
+<script src="nwc.js"></script><script src="nwcbin.js"></script><script src="render.js"></script><script src="play.js"></script><script src="editor.js"></script><script src="app.js"></script>
 </body></html>

@@ -22,8 +22,10 @@
     const asLatin = Array.from(buf.subarray(0, Math.min(buf.length, 4096)), c => String.fromCharCode(c)).join('');
     const mi = asLatin.indexOf(marker);
     if (mi < 0) {
-      if (String.fromCharCode(...buf.subarray(0, 20)) === '[NoteWorthy ArtWare]')
-        throw new Error('This is an older binary NoteWorthy file (before version 2.7). Open it in the Windows version and re-save it first.');
+      if (String.fromCharCode(...buf.subarray(0, 20)) === '[NoteWorthy ArtWare]') {
+        const B = root.NWCBin || (typeof require !== 'undefined' ? require('./nwcbin.js') : null);
+        return B.binaryToText(buf);
+      }
       throw new Error('Not a NoteWorthy Composer file.');
     }
     return decodeText(buf.subarray(mi));
@@ -65,19 +67,22 @@
   }
 
   NWC.parse = function (text) {
-    const score = { info: {}, page: {}, fonts: {}, staves: [], version: '', source: text };
-    let staff = null;
+    const score = { info: {}, page: {}, fonts: {}, staves: [], version: '', source: text, pre: [] };
+    let staff = null, inHead = false;
     for (const raw of text.split(/\r?\n/)) {
       if (raw.startsWith('!NoteWorthyComposer(')) { score.version = raw.slice(20, raw.indexOf(')')); continue; }
       if (raw[0] !== '|') continue;
       const it = parseItem(raw);
+      if (!staff && it.type !== 'AddStaff') score.pre.push(raw);
+      if (staff && inHead && /^(StaffProperties|StaffInstrument|Lyrics|Lyric\d)$/.test(it.type)) staff.head.push(raw);
+      else if (it.type !== 'AddStaff') inHead = false;
       switch (it.type) {
         case 'SongInfo': Object.assign(score.info, it.f); break;
         case 'PgSetup': Object.assign(score.page, it.f); break;
         case 'Font': score.fonts[it.f.Style] = it.f; break;
         case 'AddStaff':
-          staff = { name: it.f.Name || '', label: it.f.Label || '', abbr: it.f.LabelAbbr || '', group: it.f.Group || '', props: {}, instr: {}, lyrics: [], items: [] };
-          score.staves.push(staff); break;
+          staff = { name: it.f.Name || '', label: it.f.Label || '', abbr: it.f.LabelAbbr || '', group: it.f.Group || '', props: {}, instr: {}, lyrics: [], items: [], head: [raw] };
+          inHead = true; score.staves.push(staff); break;
         case 'StaffProperties': if (staff) Object.assign(staff.props, it.f); break;
         case 'StaffInstrument': if (staff) Object.assign(staff.instr, it.f); break;
         case 'Lyrics': break;
@@ -87,6 +92,32 @@
       }
     }
     return score;
+  };
+
+  // ---------- writing / new scores ----------
+  NWC.makeItem = parseItem;
+  NWC.serialize = function (score) {
+    const out = ['!NoteWorthyComposer(2.75)'];
+    for (const l of score.pre) out.push(l);
+    for (const st of score.staves) { for (const l of st.head) out.push(l); for (const it of st.items) out.push(it.line); }
+    out.push('!NoteWorthyComposer-End');
+    return out.join('\r\n') + '\r\n';
+  };
+  NWC.staffHead = function (name, channel, patch) {
+    return ['|AddStaff|Name:"' + name + '"|Group:"Standard"',
+      '|StaffProperties|EndingBar:Section Close|Visible:Y|BoundaryTop:12|BoundaryBottom:12|Lines:5|Color:Default',
+      '|StaffProperties|Muted:N|Volume:127|StereoPan:64|Device:0|Channel:' + (channel || 1),
+      '|StaffInstrument|Patch:' + (patch || 1) + '|Trans:0|DynVel:10,30,45,60,75,92,108,127'];
+  };
+  NWC.blankText = function (title) {
+    const fonts = [['StaffItalic', 12, 1, 1], ['StaffBold', 9, 1, 0], ['StaffLyric', 9, 0, 0], ['PageTitleText', 24, 1, 0], ['PageText', 12, 0, 0], ['PageSmallText', 8, 0, 0],
+      ['User1', 8, 0, 0], ['User2', 8, 0, 0], ['User3', 8, 0, 0], ['User4', 8, 0, 0], ['User5', 8, 0, 0], ['User6', 8, 0, 0]];
+    const L = ['!NoteWorthyComposer(2.75)', '|Editor|ActiveStaff:1|CaretIndex:0|CaretPos:0',
+      '|SongInfo|Title:"' + (title || '') + '"|Author:""|Lyricist:""|Copyright1:""|Copyright2:""',
+      '|PgSetup|StaffSize:16|Zoom:5|TitlePage:Y|JustifyVertically:Y|PrintSystemSepMark:N|ExtendLastSystem:Y|DurationPadding:Y|PageNumbers:0|StaffLabels:None|BarNumbers:None|StartingBar:1|AllowLayering:Y'];
+    for (const f of fonts) L.push('|Font|Style:' + f[0] + '|Typeface:"Times New Roman"|Size:' + f[1] + '|Bold:' + (f[2] ? 'Y' : 'N') + '|Italic:' + (f[3] ? 'Y' : 'N') + '|CharSet:0');
+    L.push(...NWC.staffHead('Staff', 1, 1), '|Clef|Type:Treble', '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:4/4', '!NoteWorthyComposer-End');
+    return L.join('\r\n') + '\r\n';
   };
 
   // ---------- music analysis ----------
@@ -183,6 +214,7 @@
         default: els.push({ ...base });
       }
     }
+    els.forEach((e, i) => { e.idx = i; });
     return { els, endT: t };
   };
 
@@ -230,7 +262,7 @@
         // measure start time in source = t of first element in the bar
         for (let k = lo; k < hi; k++) {
           const e = els[k];
-          if (e.type === 'Tempo' && si === 0) tempos.push({ t: clock + e.t - baseT, bpm: e.tempo * (e.tbase === 'Half' ? 2 : e.tbase === '8th' ? 0.5 : 1) });
+          if (e.type === 'Tempo' && si === 0) tempos.push({ t: clock + e.t - baseT, bpm: e.tempo * ({ Half: 2, 'Half Dotted': 3, Quarter: 1, 'Quarter Dotted': 1.5, Eighth: 0.5, '8th': 0.5, 'Eighth Dotted': 0.75 }[e.tbase] || 1) });
           if (e.kind !== 'chord' || e.rest || e.muted) continue;
           const len = e.len; if (e.dur.grace) continue;
           for (const n of e.notes) {

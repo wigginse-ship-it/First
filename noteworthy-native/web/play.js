@@ -35,7 +35,7 @@
       const st = staves[ev.staff];
       const start = t0 + s; let dur = Math.max(0.05, e - s); if (ev.stac) dur *= 0.5;
       this.note(ev, st, Math.max(start, ctx.currentTime), start + dur, master);
-      this.timers.push({ at: s, rid: ev.src.rid, off: e });
+      this.timers.push({ at: s, rid: ev.staff + '_' + ev.src.idx, off: e });
     }
     const total = this.duration();
     this.startedAt = t0; this.tick(); this.endAt = total;
@@ -70,6 +70,15 @@
     if (this.onHighlight) this.onHighlight(this.timers.filter(t => t.at <= now && now < t.off).map(t => t.rid), now);
     if (now > this.endAt + 0.3) { this.stop(); if (this.onEnd) this.onEnd(); return; }
     this.raf = requestAnimationFrame(() => this.tick());
+  };
+  Player.prototype.preview = async function (midi, patch) {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    await this.ctx.resume();
+    const g = this.ctx.createGain(); g.connect(this.ctx.destination);
+    const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), t = this.ctx.currentTime;
+    o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12); f.type = 'lowpass'; f.frequency.value = 3000;
+    o.connect(f); f.connect(g); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0002, t + 0.7);
+    o.start(t); o.stop(t + 0.75);
   };
   Player.prototype.stop = function () {
     this.playing = false; cancelAnimationFrame(this.raf);

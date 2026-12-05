@@ -74,9 +74,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 do { try text.write(to: url, atomically: true, encoding: .utf8) }
                 catch { NSAlert(error: error).runModal() }
             }
+        case "title":
+            if let t = body["text"] as? String { window.title = t }
         default: break
         }
     }
+
+    func js(_ cmd: String) { web.evaluateJavaScript("window.nwcApp && nwcApp.cmd('\(cmd)')", completionHandler: nil) }
+    @objc func menuNew() { js("new") }
+    @objc func menuUndo() { js("undo") }
+    @objc func menuRedo() { js("redo") }
+    @objc func menuDelete() { js("del") }
+    @objc func menuInfo() { js("info") }
+    @objc func menuStaff() { js("staff") }
+
+    @objc func menuOpen() { js("open") }
 
     @objc func openDocument() {
         let panel = NSOpenPanel()
@@ -87,11 +99,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     @objc func saveDocument() {
-        web.evaluateJavaScript("document.getElementById('save').click()", completionHandler: nil)
+        js("save")
     }
 
     @objc func togglePlay() {
-        web.evaluateJavaScript("document.getElementById('play').click()", completionHandler: nil)
+        js("play")
     }
 
     func buildMenu() {
@@ -114,12 +126,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         add(app, "Quit NoteWorthy Composer", #selector(NSApplication.terminate(_:)), "q")
 
         let file = submenu("File")
-        add(file, "Open…", #selector(openDocument), "o", target: self)
-        add(file, "Save As .nwctxt…", #selector(saveDocument), "s", target: self)
+        add(file, "New", #selector(menuNew), "n", target: self)
+        add(file, "Open…", #selector(menuOpen), "o", target: self)
+        add(file, "Save as .nwctxt…", #selector(saveDocument), "s", target: self)
         file.addItem(.separator())
         add(file, "Close Window", #selector(NSWindow.performClose(_:)), "w")
 
         let edit = submenu("Edit")
+        add(edit, "Undo", #selector(menuUndo), "z", target: self)
+        add(edit, "Redo", #selector(menuRedo), "z", [.command, .shift], target: self)
+        add(edit, "Song Info…", #selector(menuInfo), "i", target: self)
+        add(edit, "Add Staff", #selector(menuStaff), "t", target: self)
+        edit.addItem(.separator())
         add(edit, "Copy", #selector(NSText.copy(_:)), "c")
         add(edit, "Select All", #selector(NSText.selectAll(_:)), "a")
 

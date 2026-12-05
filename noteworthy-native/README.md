@@ -14,27 +14,29 @@ Needs only Xcode or the Command Line Tools (`xcode-select --install`), macOS 13.
 The app is ad-hoc signed; because you built it locally Gatekeeper will not block it.
 
 ## What works now
-- Open `.nwc` / `.nwctxt` (Open…, drag & drop, double-click in Finder). Save As `.nwctxt`.
-- Engraving in your own NWC2STDA music font: clefs, key/time signatures, notes, chords, two voices,
-  rests, accidentals, dots, ties/slurs, beams, flags, triplets, articulations, dynamics, tempo,
-  text, lyrics, chord names, repeats and endings, braces/brackets, bar styles.
-- Playback with a built-in synthesiser: repeats and endings, tempo changes, ties, per-staff volume/pan,
-  muted staves, drums on channel 10, tempo slider, note highlighting.
+- Launches into an empty grey workspace like the original; **File > New** makes a blank `<SONG1>` score
+  you can start writing in at once. File > Open works from either state.
+- Opens `.nwc` of every era: 2.7x (zlib + nwctxt) and the older binary format (`web/nwcbin.js`, an
+  independent reader checked note-for-note against 2.75 text versions of the same songs), plus `.nwctxt`.
+  Open via Open…, drag & drop or Finder double-click. Save writes `.nwctxt`.
+- Editing: click the staff or type A-G to enter notes, 1-7 durations, `.` dot, R rest, `#` `-` `=` accidentals,
+  `|` bar, arrows to move/transpose, Backspace/Delete, undo/redo, piano keys at the bottom, clef/key/time,
+  dynamics, tempo, text, song info, add staff.
+- Engraving with the NWC2STDA font and playback with a built-in synthesiser (repeats, tempo, ties, drums,
+  note highlighting).
 
 ## Not done yet (honest list)
-- **Editing** — this preview is a viewer/player. Entering and changing notes is the next milestone.
-- **Pre-2.7 binary `.nwc`** (5 of the 26 sample songs: 1812, Carmen, Consecration, GriegPiano,
-  Meistersinger). Re-save them once in the Windows version, or give me the old binary format spec.
-- Saving back to binary `.nwc` (writes `.nwctxt`, which NWC opens).
-- General-MIDI instrument sounds (uses a simple synth; next step is Apple's built-in GM sound bank),
-  MIDI keyboard input, printing, Lua user-tool plugins, page layout options, hairpins, grace-note slurs.
-- The icon is upscaled from the installer's 48px icon; replace `Shell/AppIcon.png` with a 1024px one.
-- The Swift shell (`Shell/main.swift`) was written without a Swift compiler available; the engine in
-  `web/` is tested (below). Send any compile error and it will be fixed.
+- Saving to binary `.nwc` (writes `.nwctxt`, which NWC opens).
+- Editing is basic: no selection/copy-paste, lyrics entry, or per-note property dialogs yet.
+- General-MIDI instrument sounds (simple synth), MIDI keyboard input, printing, Lua plugins, hairpins.
+- The icon is upscaled from the installer's 48px icon.
+- The Swift shell was written without a Swift compiler available; the engine in `web/` is tested.
+  Send any compile error and it will be fixed.
 
 ## Tests (Node 20+; no Mac needed)
     SAMPLES_DIR=/path/to/SAMPLES node tests/parse.test.js     # parse + playback model for every sample
     SAMPLES_DIR=/path/to/SAMPLES node tests/render.test.js    # engrave every sample, check for bad output
+    node tests/ui.js outdir [old.nwc]                         # UI smoke test (new score, typing, open)
     node tests/shot.js song.nwc out.png                       # screenshot via Playwright/Chromium
 
 ## Layout

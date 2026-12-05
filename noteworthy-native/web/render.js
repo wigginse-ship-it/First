@@ -25,6 +25,7 @@
     let delta = 34 - M; delta = ((((delta + 3) % 7) + 7) % 7) - 3;
     const out = [];
     for (const t of NWC.list(sig)) {
+      if (!/^[A-Ga-g][#b]$/.test(t)) continue;
       const L = t[0].toUpperCase(), sharp = t[1] === '#';
       out.push({ sharp, pos: (sharp ? SHARPS_T : FLATS_T)[L] + delta });
     }
@@ -35,6 +36,7 @@
     opts = opts || {};
     const W = opts.width || 1000, MX = 68, usable = W - 2 * MX;
     const out = [];
+    const layout = { items: [], systems: [] };
     let rid = 0;
     const staves = [];
     score.staves.forEach((s, i) => { if (s.props.Visible !== 'N') staves.push({ s, i, a: NWC.analyzeStaff(s) }); });
@@ -42,12 +44,12 @@
 
     // ----- split into measures -----
     for (const st of staves) {
-      const ms = []; let cur = { els: [], startT: 0, bar: null };
+      const ms = []; let cur = { els: [], startT: 0, bar: null }; let ek = 0;
       for (const e of st.a.els) {
-        e.rid = rid++;
+        e.rid = rid++; e.idx = ek++; e.sid = st.i + '_' + e.idx;
         if (e.type === 'Bar') { cur.bar = e; ms.push(cur); cur = { els: [], startT: e.t, bar: null }; } else cur.els.push(e);
       }
-      if (cur.els.length) ms.push(cur);
+      if (cur.els.length || !ms.length) ms.push(cur);
       // state at the start of each measure (after any leading Clef/Key)
       let clef = 'Treble', shift = 0, key = '';
       for (const m of ms) {
@@ -161,7 +163,8 @@
       const fixed = S.hdr + meas.slice(S.from, S.to).reduce((a, mm) => a + mm.prefix + 10, 0);
       const slotTotal = meas.slice(S.from, S.to).reduce((a, mm) => a + mm.slotsW, 0);
       let f = (usable - fixed) / slotTotal; if (last) f = Math.min(f, 1.25); f = Math.max(f, 0.55);
-      const x0 = MX, x1 = last && f === Math.min(f, 1.25) && (fixed + slotTotal * f) < usable ? MX + fixed + slotTotal * f : MX + usable;
+      const x0 = MX, x1 = !opts.fullWidth && last && f === Math.min(f, 1.25) && (fixed + slotTotal * f) < usable ? MX + fixed + slotTotal * f : MX + usable;
+      layout.systems.push({ x0, x1, y0: tops[0] - 34, y1: bottomY, staffs: vis.map((st, k) => ({ s: st.i, top: tops[k] })) });
 
       vis.forEach((st, k) => {
         const top = tops[k];
@@ -214,6 +217,7 @@
           // prefix items
           let px = mx + 2;
           for (const e of M.prefixItems || []) {
+            layout.items.push({ s: st.i, i: e.idx, x: px, top, sys: si });
             if (e.type === 'Clef') { if (m === S.from) continue; const ct = e.clef; out.push(glyph(ct === 'Treble' ? 0x61 : ct === 'Bass' ? 0x62 : 0x63, px, yOf(top, ct === 'Treble' ? -2 : -4), 'sm')); px += 34; }
             else if (e.type === 'Key') { if (m === S.from) continue; for (const p of keyPositions(e.key, M.clef)) { out.push(glyph(p.sharp ? 0x64 : 0x66, px, yOf(top, p.pos))); px += 8; } px += 8; }
             else if (e.type === 'TimeSig') {
@@ -230,9 +234,11 @@
           for (const e of M.els) {
             if (e.hidden) continue;
             const tl = e.t - M.startT, sl = slotAt(tl);
+            if (e.kind !== 'chord' && e.type !== 'Clef' && e.type !== 'Key' && e.type !== 'TimeSig') layout.items.push({ s: st.i, i: e.idx, x: sl.x + 2, top, sys: si });
             if (e.kind === 'chord') {
               let x;
               if (e.dur.grace) { x = sl.x + 2 + graceN * 11; graceN++; } else { x = sl.noteX; graceN = 0; }
+              layout.items.push({ s: st.i, i: e.idx, x, top, sys: si, chord: true, notes: e.notes.map(n => n.pos), rest: e.rest });
               const g = drawChord(e, x, top, out, score);
               if (g) placed.push(g);
               if (e.lyric) out.push(`<text x="${num(x + HEAD_W / 2)}" y="${num(top + 32 + 30)}" class="lyr" text-anchor="middle">${esc(e.lyric)}</text>`);
@@ -260,7 +266,9 @@
           // bar line
           const bx = mx + mw;
           let style = M.bar ? (M.bar.style || 'Single') : null;
-          if (!M.bar && m === nMeas - 1) { const eb = st.s.props.EndingBar || 'Section Close'; style = eb === 'Double' ? 'Double' : eb === 'Single' ? 'Single' : eb.startsWith('Open') ? null : 'SectionClose'; }
+          if (M.bar) layout.items.push({ s: st.i, i: M.bar.idx, x: bx, top, sys: si, bar: true });
+          const hasMusic = M.els.some(e => e.kind === 'chord');
+          if (!M.bar && m === nMeas - 1 && hasMusic) { const eb = st.s.props.EndingBar || 'Section Close'; style = eb === 'Double' ? 'Double' : eb === 'Single' ? 'Single' : eb.startsWith('Open') ? null : 'SectionClose'; }
           if (style && !(M.bar && M.bar.hidden)) drawBar(style, bx, top, out);
           // connect bars across joined staves
           if (k < vis.length - 1 && joinsNext(k) && (joinsNext(k).includes('ConnectBars') || joinsNext(k).includes('Brace') || joinsNext(k).includes('Bracket')) && style)
@@ -274,7 +282,7 @@
       out.push(`<text x="${W / 2}" y="${y + 20}" text-anchor="middle" class="copy">${esc(info.Copyright1 || '')}${info.Copyright2 ? ' — ' + esc(info.Copyright2) : ''}</text>`); y += 40;
     }
     const H = y + 20;
-    return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${out.join('')}</svg>`, width: W, height: H };
+    return { layout, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${out.join('')}</svg>`, width: W, height: H };
   }
 
   function drawBar(style, x, top, out) {
@@ -293,7 +301,7 @@
   // Draws a chord/rest at x; returns placement info for beams and slurs.
   function drawChord(e, x, top, out, score) {
     const yOf = pos => top + 16 - pos * HP;
-    const cls = `n e${e.rid}`;
+    const cls = `n e${e.sid}`;
     const parts = [];
     const glyph = (code, gx, gy, c) => `<text x="${num(gx)}" y="${num(gy)}" class="m${c ? ' ' + c : ''}">${ch(code)}</text>`;
     const line = (x1, y1, x2, y2, w) => `<line x1="${num(x1)}" y1="${num(y1)}" x2="${num(x2)}" y2="${num(y2)}" stroke-width="${w}"/>`;
