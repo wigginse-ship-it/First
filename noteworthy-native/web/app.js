@@ -489,7 +489,7 @@
     act(mk(r1, 'Rest', 'Add rest', { c: 129 }), () => run(129));
     act(mk(r1, '⌫', 'Delete before cursor', { c: 212 }), () => run(212), true);
     const more = mk(r1, '⋯', 'More controls'); act(more, () => { dock.classList.toggle('more', !dock.classList.contains('more')); more.classList.toggle('on', dock.classList.contains('more')); layoutBars(); });
-    act(mk(r2, '8va ▲', 'Octave up'), () => doc && ed.octaveCursor(1), false); act(mk(r2, '8va ▼', 'Octave down'), () => doc && ed.octaveCursor(-1), false);
+    act(mk(r2, '8va▲', 'Octave up'), () => doc && ed.octaveCursor(1), false); act(mk(r2, '8va▼', 'Octave down'), () => doc && ed.octaveCursor(-1), false);
     act(mk(r2, '+Chord', 'Add to chord', { c: 130 }), () => doc && addAndPreview(() => run(130))); act(mk(r2, 'Bar', 'Bar line', { c: 131 }), () => run(131));
     act(mk(r2, 'Del', 'Delete selection', { c: 35 }), () => run(35));
     act(mk(r2, 'Undo', 'Undo', { c: 40 }), () => run(40)); act(mk(r2, 'Redo', 'Redo', { c: 41 }), () => run(41));
