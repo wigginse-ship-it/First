@@ -29,6 +29,10 @@ jobs:
       - name: Fetch latest forecast
         working-directory: snow-forecast
         run: node fetch.mjs
+      - name: Build storm loops
+        working-directory: snow-forecast
+        continue-on-error: true   # a model-API outage must not block the deploy
+        run: node storm.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: . }   # whole repo: each folder is served at /<repo>/<folder>/
