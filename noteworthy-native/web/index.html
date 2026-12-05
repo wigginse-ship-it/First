@@ -68,6 +68,7 @@ table.rv{border-collapse:collapse;font-size:12px}table.rv td,table.rv th{border:
 html.dark{background:#111}
 html.dark body{filter:invert(1) hue-rotate(180deg)}
 html.dark #piano,html.dark .toast{filter:invert(1) hue-rotate(180deg)}
+body.free #piano{box-shadow:inset 0 3px 0 #2f6df6}
 html.dark #stage.doc{background:#fff}
 html.dark #piano{background:#0c0c0c;border-top-color:#444}
 html.dark .wk{background:#3a3a3a;border-color:#000}html.dark .wk:active{background:#3a4a66}
@@ -78,6 +79,7 @@ html.dark body.touch #keys .wk{color:#aaa}
 #topbar,#dock{display:none}
 body.touch{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
 body.touch #stage{touch-action:pan-x pan-y}
+body.selmode #stage,body.selmode #page{touch-action:none}
 body.touch #ver{display:none}
 body.touch button.t{min-width:38px;height:38px}
 body.touch #mbar{height:auto;min-height:38px}body.touch .mb-i{padding:10px 14px}

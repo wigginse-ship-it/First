@@ -68,6 +68,7 @@ table.rv{border-collapse:collapse;font-size:12px}table.rv td,table.rv th{border:
 html.dark{background:#111}
 html.dark body{filter:invert(1) hue-rotate(180deg)}
 html.dark #piano,html.dark .toast{filter:invert(1) hue-rotate(180deg)}
+body.free #piano{box-shadow:inset 0 3px 0 #2f6df6}
 html.dark #stage.doc{background:#fff}
 html.dark #piano{background:#0c0c0c;border-top-color:#444}
 html.dark .wk{background:#3a3a3a;border-color:#000}html.dark .wk:active{background:#3a4a66}
@@ -78,6 +79,7 @@ html.dark body.touch #keys .wk{color:#aaa}
 #topbar,#dock{display:none}
 body.touch{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
 body.touch #stage{touch-action:pan-x pan-y}
+body.selmode #stage,body.selmode #page{touch-action:none}
 body.touch #ver{display:none}
 body.touch button.t{min-width:38px;height:38px}
 body.touch #mbar{height:auto;min-height:38px}body.touch .mb-i{padding:10px 14px}
@@ -2377,7 +2379,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   const VIEW = Object.assign({ zoom: 1.1, edges: false, cross: false, labels: false, stafflabels: false, barnums: false, layering: true, viewer: false, status: true, r1: true, r2: true, r3: true, piano: true, playOnEntry: true }, (() => { try { return JSON.parse(localStorage.getItem('nwc.view') || '{}'); } catch (e) { return {}; } })());
   const saveView = () => { try { localStorage.setItem('nwc.view', JSON.stringify(VIEW)); } catch (e) {} };
   const CMD = {}; const CMDN = {};
-  const NODOC = new Set([2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040, 20400]);
+  const NODOC = new Set([2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040, 20400, 20401]);
   const DUR = { 101: 'Whole', 102: 'Half', 103: '4th', 104: '8th', 105: '16th', 106: '32nd', 107: '64th' };
   const ACC = { 96: 'n', 98: 'b', 97: '#', 99: 'x', 100: 'v' };
   const HEAD = { 241: '', 242: 'x', 244: 'z' };
@@ -2441,7 +2443,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
 
   // ================= drawing =================
   let warmKey = '';
-  function warmSound() { const st = ed.score && ed.score.staves[ed.staff]; if (!st) return; const p = +st.instr.Patch || 0, pc = +st.props.Channel === 10, k = p + '/' + pc; if (k === warmKey) return; warmKey = k; player.warm(p, pc); }
+  function warmSound() { if (!ed.score) return; const s = activeSound(), k = s.patch + '/' + s.perc; if (k === warmKey) return; warmKey = k; player.warm(s.patch, s.perc); }
   function refresh() {
     if (!doc) { $('page').innerHTML = ''; setStatus(); setTitle(); syncTools(); return; }
     warmSound();
@@ -2493,7 +2495,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     if (id === 118) return ed.flags.has('Tenuto'); if (id === 116) return ed.flags.has('Accent'); if (id === 124) return ed.flags.has('Marcato'); if (id === 121) return ed.tie;
     if (id === 111) return ed.stem === 'Up'; if (id === 112) return ed.stem === 'Down';
     if (HEAD[id] !== undefined) return ed.head === HEAD[id];
-    return { 20400: VIEW.dark, 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
+    return { 20401: VIEW.free, 20400: VIEW.dark, 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
   }
   function syncTools() {
     document.querySelectorAll('#tbs button, #topbar button[data-c], #dock button[data-c]').forEach(b => {
@@ -2519,7 +2521,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   }
   const hgt = el => (!el || getComputedStyle(el).display === 'none') ? 0 : el.offsetHeight;
   function applyAll() {
-    setMode(); document.documentElement.classList.toggle('dark', !!VIEW.dark); document.querySelectorAll('.dkb').forEach(b => { b.textContent = VIEW.dark ? '☀' : '☾'; });
+    setMode(); document.documentElement.classList.toggle('dark', !!VIEW.dark); document.body.classList.toggle('free', !!VIEW.free); document.querySelectorAll('.dkb').forEach(b => { b.textContent = VIEW.dark ? '☀' : '☾'; });
     if (IS_TOUCH && !VIEW.zoomSet) VIEW.zoom = innerWidth < 520 ? 0.7 : innerWidth < 720 ? 0.9 : 1.1;
     ['r1', 'r2', 'r3'].forEach((r, i) => { $(r).style.display = (IS_TOUCH ? toolRow === i + 1 : VIEW[r]) ? '' : 'none'; }); $('piano').style.display = VIEW.piano ? '' : 'none'; $('status').style.display = VIEW.status ? '' : 'none';
     buildPiano(); layoutBars(); refresh();
@@ -2544,16 +2546,27 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   }
   player.onLoading = on => { if (on) toast('Loading instrument sounds…'); };
   player.onEnd = () => { if (nativeAudio) post({ type: 'audio', op: 'stop' }); };
-  function previewNote(midi) { const st = ed.score && ed.score.staves[ed.staff]; const patch = st ? +st.instr.Patch || 0 : 0; const ch = st ? (+st.props.Channel || 1) : 1; if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch, ch: ch - 1 }); else player.preview(midi, patch, st && +st.props.Channel === 10); }
+  // the sound of the active staff at the caret: its header instrument, or the latest Instrument change before the caret; drums on channel 10 / percussion clef
+  function activeSound() {
+    const st = ed.score && ed.score.staves[ed.staff]; if (!st) return { patch: 0, perc: false, ch: 1 };
+    let patch = +st.instr.Patch || 0, perc = +st.props.Channel === 10;
+    try { const els = NWC.analyzeStaff(st).els; for (let k = Math.min(ed.caret, els.length) - 1; k >= 0; k--) { const e = els[k]; if (e && e.patch !== undefined) { patch = e.patch; if (e.perc) perc = true; break; } } } catch (x) {}
+    return { patch, perc, ch: +st.props.Channel || 1 };
+  }
+  function previewNote(midi) { const s = activeSound(); if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch: s.patch, ch: s.ch - 1 }); else player.preview(midi, s.patch, s.perc); }
   async function toggleMidiIn() {
     if (midiInOn) { midiInOn = false; syncTools(); return; }
     if (!navigator.requestMIDIAccess) { D.message('MIDI Input', 'This web view cannot open MIDI input devices. Use the on-screen piano keys, or play a connected keyboard through an app that supports Web MIDI (Chrome, Edge).'); return; }
-    try { const acc = await navigator.requestMIDIAccess(); acc.inputs.forEach(i => { i.onmidimessage = m => { const [s, n, v] = m.data; if (midiInOn && (s & 0xF0) === 0x90 && v > 0 && doc) { previewNote(n); ed.addMidi(n); } }; }); midiInOn = acc.inputs.size > 0; if (!midiInOn) D.message('MIDI Input', 'No MIDI input devices were found.'); syncTools(); }
+    try { const acc = await navigator.requestMIDIAccess(); acc.inputs.forEach(i => { i.onmidimessage = m => { const [s, n, v] = m.data; if (midiInOn && (s & 0xF0) === 0x90 && v > 0 && doc) { previewNote(n); if (!VIEW.free) ed.addMidi(n); } }; }); midiInOn = acc.inputs.size > 0; if (!midiInOn) D.message('MIDI Input', 'No MIDI input devices were found.'); syncTools(); }
     catch (e) { D.message('MIDI Input', 'MIDI access was denied.'); }
   }
 
   // ================= helpers =================
-  const palEntry = (kind, label) => (window.NWC_PAL[kind] || []).find(e => e.l === label);
+  (function () { // the time-signature palette is numbered 1..11 in the data; label each entry with its signature
+    const NICE = { Common: 'Common time (C)', AllaBreve: 'Alla breve (cut time)' };
+    window.NWC_PAL.time = window.NWC_PAL.time.filter(e => !/^\.+$/.test(e.l)).map(e => { const m = /Signature:(\S+)/.exec(e.lines[0] || ''); return m ? { ...e, sig: m[1], l: NICE[m[1]] || m[1] } : e; });
+  })();
+  const palEntry = (kind, label) => (window.NWC_PAL[kind] || []).find(e => e.l === label || (kind === 'time' && e.sig === label));
   function insertPal(kind, label) { const e = palEntry(kind, label); if (!e || !doc) return; ed.insertLines(e.lines.map(l => { const r = NWC.rawFields(l); if (r.vals.Pos === '0' && /^(Dynamic|DynamicVariance|TempoVariance|SustainPedal|PerformanceStyle)$/.test(r.type)) { r.vals.Pos = { Dynamic: '-8', DynamicVariance: '-8', TempoVariance: '6', SustainPedal: '-14', PerformanceStyle: '-8' }[r.type]; } return NWC.buildLine(r); })); }
   async function objDialog(type, preset) { if (!doc) return; const line = await NWCObj.dialog(type, null, preset); if (line) ed.insertLines([line]); }
   function popupAt(kind, x, y) {
@@ -2638,6 +2651,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   const curZoom = () => VIEW.zoom === 'fit' ? 1 : VIEW.zoom;
   def(48, () => setZoom(curZoom() * 1.15)); def(49, () => setZoom(curZoom() / 1.15));
   def(50, async () => { const r = await D.form('Editor Zoom', [{ key: 'z', label: 'Zoom (%)', type: 'number', min: 25, max: 400, value: Math.round(curZoom() * 100) }, { key: 'fit', label: 'Fit to window width', type: 'check', value: VIEW.zoom === 'fit' }], {}); if (!r) return; if (r.fit) { VIEW.zoom = 'fit'; saveView(); applyAll(); } else setZoom(+r.z / 100); });
+  def(20401, () => { VIEW.free = !VIEW.free; saveView(); document.body.classList.toggle('free', !!VIEW.free); toast(VIEW.free ? 'Free play: keys make sound but add no notes' : 'Free play off: keys enter notes'); syncTools(); });
   def(20400, () => { VIEW.dark = !VIEW.dark; saveView(); applyAll(); });
   def(20304, async () => { const r = await D.form('Toolbars', [{ key: 'r1', label: 'File / Edit / Play', type: 'check', value: VIEW.r1 }, { key: 'r2', label: 'Insert', type: 'check', value: VIEW.r2 }, { key: 'r3', label: 'Note entry', type: 'check', value: VIEW.r3 }, { key: 'piano', label: 'Piano keyboard', type: 'check', value: VIEW.piano }]); if (!r) return; Object.assign(VIEW, r); saveView(); applyAll(); });
 
@@ -2739,7 +2753,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   $('page').addEventListener('mousedown', ev => {
     if (lastPtr === 'touch' || !doc || !layout || ev.button === 2) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (!hit) { ed.clearSel(); refresh(); return; }
     ev.preventDefault(); const existing = ed.itemAt(layout, hit);
-    if (existing) { if (ev.shiftKey && ed.sel && ed.sel.staff === hit.staff) { ed.setSel(hit.staff, ed.sel.a, existing.i); ed.staff = hit.staff; ed.caret = existing.i + 1; ed.onChange(); } else { ed.staff = hit.staff; ed.setSel(hit.staff, existing.i, existing.i); ed.selAnchor = existing.i; ed.caret = existing.i + 1; ed.onChange(); } return; }
+    if (existing) { if (ev.shiftKey && ed.sel && ed.sel.staff === hit.staff) { ed.setSel(hit.staff, ed.sel.a, existing.i); ed.staff = hit.staff; ed.caret = existing.i + 1; ed.onChange(); } else { ed.staff = hit.staff; ed.setSel(hit.staff, existing.i, existing.i); ed.selAnchor = existing.i; ed.caret = existing.i + 1; ed.onChange(); dragStart(ev, existing.i, hit.staff, p.y); } return; }
     if (VIEW.viewer) return;
     { const hc = ed.headerCaretAt(layout, hit); if (hc !== null) { ed.staff = hit.staff; ed.sel = null; ed.caret = hc; ed.onChange(); return; } }
     ed.staff = hit.staff; ed.sel = null; ed.caret = ed.insertIndexAt(layout, hit);
@@ -2768,6 +2782,31 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     ed.staff = hit.staff; ed.sel = null; ed.curPos = hit.pos;
     const hc = ed.headerCaretAt(layout, hit); ed.caret = hc !== null ? hc : ed.insertIndexAt(layout, hit); ed.onChange();
   }
+  // ----- drag to select: press on a note and drag across the staff (mouse), or in Select mode drag with a finger
+  let drag = null, dragRaf = 0, dragLast = null;
+  function dragTo(ev) {
+    if (!drag || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, drag.y); if (!hit) return;
+    const ex = ed.itemAt(layout, hit, 1e5); if (!ex || hit.staff !== drag.staff) return;
+    if (!drag.moved && Math.abs(ev.clientX - drag.cx) < 5 && ex.i === drag.anchor) return; drag.moved = true;
+    ed.staff = drag.staff; ed.setSel(drag.staff, drag.anchor, ex.i); ed.caret = ex.i + 1; ed.onChange();
+  }
+  function dragStart(ev, anchor, staff, y) { drag = { anchor, staff, y, cx: ev.clientX, moved: false }; dragLast = ev; }
+  function dragEdge() { // keep scrolling while the pointer rests near the stage edge
+    if (!drag) { dragRaf = 0; return; } const st = $('stage'), r = st.getBoundingClientRect(), x = dragLast.clientX;
+    if (x > r.right - 40) st.scrollLeft += 14; else if (x < r.left + 40) st.scrollLeft -= 14; else { dragRaf = requestAnimationFrame(dragEdge); return; }
+    dragTo(dragLast); dragRaf = requestAnimationFrame(dragEdge);
+  }
+  addEventListener('mousemove', ev => { if (drag && lastPtr !== 'touch') { dragLast = ev; dragTo(ev); if (!dragRaf) dragRaf = requestAnimationFrame(dragEdge); } });
+  addEventListener('mouseup', () => { if (drag && lastPtr !== 'touch') drag = null; });
+  $('page').addEventListener('pointerdown', ev => {
+    if (ev.pointerType !== 'touch' || !selMode || !doc || !layout || !ev.isPrimary) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (!hit) return;
+    const ex = ed.itemAt(layout, hit, 1e5); if (!ex) return; try { $('page').setPointerCapture(ev.pointerId); } catch (e) {}
+    dragStart(ev, ex.i, hit.staff, p.y); ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); dragNoTap = false;
+  });
+  let dragNoTap = false;
+  $('page').addEventListener('pointermove', ev => { if (drag && ev.pointerType === 'touch') { dragLast = ev; dragTo(ev); if (drag.moved) { dragNoTap = true; suppressClick = true; } if (!dragRaf) dragRaf = requestAnimationFrame(dragEdge); } });
+  const dragEnd = ev => { if (drag && ev.pointerType === 'touch') { const m = drag.moved; drag = null; if (m) setTimeout(() => { suppressClick = false; }, 80); } };
+  $('page').addEventListener('pointerup', dragEnd); $('page').addEventListener('pointercancel', dragEnd);
   $('page').addEventListener('click', ev => { if (lastPtr !== 'touch') return; if (suppressClick) { suppressClick = false; return; } touchTap(ev); });
   (function () {   // long-press = right-click menu; two fingers = pinch zoom
     const st = $('stage'), pts = new Map(); let timer = null, sx = 0, sy = 0, d0 = 0, z0 = 1, raf = 0;
@@ -2828,11 +2867,11 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     wk.concat(bk).forEach(d => keys.append(d));
     if (IS_TOUCH) { const mc = (60 - first) , px = Math.round((mc - (mc % 12 ? 0 : 0)) / 12 * 7 * W); $('piano').scrollLeft = Math.max(0, px - 8); }
   }
-  $('keys').addEventListener('mousedown', ev => { if (IS_TOUCH && lastPtr === 'touch') return; const t = ev.target.closest('[data-m]'); if (!t) return; ev.preventDefault(); const m = +t.dataset.m; previewNote(m); if (doc) ed.addMidi(m); });
+  $('keys').addEventListener('mousedown', ev => { if (IS_TOUCH && lastPtr === 'touch') return; const t = ev.target.closest('[data-m]'); if (!t) return; ev.preventDefault(); const m = +t.dataset.m; previewNote(m); if (doc && !VIEW.free) ed.addMidi(m); });
   { let moved = null; const pk = $('piano');
     $('keys').addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse') return; const t = ev.target.closest('[data-m]'); if (!t) return; moved = { x: ev.clientX, y: ev.clientY, m: +t.dataset.m, sl: pk.scrollLeft, id: ev.pointerId }; previewNote(moved.m); });
     // sound starts the instant a finger lands; the note is entered on release unless the finger scrolled the keyboard
-    $('keys').addEventListener('pointerup', ev => { if (!moved || ev.pointerId !== moved.id) return; const d = Math.abs(ev.clientX - moved.x) + Math.abs(ev.clientY - moved.y), same = pk.scrollLeft === moved.sl; const m = moved.m; moved = null; if (d > 12 || !same) return; if (doc) ed.addMidi(m); });
+    $('keys').addEventListener('pointerup', ev => { if (!moved || ev.pointerId !== moved.id) return; const d = Math.abs(ev.clientX - moved.x) + Math.abs(ev.clientY - moved.y), same = pk.scrollLeft === moved.sl; const m = moved.m; moved = null; if (d > 12 || !same) return; if (doc && !VIEW.free) ed.addMidi(m); });
   }
   addEventListener('dragover', e => e.preventDefault());
   addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && await confirmDiscard()) openBytes(f.name, new Uint8Array(await f.arrayBuffer())); });
@@ -2870,8 +2909,9 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     act(mk(r2, '+Chord', 'Add to chord', { c: 130 }), () => doc && addAndPreview(() => run(130))); act(mk(r2, 'Bar', 'Bar line', { c: 131 }), () => run(131));
     act(mk(r2, 'Del', 'Delete selection', { c: 35 }), () => run(35));
     act(mk(r2, 'Undo', 'Undo', { c: 40 }), () => run(40)); act(mk(r2, 'Redo', 'Redo', { c: 41 }), () => run(41));
-    const sel = mk(r2, 'Select', 'Selection mode: arrows extend the selection'); act(sel, () => { selMode = !selMode; sel.classList.toggle('on', selMode); });
+    const sel = mk(r2, 'Select', 'Selection mode: arrows extend the selection'); act(sel, () => { selMode = !selMode; sel.classList.toggle('on', selMode); document.body.classList.toggle('selmode', selMode); toast(selMode ? 'Select mode: drag across notes to highlight them' : 'Select mode off'); });
     act(mk(r2, 'All', 'Select all', { c: 39 }), () => run(39)); act(mk(r2, 'Props', 'Properties of the selection', { c: 51 }), () => run(51));
+    const fr = mk(r2, 'Free play', 'Free-play keyboard: sound only, no notes added', { c: 20401 }); act(fr, () => run(20401));
     act(mk(r2, '⌨', 'Show / hide piano'), () => { pianoTouched = true; VIEW.piano = !VIEW.piano; saveView(); applyAll(); });
     // top bar
     act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
@@ -2885,7 +2925,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   }
 
   // ================= start =================
-  { const vm = window.NWC_MENU.find(m => m.l === 'View'); if (vm && !vm.sub.some(x => x.id === 20400)) vm.sub.push({ sep: true }, { l: 'Dark Mode', id: 20400 }); }
+  { const vm = window.NWC_MENU.find(m => m.l === 'View'); if (vm && !vm.sub.some(x => x.id === 20400)) vm.sub.push({ sep: true }, { l: 'Dark Mode', id: 20400 }, { l: 'Free-Play Keyboard', id: 20401 }); }
   NWCUI.menubar($('mbar'), run, S); { const b = h('button', { type: 'button', class: 'dkb', title: 'Dark mode on / off' }, '☾'); b.onclick = () => run(20400); $('mbar').append(b); } NWCUI.toolbars($('tbs'), run); buildTouchUI();
   applyAll(); post({ type: 'ready', menu: window.NWC_MENU });
   const qs = new URLSearchParams(location.search);
