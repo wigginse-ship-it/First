@@ -343,7 +343,7 @@ const bil=(arr,nx,ny,gx,gy)=>{ // bilinear sample; NaN when a corner is missing
 function Storm(el){
   const region=el.dataset.region,cv=el.querySelector("canvas"),ctx=cv.getContext("2d");
   const st=el.querySelector(".st"),sub=el.querySelector(".sub");
-  let data=null,base=null,shots=[],labels=[],idx=0,timer=null,paused=false,lay=null,state="idle";
+  let data=null,base=null,shots=[],labels=[],paused=false,lay=null,state="idle";
   const note=(a,b="")=>{st.textContent=a;sub.textContent=b};
 
   async function load(){
@@ -441,21 +441,35 @@ function Storm(el){
       return c;
     });
   }
-  function draw(i){
-    const {dpr,cw,ch,hudH}=lay,fr=data.frames[i];
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(shots[i],0,0);
+  /* Playback: frames are pre-rendered, so smoothing is just a cross-fade between two ready images
+     (two drawImage calls, capped near 25 fps), instead of recomputing anything per frame. */
+  const SEG=360,HOLD=1400,FADE=600,ease=u=>u*u*(3-2*u);
+  let shown=0,nearest=0,raf=null,segStart=0,lastT=0,noteKey="";
+  function hud(i){ // progress bar every paint; caption only when the frame changes
+    const {dpr,cw,ch}=lay,n=shots.length,gap=3,w=(cw-gap*(n-1))/n;
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const n=shots.length,gap=3,w=(cw-gap*(n-1))/n;
     for(let k=0;k<n;k++){ctx.fillStyle=k===i?"#7CD4FF":"#2a2a2a";ctx.fillRect(k*(w+gap),ch-6,w,4)}
-    const d=new Date(fr.t),peak=Math.max(...fr.snow),h=i*data.stepHours;
-    note(stamp(d),
-      `+${h}h · peak snow ${peak.toFixed(peak<10?1:0)}″ · rain ${Math.max(...fr.rain).toFixed(2)}″ per ${data.stepHours}h${paused?" · paused":""}`);
+    const key=i+(paused?"p":"");if(key===noteKey)return;
+    const fr=data.frames[i],peak=Math.max(...fr.snow);
+    note(stamp(new Date(fr.t)),
+      `+${i*data.stepHours}h · peak snow ${peak.toFixed(peak<10?1:0)}″ · rain ${Math.max(...fr.rain).toFixed(2)}″ per ${data.stepHours}h${paused?" · paused":""}`);
+    noteKey=key;
   }
-  function tick(){
-    draw(idx);const last=idx===shots.length-1;idx=(idx+1)%shots.length;
-    timer=setTimeout(tick,last?1500:360);
+  function paint(a,b,u){ // frame a, then frame b on top at opacity u
+    ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.drawImage(shots[a],0,0);
+    if(b!==a&&u>0){ctx.globalAlpha=u;ctx.drawImage(shots[b],0,0);ctx.globalAlpha=1}
+    nearest=u<.5?a:b;hud(nearest);
   }
-  const stop=()=>{clearTimeout(timer);timer=null};
+  function loop(now){
+    raf=requestAnimationFrame(loop);
+    if(now-lastT<40)return;lastT=now;
+    const n=shots.length;if(!segStart)segStart=now;
+    const holding=shown===n-1,b=(shown+1)%n,t=now-segStart,dur=holding?HOLD+FADE:SEG;
+    if(t>=dur){shown=b;segStart=now;paint(b,b,0);return}
+    paint(shown,b,ease(holding?Math.max(0,(t-HOLD)/FADE):t/SEG));
+  }
+  const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=null};
+  const play=()=>{if(raf==null){segStart=0;raf=requestAnimationFrame(loop)}};
   function retitle(){const f=data.frames,a=new Date(f[0].t),z=new Date(f[f.length-1].t);
     el.querySelector("h1").textContent=`${data.name} · ${fmt(a)} – ${fmt(z)}`}
   async function setActive(on){
@@ -464,16 +478,16 @@ function Storm(el){
     if(state!=="ready"||!el.classList.contains("on")||!cv.clientWidth)return; // user already swiped away
     retitle();
     if(!lay||lay.cw!==cv.clientWidth||lay.ch!==cv.clientHeight||!shots.length)build();
-    if(timer==null&&!paused)tick();else draw((idx+shots.length-1)%shots.length);
+    if(shown>=shots.length)shown=0;noteKey="";
+    if(paused){shown=nearest;paint(shown,shown,0)}else play();
   }
   cv.addEventListener("click",()=>{
-    if(state!=="ready")return;paused=!paused;
-    if(paused){stop();draw((idx+shots.length-1)%shots.length)}else tick();
+    if(state!=="ready")return;paused=!paused;noteKey="";
+    if(paused){stop();shown=nearest;paint(shown,shown,0)}else play();
   });
   function step(dir){ // scrub one frame back/forward; pauses the loop
     if(state!=="ready"||!shots.length)return false;
-    const n=shots.length,shown=(idx+n-1)%n,next=(shown+dir+n)%n;
-    paused=true;stop();idx=(next+1)%n;draw(next);return true;
+    const n=shots.length;paused=true;stop();shown=(nearest+dir+n)%n;noteKey="";paint(shown,shown,0);return true;
   }
   return {el,setActive,step};
 }
