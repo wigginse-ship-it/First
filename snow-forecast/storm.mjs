@@ -1,0 +1,78 @@
+// Builds the storm-loop data (data/storm-west.json, data/storm-us.json) from the Open-Meteo
+// forecast API: 13 frames, 6 hours apart (3 days), of snowfall, rain and sea-level pressure on a grid.
+// Run daily by .github/workflows/snow-daily.yml. Node 20+, no dependencies.
+import { writeFile, mkdir } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+
+export const REGIONS = {
+  west: { name: "West Coast", lon0: -127, lon1: -109, lat0: 32, lat1: 47, step: 1 },
+  us:   { name: "United States", lon0: -127, lon1: -66, lat0: 24, lat1: 50, step: 2 },
+};
+const FRAMES = 13, STEP_H = 6, BATCH = 50;
+const API = "https://api.open-meteo.com/v1/forecast";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+export function grid(r) {
+  const lons = [], lats = [];
+  for (let x = r.lon0; x <= r.lon1 + 1e-9; x += r.step) lons.push(+x.toFixed(4));
+  for (let y = r.lat1; y >= r.lat0 - 1e-9; y -= r.step) lats.push(+y.toFixed(4)); // north -> south
+  return { lons, lats, nx: lons.length, ny: lats.length };
+}
+
+async function getBatch(points, fetchImpl, tries = 4) {
+  const qs = new URLSearchParams({
+    latitude: points.map(p => p[0]).join(","), longitude: points.map(p => p[1]).join(","),
+    hourly: "snowfall,precipitation,pressure_msl", precipitation_unit: "inch",
+    timeformat: "unixtime", timezone: "UTC", past_days: "1", forecast_days: "4",
+  });
+  for (let a = 1; ; a++) {
+    const res = await fetchImpl(`${API}?${qs}`, { headers: { "User-Agent": "snow-brief/1.0" } });
+    if (res.ok) { const j = await res.json(); return Array.isArray(j) ? j : [j]; }
+    if (a >= tries || ![429, 500, 502, 503, 504].includes(res.status)) throw new Error("HTTP " + res.status);
+    await sleep(15000 * a);
+  }
+}
+
+export async function build(key, { fetchImpl = fetch, nowMs = Date.now(), pauseMs = 6000 } = {}) {
+  const r = REGIONS[key], g = grid(r);
+  const points = [];
+  for (const lat of g.lats) for (const lon of g.lons) points.push([lat, lon]);
+  const start = Math.floor(nowMs / 1000 / (STEP_H * 3600)) * STEP_H * 3600;
+  const times = Array.from({ length: FRAMES }, (_, k) => start + k * STEP_H * 3600);
+  const N = points.length;
+  const snow = times.map(() => new Array(N).fill(0));
+  const rain = times.map(() => new Array(N).fill(0));
+  const mslp = times.map(() => new Array(N).fill(null));
+
+  for (let b = 0; b < N; b += BATCH) {
+    if (b) await sleep(pauseMs);
+    const out = await getBatch(points.slice(b, b + BATCH), fetchImpl);
+    out.forEach((loc, n) => {
+      const h = loc.hourly, t0 = h.time[0], idx = n + b;
+      const at = (arr, sec) => { const i = (sec - t0) / 3600; return Number.isInteger(i) && i >= 0 ? arr[i] : null; };
+      times.forEach((tEnd, k) => {
+        let s = 0, p = 0;
+        for (let q = 0; q < STEP_H; q++) { s += at(h.snowfall, tEnd - q * 3600) ?? 0; p += at(h.precipitation, tEnd - q * 3600) ?? 0; }
+        snow[k][idx] = +s.toFixed(1);
+        rain[k][idx] = +Math.max(0, p - s / 10).toFixed(2); // liquid that did not fall as snow (10:1 ratio)
+        const m = at(h.pressure_msl, tEnd); mslp[k][idx] = m == null ? null : +m.toFixed(1);
+      });
+    });
+  }
+  return {
+    region: key, name: r.name, bounds: { lon0: r.lon0, lon1: r.lon1, lat0: r.lat0, lat1: r.lat1 },
+    nx: g.nx, ny: g.ny, stepHours: STEP_H, source: "Open-Meteo.com", generatedAt: new Date(nowMs).toISOString(),
+    frames: times.map((t, k) => ({ t: new Date(t * 1000).toISOString(), snow: snow[k], rain: rain[k], mslp: mslp[k] })),
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await mkdir("data", { recursive: true });
+  for (const key of Object.keys(REGIONS)) {
+    try {
+      const d = await build(key);
+      await writeFile(`data/storm-${key}.json`, JSON.stringify(d));
+      console.log(`storm-${key}: ${d.frames.length} frames, ${d.nx}x${d.ny} grid`);
+    } catch (e) { console.error(`storm-${key} failed:`, e.message); }
+  }
+}

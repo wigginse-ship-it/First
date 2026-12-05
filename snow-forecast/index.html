@@ -49,19 +49,34 @@
   .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}.dot.on{background:var(--accent)}
   textarea{width:100%;flex:1;min-height:0;font:inherit;font-size:.7em;color:var(--fg);background:#0c0c0c;border:2px solid var(--line);border-radius:12px;padding:8px}
   .acts{display:flex;gap:8px}.acts button{flex:1;font-size:.75em}
+  .smap{flex:1;min-height:0;position:relative}.smap canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;background:#000}
+  .stext{font-size:.85em;line-height:1.2}.stext .st{color:var(--hot)}
+  .lgd{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .lg{display:inline-block;width:1.6em;height:.7em;border-radius:4px;margin-left:6px}
+  .lg.snow{background:linear-gradient(90deg,#3b6fd8,#7fd1ff,#e08cff,#fff)}
+  .lg.rain{background:linear-gradient(90deg,#1f7a3a,#3bd05a,#d6f542,#ffa03c)}
+  .lg.iso{background:none;border-top:2px solid rgba(255,255,255,.6);height:0}
 </style>
 </head>
 <body>
-<section class="page on" id="p0"><h1>❄ Snow Forecast</h1><div class="dim" id="when">Loading…</div>
-  <div class="dim">Biggest total</div><div class="big" id="topn">–</div><div class="where" id="topw"></div>
-  <div class="dim" id="topd"></div><div class="dim" id="meta"></div></section>
-<section class="page" id="p1"><h1>By region (inches)</h1><div class="scroll" id="bars"></div></section>
-<section class="page" id="p2"><h1>Day by day</h1><div class="scroll" id="days"></div></section>
-<section class="page" id="p3"><h1>California</h1><div class="dim" id="cahead"></div><div class="scroll" id="ca"></div></section>
-<section class="page" id="p4"><h1>The West</h1><div class="dim" id="westhead"></div><div class="scroll" id="west"></div></section>
+<section class="page on" id="p3"><h1>California</h1><div class="dim" id="cahead"></div><div class="scroll" id="ca"></div></section>
 <section class="page" id="p5"><h1>Star chart</h1><svg id="star" viewBox="-340 -255 680 510" role="img" aria-label="Radar chart of snowfall by region"></svg></section>
 <section class="page" id="p6"><h1>Maps <span class="dim" id="mapn"></span></h1>
   <img id="mapimg" alt="Forecast map" hidden><div class="dim" id="mapcap">No maps yet. Tap a map to see the next one.</div></section>
+<section class="page storm" id="s-west" data-region="west"><h1>West Coast storms · 3 days</h1>
+  <div class="smap"><canvas></canvas></div>
+  <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
+  <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap to pause</div></section>
+<section class="page storm" id="s-us" data-region="us"><h1>US storms · 3 days</h1>
+  <div class="smap"><canvas></canvas></div>
+  <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
+  <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap to pause</div></section>
+<section class="page" id="p4"><h1>The West</h1><div class="dim" id="westhead"></div><div class="scroll" id="west"></div></section>
+<section class="page" id="p2"><h1>Day by day</h1><div class="scroll" id="days"></div></section>
+<section class="page" id="p1"><h1>By region (inches)</h1><div class="scroll" id="bars"></div></section>
+<section class="page" id="p0"><h1>❄ Snow Forecast</h1><div class="dim" id="when">Loading…</div>
+  <div class="dim">Biggest total</div><div class="big" id="topn">–</div><div class="where" id="topw"></div>
+  <div class="dim" id="topd"></div><div class="dim" id="meta"></div></section>
 <section class="page" id="p7"><h1>Key points</h1><div class="scroll"><ul id="take"></ul></div></section>
 <section class="page" id="p8"><h1>Source</h1>
   <textarea id="txt" placeholder="Paste forecast text…"></textarea>
@@ -275,10 +290,178 @@ async function fetchLatest(){
 }
 $("fetch").onclick=fetchLatest;
 
+/* ---------- storm loops (animated forecast, like Tomer's) ---------- */
+function decodeTopo(t,name){
+  const tr=t.transform||{scale:[1,1],translate:[0,0]},[sx,sy]=tr.scale,[tx,ty]=tr.translate;
+  const arcs=t.arcs.map(a=>{let x=0,y=0;return a.map(([dx,dy])=>{x+=dx;y+=dy;return [x*sx+tx,y*sy+ty]})});
+  const ring=idx=>{let out=[];for(const i of idx){const a=i<0?arcs[~i].slice().reverse():arcs[i];out=out.concat(out.length?a.slice(1):a)}return out};
+  const rings=[];
+  for(const g of t.objects[name].geometries){
+    const polys=g.type==="Polygon"?[g.arcs]:g.type==="MultiPolygon"?g.arcs:[];
+    for(const p of polys)for(const r of p)rings.push(ring(r));
+  }
+  return rings;
+}
+let basePromise=null;
+const loadBase=()=>basePromise||(basePromise=Promise.all([
+  fetch("basemap/states-10m.json").then(r=>r.json()).then(t=>decodeTopo(t,"states")),
+  fetch("basemap/countries-110m.json").then(r=>r.json()).then(t=>decodeTopo(t,"countries")),
+]).then(([states,countries])=>({states,countries})));
+
+const SNOW=[[0.05,[59,111,216,0]],[0.1,[59,111,216,.55]],[0.5,[74,163,255,.75]],[1,[127,209,255,.85]],[2,[185,165,255,.9]],[4,[224,140,255,.95]],[8,[255,255,255,1]]];
+const RAIN=[[0.01,[31,122,58,0]],[0.03,[31,122,58,.55]],[0.1,[59,208,90,.75]],[0.3,[214,245,66,.9]],[0.8,[255,160,60,1]]];
+function ramp(st,v){
+  const n=st.length;if(v<=st[0][0])return null;if(v>=st[n-1][0])return st[n-1][1];
+  for(let i=1;i<n;i++)if(v<=st[i][0]){const f=(v-st[i-1][0])/(st[i][0]-st[i-1][0]),a=st[i-1][1],b=st[i][1];
+    return [0,1,2,3].map(k=>a[k]+(b[k]-a[k])*f)}
+}
+function contours(f,w,h,level,add){ // marching squares over a w*h grid
+  for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){
+    const a=f[y*w+x],b=f[y*w+x+1],c=f[(y+1)*w+x+1],d=f[(y+1)*w+x];
+    if(a!==a||b!==b||c!==c||d!==d)continue;
+    const k=(a>level)*8+(b>level)*4+(c>level)*2+(d>level);
+    if(k===0||k===15)continue;
+    const L=(p,q)=>(level-p)/(q-p);
+    const T=[x+L(a,b),y],R=[x+1,y+L(b,c)],B=[x+L(d,c),y+1],Lf=[x,y+L(a,d)];
+    const seg=(p,q)=>add(p[0],p[1],q[0],q[1]);
+    switch(k){case 1:case 14:seg(Lf,B);break;case 2:case 13:seg(B,R);break;case 3:case 12:seg(Lf,R);break;
+      case 4:case 11:seg(T,R);break;case 5:seg(T,R);seg(Lf,B);break;case 6:case 9:seg(T,B);break;
+      case 7:case 8:seg(T,Lf);break;case 10:seg(T,Lf);seg(B,R);break;}
+  }
+}
+const bil=(arr,nx,ny,gx,gy)=>{ // bilinear sample; NaN when a corner is missing
+  gx=Math.max(0,Math.min(nx-1,gx));gy=Math.max(0,Math.min(ny-1,gy));
+  const x0=Math.min(nx-2,Math.floor(gx)),y0=Math.min(ny-2,Math.floor(gy)),fx=gx-x0,fy=gy-y0;
+  const A=arr[y0*nx+x0],B=arr[y0*nx+x0+1],C=arr[(y0+1)*nx+x0],D=arr[(y0+1)*nx+x0+1];
+  if(A==null||B==null||C==null||D==null)return NaN;
+  return A*(1-fx)*(1-fy)+B*fx*(1-fy)+C*(1-fx)*fy+D*fx*fy;
+};
+
+function Storm(el){
+  const region=el.dataset.region,cv=el.querySelector("canvas"),ctx=cv.getContext("2d");
+  const st=el.querySelector(".st"),sub=el.querySelector(".sub");
+  let data=null,base=null,shots=[],labels=[],idx=0,timer=null,paused=false,lay=null,state="idle";
+  const note=(a,b="")=>{st.textContent=a;sub.textContent=b};
+
+  async function load(){
+    state="loading";note("Loading storm loop…");
+    try{
+      const r=await fetch(`data/storm-${region}.json?`+Math.floor(Date.now()/36e5),{cache:"no-cache"});
+      if(!r.ok)throw 0;data=await r.json();base=await loadBase();state="ready";
+    }catch(e){state="failed";note("Storm loop not available yet","It's rebuilt with the daily update.")}
+  }
+  function layout(){
+    const dpr=Math.min(window.devicePixelRatio||1,2),cw=cv.clientWidth,ch=cv.clientHeight;
+    cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);
+    const b=data.bounds,cosl=Math.cos((b.lat0+b.lat1)/2*Math.PI/180),wd=(b.lon1-b.lon0)*cosl,hd=b.lat1-b.lat0;
+    const hudH=16,sc=Math.min(cw/wd,(ch-hudH)/hd),mw=wd*sc,mh=hd*sc,ox=(cw-mw)/2,oy=0;
+    lay={dpr,cw,ch,b,cosl,sc,mw,mh,ox,oy,hudH,
+      xy:(lon,lat)=>[ox+(lon-b.lon0)*cosl*sc,oy+(b.lat1-lat)*sc]};
+  }
+  function ringsPath(rings){
+    const {b,xy}=lay,p=new Path2D();
+    for(const r of rings){
+      let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+      for(const [x,y] of r){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+      if(x1<b.lon0||x0>b.lon1||y1<b.lat0||y0>b.lat1)continue;
+      r.forEach(([lon,lat],i)=>{const [px,py]=xy(lon,lat);i?p.lineTo(px,py):p.moveTo(px,py)});
+      p.closePath();
+    }
+    return p;
+  }
+  function fieldImage(fr){
+    const {b,mw,mh}=lay,W=Math.max(2,Math.round(mw/2)),H=Math.max(2,Math.round(mh/2)),{nx,ny}=data;
+    const c=document.createElement("canvas");c.width=W;c.height=H;
+    const g=c.getContext("2d"),im=g.createImageData(W,H);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const gx=(x+.5)/W*(nx-1),gy=(y+.5)/H*(ny-1);
+      const sn=bil(fr.snow,nx,ny,gx,gy)||0,rn=bil(fr.rain,nx,ny,gx,gy)||0;
+      const col=sn/10>=rn?ramp(SNOW,sn):ramp(RAIN,rn);
+      if(!col)continue;const o=(y*W+x)*4;
+      im.data[o]=col[0];im.data[o+1]=col[1];im.data[o+2]=col[2];im.data[o+3]=col[3]*255;
+    }
+    g.putImageData(im,0,0);return c;
+  }
+  function isobarPath(fr){
+    const {b,xy}=lay,{nx,ny}=data,U=3,w=(nx-1)*U+1,h=(ny-1)*U+1,f=new Float32Array(w*h);
+    let lo=1e9,hi=-1e9;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=bil(fr.mslp,nx,ny,x/U,y/U);f[y*w+x]=v;if(v===v){if(v<lo)lo=v;if(v>hi)hi=v}}
+    const p=new Path2D(),to=(gx,gy)=>xy(b.lon0+gx/(w-1)*(b.lon1-b.lon0),b.lat1-gy/(h-1)*(b.lat1-b.lat0));
+    for(let L=Math.ceil(lo/4)*4;L<=hi;L+=4)
+      contours(f,w,h,L,(x1,y1,x2,y2)=>{const a=to(x1,y1),c=to(x2,y2);p.moveTo(a[0],a[1]);p.lineTo(c[0],c[1])});
+    return p;
+  }
+  function extremes(fr){ // pressure centers: [kind, lon, lat, hPa]
+    const {nx,ny}=data,{b}=lay,R=2,out=[];
+    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+      const v=fr.mslp[y*nx+x];if(v==null)continue;let lowest=true,highest=true;
+      for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){
+        const X=x+dx,Y=y+dy;if((!dx&&!dy)||X<0||Y<0||X>=nx||Y>=ny)continue;
+        const u=fr.mslp[Y*nx+X];if(u==null)continue;if(u<v)lowest=false;if(u>v)highest=false;
+      }
+      const lon=b.lon0+x/(nx-1)*(b.lon1-b.lon0),lat=b.lat1-y/(ny-1)*(b.lat1-b.lat0);
+      if(lowest&&v<1008)out.push(["L",lon,lat,v]);else if(highest&&v>1024)out.push(["H",lon,lat,v]);
+    }
+    return out.sort((a,c)=>Math.abs(c[3]-1013)-Math.abs(a[3]-1013)).slice(0,5);
+  }
+  function build(){
+    layout();
+    const {cw,ch,dpr,mw,mh,ox,oy,xy,b}=lay;
+    const land=ringsPath(base.states),ctry=ringsPath(base.countries);
+    shots=data.frames.map(fr=>{
+      const c=document.createElement("canvas");c.width=cv.width;c.height=cv.height;
+      const g=c.getContext("2d");g.scale(dpr,dpr);
+      g.fillStyle="#000";g.fillRect(0,0,cw,ch);
+      g.save();g.beginPath();g.rect(ox,oy,mw,mh);g.clip();
+      g.fillStyle="#0b0b0b";g.fill(ctry);g.fill(land);
+      g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";g.drawImage(fieldImage(fr),ox,oy,mw,mh);
+      g.lineJoin="round";g.strokeStyle="rgba(150,150,150,.55)";g.lineWidth=1;g.stroke(ctry);
+      g.strokeStyle="rgba(210,210,210,.7)";g.lineWidth=1.2;g.stroke(land);
+      g.strokeStyle="rgba(255,255,255,.45)";g.lineWidth=1;g.stroke(isobarPath(fr));
+      g.font="700 20px system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";
+      for(const [k,lon,lat,v] of extremes(fr)){const [x,y]=xy(lon,lat);
+        g.fillStyle=k==="L"?"#ff7a59":"#59b0ff";g.strokeStyle="#000";g.lineWidth=4;g.strokeText(k,x,y);g.fillText(k,x,y);
+        g.font="600 12px system-ui,sans-serif";g.lineWidth=3;g.strokeText(Math.round(v),x,y+15);g.fillText(Math.round(v),x,y+15);g.font="700 20px system-ui,sans-serif"}
+      g.restore();
+      g.strokeStyle="#2a2a2a";g.lineWidth=1;g.strokeRect(ox+.5,oy+.5,mw-1,mh-1);
+      return c;
+    });
+  }
+  function draw(i){
+    const {dpr,cw,ch,hudH}=lay,fr=data.frames[i];
+    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(shots[i],0,0);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const n=shots.length,gap=3,w=(cw-gap*(n-1))/n;
+    for(let k=0;k<n;k++){ctx.fillStyle=k===i?"#7CD4FF":"#2a2a2a";ctx.fillRect(k*(w+gap),ch-6,w,4)}
+    const d=new Date(fr.t),peak=Math.max(...fr.snow),h=i*data.stepHours;
+    note(d.toLocaleString([],{weekday:"short",hour:"numeric"}),
+      `+${h}h · peak snow ${peak.toFixed(peak<10?1:0)}″ per 6h${paused?" · paused":""}`);
+  }
+  function tick(){
+    draw(idx);const last=idx===shots.length-1;idx=(idx+1)%shots.length;
+    timer=setTimeout(tick,last?1500:620);
+  }
+  const stop=()=>{clearTimeout(timer);timer=null};
+  async function setActive(on){
+    if(!on){stop();return}
+    if(state==="idle"||state==="failed")await load();
+    if(state!=="ready")return;
+    if(!lay||lay.cw!==cv.clientWidth||lay.ch!==cv.clientHeight||!shots.length)build();
+    if(timer==null&&!paused)tick();else draw((idx+shots.length-1)%shots.length);
+  }
+  cv.addEventListener("click",()=>{
+    if(state!=="ready")return;paused=!paused;
+    if(paused){stop();draw((idx+shots.length-1)%shots.length)}else tick();
+  });
+  return {el,setActive};
+}
+const storms=[...document.querySelectorAll(".storm")].map(Storm);
+
 /* ---------- paging: buttons, arrow keys, swipe ---------- */
 let cur=0;const pages=[...document.querySelectorAll(".page")];
 $("dots").innerHTML=pages.map(()=>'<div class="dot"></div>').join("");
 function go(n){cur=(n+pages.length)%pages.length;pages.forEach((p,i)=>p.classList.toggle("on",i===cur));
+  storms.forEach(x=>x.setActive(x.el===pages[cur]));
   [...$("dots").children].forEach((d,i)=>d.classList.toggle("on",i===cur));}
 $("prev").onclick=()=>go(cur-1);$("next").onclick=()=>go(cur+1);
 addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA")return;
