@@ -34,6 +34,10 @@ jobs:
         working-directory: snow-forecast
         continue-on-error: true   # a model-API outage must not block the deploy
         run: node storm.mjs
+      - name: Fetch satellite loop
+        working-directory: snow-forecast
+        continue-on-error: true   # GIBS outage must not block the deploy
+        run: node sat.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: . }   # whole repo: each folder is served at /<repo>/<folder>/

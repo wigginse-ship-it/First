@@ -68,6 +68,10 @@
   <div class="smap"><canvas></canvas></div>
   <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
   <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap to pause</div></section>
+<section class="page storm" id="s-sat"><h1>Pacific satellite · now</h1>
+  <div class="smap"><canvas></canvas></div>
+  <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
+  <div class="dim lgd">GOES-West, last 8 hours · tap to pause</div></section>
 <section class="page" id="p4"><h1>The West</h1><div class="dim" id="westhead"></div><div class="scroll" id="west"></div></section>
 <section class="page" id="p2"><h1>Day by day</h1><div class="scroll" id="days"></div></section>
 <section class="page" id="p1"><h1>By region (inches)</h1><div class="scroll" id="bars"></div></section>
@@ -418,7 +422,7 @@ function fieldCanvas(f){ // colors one grid frame (precipitation over cloud) int
 function Storm(el){
   const region=el.dataset.region,cv=el.querySelector("canvas"),ctx=cv.getContext("2d");
   const st=el.querySelector(".st"),sub=el.querySelector(".sub");
-  const K=6,U=3,SEG=360,HOLD=1400,FADE=600,ease=u=>u*u*(3-2*u); // K in-between images per 3-hour interval
+  const K=6,U=3,SEG=720,HOLD=2200,FADE=900,ease=u=>u*u*(3-2*u); // K in-between images per 3-hour interval
   let data=null,base=null,lay=null,state="idle",paused=false;
   let baseC=null,bordC=null,subs=[],pres=[],ctr=[],pw=0,ph=0,pbuf=null,prep=null,prepared=false,gen=0;
   let raf=null,lastT=0,phase="run",pStart=0,qBase=0,qNow=0,noteKey="";
@@ -581,7 +585,57 @@ function Storm(el){
   el.__paintQ=q=>{if(prepared)paintQ(q)};   // handy for testing
   return {el,setActive,step};
 }
-const storms=[...document.querySelectorAll(".storm")].map(Storm);
+
+/* ---------- satellite loop: recent GOES-West frames, cross-faded ---------- */
+function Sat(el){
+  const cv=el.querySelector("canvas"),ctx=cv.getContext("2d"),st=el.querySelector(".st"),sub=el.querySelector(".sub");
+  let d=null,imgs=[],base=null,state="idle",paused=false,raf=null,t0=0,idx=0;
+  const SEG=650,HOLD=1800,B={lon0:-150,lon1:-100,lat0:25,lat1:55};
+  const note=(a,b="")=>{st.textContent=a;sub.textContent=b};
+  const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src+"?"+Math.floor(Date.now()/18e5)});
+  async function load(){
+    state="loading";note("Loading satellite…");
+    try{
+      const r=await fetch("data/sat.json?"+Math.floor(Date.now()/36e5),{cache:"no-cache"});if(!r.ok)throw 0;d=await r.json();
+      const got=await Promise.all(d.frames.map(f=>loadImg(f.src).catch(()=>null)));
+      d.frames=d.frames.filter((f,i)=>got[i]);imgs=got.filter(Boolean);if(imgs.length<4)throw 0;
+      base=await loadBase();state="ready";
+    }catch(e){state="failed";note("Satellite loop not available yet","It's rebuilt with the daily update.")}
+  }
+  const when=t=>new Date(t).toLocaleString("en-US",{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/Los_Angeles"});
+  function paint(f){ // f = fractional frame index
+    const dpr=Math.min(devicePixelRatio||1,2),cw=cv.clientWidth,ch=cv.clientHeight;if(!cw||!ch)return;
+    if(cv.width!==Math.round(cw*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+    const cosl=Math.cos(40*Math.PI/180),wd=50*cosl,hd=30,sc=Math.min(cw/wd,ch/hd),mw=wd*sc,mh=hd*sc,ox=(cw-mw)/2;
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#000";ctx.fillRect(0,0,cw,ch);
+    const i=Math.min(imgs.length-1,Math.floor(f)),j=Math.min(imgs.length-1,i+1),u=f-i;
+    ctx.imageSmoothingEnabled=true;ctx.drawImage(imgs[i],ox,0,mw,mh);
+    if(u>0&&j!==i){ctx.globalAlpha=u;ctx.drawImage(imgs[j],ox,0,mw,mh);ctx.globalAlpha=1}
+    const xy=(lon,lat)=>[ox+(lon-B.lon0)*cosl*sc,(B.lat1-lat)*sc];
+    ctx.save();ctx.beginPath();ctx.rect(ox,0,mw,mh);ctx.clip();ctx.lineJoin="round";
+    for(const [rings,col,w] of [[base.countries,"rgba(255,255,255,.55)",1],[base.states,"rgba(255,255,255,.7)",1.2]]){
+      ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=w;
+      for(const r of rings){r.forEach(([lon,lat],k)=>{const [x,y]=xy(lon,lat);k?ctx.lineTo(x,y):ctx.moveTo(x,y)})}
+      ctx.stroke();
+    }
+    ctx.restore();
+    note(when(d.frames[Math.round(f)>=imgs.length?imgs.length-1:Math.round(f)].t),"· "+d.source);
+  }
+  function tick(now){
+    raf=requestAnimationFrame(tick);if(!el.classList.contains("on")||!cv.clientWidth)return;
+    const n=imgs.length,total=(n-1)*SEG+HOLD,t=Math.max(0,now-t0)%total,f=Math.min(n-1,t/SEG);paint(f);
+  }
+  function play(){if(!raf&&state==="ready"&&!paused){t0=performance.now();raf=requestAnimationFrame(tick)}}
+  function stop(){if(raf){cancelAnimationFrame(raf);raf=null}}
+  async function setActive(on){
+    if(!on){stop();return}
+    if(state==="idle"||state==="failed")await load();
+    if(el.classList.contains("on")&&state==="ready")play();
+  }
+  el.addEventListener("click",()=>{if(state!=="ready")return;paused=!paused;if(paused)stop();else play()});
+  return {el,setActive,step(dir){if(state!=="ready")return false;paused=true;stop();idx=(Math.round(idx)+dir+imgs.length)%imgs.length;paint(idx);return true}};
+}
+const storms=[...document.querySelectorAll(".storm")].map(e=>e.id==="s-sat"?Sat(e):Storm(e));
 
 /* ---------- paging: buttons, arrow keys, swipe ---------- */
 let cur=0;const pages=[...document.querySelectorAll(".page")];
