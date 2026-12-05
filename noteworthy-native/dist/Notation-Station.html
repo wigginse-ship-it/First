@@ -2724,9 +2724,9 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   function run(c, x, y) {
     if (c && typeof c === 'object') { if (c.pal) return insertPalLine(c.pal, c.l); c = c.id; }
     if (typeof c === 'string' && /^\d+$/.test(c)) c = +c;
-    if (typeof c === 'number') { const f = CMD[c]; if (!f) return; if (!NODOC.has(c) && !doc) return; NWCUI.closePopups(); const r = f(); if (r && r.catch) r.catch(console.error); return; }
+    if (typeof c === 'number') { const f = CMD[c]; if (!f) return; if (!NODOC.has(c) && !doc) return; NWCUI.closePopups(); const r = f(); syncTools(); if (r && r.then) r.catch(console.error).finally(syncTools); return; }
     if (typeof c === 'string') {
-      if (c.startsWith('pal:')) { const [, k, ...rest] = c.split(':'); insertPal(k, rest.join(':')); return; }
+      if (c.startsWith('pal:')) { const [, k, ...rest] = c.split(':'); insertPal(k, rest.join(':')); syncTools(); return; }
       if (c.startsWith('pop:')) { popupAt(c.slice(4), x, y); return; }
     }
   }
