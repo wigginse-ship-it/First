@@ -64,6 +64,9 @@ table.rv{border-collapse:collapse;font-size:12px}table.rv td,table.rv th{border:
 .pv{position:fixed;inset:0;background:#777;z-index:70;overflow:auto}.pv-bar{position:sticky;top:0;background:#eee;padding:6px 10px;display:flex;gap:8px;align-items:center}.pv-page{margin:14px auto;background:#fff}
 @media print{#mbar,#tbs,#piano,#status,#ver,.d-ov,.pm{display:none!important}html,body{overflow:visible;height:auto;background:#fff}#stage{position:static;overflow:visible}#page{width:100%!important}svg #caret,svg #ghost,svg .actstaff,svg .cross,svg .edges{display:none}}
 
+.lib{max-height:60vh;overflow:auto;min-width:300px}.lib-f{font-weight:700;margin:10px 0 4px;color:#445}.lib-r{display:flex;align-items:center;gap:6px;padding:5px 4px;border-bottom:1px solid #e3e3e8}
+.lib-n{flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column}.lib-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lib-n small{color:#778}.lib-r button{font:inherit;padding:3px 9px;border:1px solid #999;border-radius:5px;background:#fff}
+body.touch .lib-r button{padding:8px 10px}body.touch .lib-r{flex-wrap:wrap}
 /* ---------- dark mode: invert the whole UI and score, then restore hues and the piano ---------- */
 html.dark{background:#111}
 html.dark body{filter:invert(1) hue-rotate(180deg)}
@@ -132,8 +135,8 @@ body.touch #stage{padding-left:env(safe-area-inset-left)}
 <div id="ver">Version 3.0 preview</div>
 <div id="dock"></div>
 <div id="piano"><div id="keys"></div></div>
-<div id="status"><span id="st-pos"></span><span id="st-mode"></span><span id="st-staff"></span></div>
+<div id="status"><span id="st-pos"></span><span id="st-mode"></span><span id="st-staff"></span><span id="st-loc"></span></div>
 <input type="file" id="file" hidden>
 <script src="menudata.js"></script><script src="itrees.js"></script><script src="templates.js"></script>
-<script src="nwc.js"></script><script src="nwcbin.js"></script><script src="render.js"></script><script src="sampler.js"></script><script src="play.js"></script><script src="editor.js"></script><script src="tools.js"></script><script src="midi.js"></script><script src="midiimport.js"></script><script src="dialogs.js"></script><script src="objects.js"></script><script src="menus.js"></script><script src="app.js"></script>
+<script src="nwc.js"></script><script src="nwcbin.js"></script><script src="render.js"></script><script src="library.js"></script><script src="sampler.js"></script><script src="play.js"></script><script src="editor.js"></script><script src="tools.js"></script><script src="midi.js"></script><script src="midiimport.js"></script><script src="dialogs.js"></script><script src="objects.js"></script><script src="menus.js"></script><script src="app.js"></script>
 </body></html>

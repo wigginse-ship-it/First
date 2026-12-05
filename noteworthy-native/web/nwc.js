@@ -10,6 +10,19 @@
     const stream = new Blob([u8]).stream().pipeThrough(ds);
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }
+  // Builds a NoteWorthy Composer 2.7x .nwc file: "[NWZ]", a version byte, then the nwctxt text zlib-compressed.
+  async function deflate(u8) {
+    if (typeof CompressionStream !== 'undefined') { try { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()); } catch (e) {} }
+    const out = [0x78, 0x01]; let a = 1, b = 0;   // zlib header + stored blocks + adler32 (no compression)
+    for (let i = 0; i < u8.length; i += 65535) { const n = Math.min(65535, u8.length - i), last = i + n >= u8.length ? 1 : 0; out.push(last, n & 255, n >> 8, ~n & 255, (~n >> 8) & 255); for (let k = 0; k < n; k++) out.push(u8[i + k]); }
+    if (!u8.length) out.push(1, 0, 0, 255, 255);
+    for (let i = 0; i < u8.length; i++) { a = (a + u8[i]) % 65521; b = (b + a) % 65521; }
+    out.push((b >> 8) & 255, b & 255, (a >> 8) & 255, a & 255); return Uint8Array.from(out);
+  }
+  NWC.textToNwc = async function (text) {
+    let raw; if (/^[\u0000-\u00ff]*$/.test(text)) { raw = new Uint8Array(text.length); for (let i = 0; i < text.length; i++) raw[i] = text.charCodeAt(i); } else raw = new TextEncoder().encode(text);
+    const z = await deflate(raw), head = [0x5B, 0x4E, 0x57, 0x5A, 0x5D, 0x00], out = new Uint8Array(head.length + z.length); out.set(head, 0); out.set(z, head.length); return out;
+  };
   function decodeText(u8) {
     try { return new TextDecoder('utf-8', { fatal: true }).decode(u8); }
     catch (e) { return new TextDecoder('windows-1252').decode(u8); }
@@ -199,7 +212,7 @@
           const add = (str, d, voice) => {
             for (const tok of list(str)) {
               const pp = parsePos(tok); if (!pp) continue;
-              const pi = percussion() ? { midi: midiOf(CLEF_MIDDLE.Treble + pp.pos, 0), letter: 'C', d: CLEF_MIDDLE.Treble + pp.pos, acc: pp.acc } : pitchOf(pp);
+              const pi = percussion() ? { midi: midiOf(CLEF_MIDDLE.Bass + pp.pos, 0) + (+instr.Trans || 0), letter: 'C', d: CLEF_MIDDLE.Treble + pp.pos, acc: pp.acc } : pitchOf(pp);
               notes.push({ pos: pp.pos, acc: pp.acc, tie: pp.tie, head: pp.head, midi: pi.midi, dur: d, voice });
             }
           };

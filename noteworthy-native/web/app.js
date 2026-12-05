@@ -9,14 +9,15 @@
   const VIEW = Object.assign({ zoom: 1.1, edges: false, cross: false, labels: false, stafflabels: false, barnums: false, layering: true, viewer: false, status: true, r1: true, r2: true, r3: true, piano: true, playOnEntry: true }, (() => { try { return JSON.parse(localStorage.getItem('nwc.view') || '{}'); } catch (e) { return {}; } })());
   const saveView = () => { try { localStorage.setItem('nwc.view', JSON.stringify(VIEW)); } catch (e) {} };
   const CMD = {}; const CMDN = {};
-  const NODOC = new Set([2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040, 20400, 20401]);
+  const NODOC = new Set([2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040, 20400, 20401, 20411]);
   const DUR = { 101: 'Whole', 102: 'Half', 103: '4th', 104: '8th', 105: '16th', 106: '32nd', 107: '64th' };
   const ACC = { 96: 'n', 98: 'b', 97: '#', 99: 'x', 100: 'v' };
   const HEAD = { 241: '', 242: 'x', 244: 'z' };
   const q = NWCObj.quote;
 
   // ================= document handling =================
-  function setTitle() { const tt = document.querySelector('#topbar .ttl'); if (tt) tt.textContent = doc ? doc.name + (ed.dirty ? ' •' : '') : 'Notation Station'; const t = 'Notation Station' + (doc ? ' - [' + doc.name + (ed.dirty ? ' •' : '') + ']' : ''); document.title = t; post({ type: 'title', text: t }); }
+  let libWhere = 'this device';
+  function setTitle() { const tt = document.querySelector('#topbar .ttl'); if (tt) tt.textContent = doc ? doc.name + (ed.dirty ? ' •' : '') : 'Notation Station'; const t = 'Notation Station' + (doc ? ' - [' + doc.name + (ed.dirty ? ' •' : '') + ']' : ''); document.title = t; post({ type: 'title', text: t }); const lc = $('st-loc'); if (lc) lc.textContent = !doc || native ? '' : (doc.libId ? 'Library' + (doc.folder ? ' › ' + doc.folder : '') + ' · ' + libWhere : 'Not saved to library'); }
   function openScore(score, name, atStart, extra) {
     stopPlay(); lastOn = new Set(); doc = Object.assign({ name }, extra || {}); ed.load(score, atStart);
     $('stage').classList.add('doc'); $('ver').style.display = 'none'; ed.curPos = 0; applyAll();
@@ -79,7 +80,7 @@
     warmSound();
     const r = NWCRender.render(ed.score, { width: Math.max(600, Math.ceil(($('stage').clientWidth || 600) / (VIEW.zoom === 'fit' ? 1 : VIEW.zoom))), scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg;
     const z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom; $('page').style.width = Math.round(svgW * z) + 'px';
-    overlays(); syncTools(); setStatus(); setTitle(); fitCheck();
+    overlays(); syncTools(); setStatus(); setTitle(); fitCheck(); scheduleDraft();
   }
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -219,18 +220,81 @@
     const r = await D.form('Song Templates', [{ key: 't', label: 'Template', type: 'select', options: names, value: names[0] }, { type: 'info', text: 'Templates are the ones supplied with NoteWorthy Composer.' }]);
     if (!r) return; if (r.t === 'Blank score') newBlank(); else newFromText(window.NWC_TEMPLATES[r.t], r.t);
   });
-  def([3, 56, 9], async () => { if (!(await confirmDiscard())) return; native ? post({ type: 'open' }) : $('file').click(); });
+  def([3, 56], async () => { if (native) { if (await confirmDiscard()) post({ type: 'open' }); } else libOpen(); });
+  def(9, async () => { if (!(await confirmDiscard())) return; native ? post({ type: 'open' }) : $('file').click(); });
   def([4, 6], () => save(false)); def(5, () => save(true));
-  def(7, async () => { if (doc && doc.orig && await D.confirm('Revert', 'Discard all changes since the last save?', 'Revert')) { const u = doc.orig; await openBytes(doc.file, u); } else if (doc && !doc.orig) D.message('Revert', 'This score has not been saved to a file yet.'); });
-  def([8, 24365], async () => { if (!(await confirmDiscard())) return; stopPlay(); doc = null; $('stage').classList.remove('doc'); $('ver').style.display = ''; ed.score = null; refresh(); syncTools(); });
+  def(7, async () => { if (doc && doc.libId) { const r = await NWCLib.get(doc.libId); if (r && await D.confirm('Revert', 'Discard all changes since the last save?', 'Revert')) await openRec(r); } else if (doc && doc.orig && await D.confirm('Revert', 'Discard all changes since the last save?', 'Revert')) { const u = doc.orig; await openBytes(doc.file, u); } else if (doc && !doc.orig) D.message('Revert', 'This score has not been saved to a file yet.'); });
+  def([8, 24365], async () => { if (!(await confirmDiscard())) return; stopPlay(); doc = null; if (!native) { clearTimeout(draftT); draftLast = ''; NWCLib.clearDraft(); } $('stage').classList.remove('doc'); $('ver').style.display = ''; ed.score = null; refresh(); syncTools(); });
   def(10, async () => {
-    const r = await D.form('Export', [{ key: 'fmt', label: 'Format', type: 'select', options: [{ v: '1', l: 'Standard MIDI File, Type 1 (each staff a track)' }, { v: '0', l: 'Standard MIDI File, Type 0 (single track)' }, { v: 'txt', l: 'NoteWorthy text (.nwctxt)' }, { v: 'svg', l: 'Score image (.svg)' }], value: '1' }]); if (!r) return;
-    if (r.fmt === 'svg') download(fileBase() + '.svg', svgExport(), 'image/svg+xml'); else if (r.fmt === 'txt') download(fileBase() + '.nwctxt', NWC.serialize(ed.score), 'text/plain'); else download(fileBase() + '.mid', NWCMidi.exportMidi(ed.score, +r.fmt), 'audio/midi');
+    const r = await D.form('Export', [{ key: 'fmt', label: 'Format', type: 'select', options: [{ v: 'nwc', l: 'NoteWorthy Composer file (.nwc)' }, { v: 'nwctxt', l: 'NoteWorthy text (.nwctxt)' }, { v: '1', l: 'MIDI file, Type 1 (each staff a track)' }, { v: '0', l: 'MIDI file, Type 0 (single track)' }, { v: 'svg', l: 'Score image (.svg)' }], value: 'nwc' }, { type: 'info', text: native ? '' : 'Downloads are limited to a few file types here: .nwc and .mid arrive inside a .zip, and .nwctxt is saved as .nwctxt.txt.' }]); if (!r) return;
+    exportAs(r.fmt);
   });
+
   async function save(as) {
-    if (!doc) return; const text = NWC.serialize(ed.score);
-    download(fileBase() + '.nwctxt', text, 'text/plain'); ed.dirty = false; setTitle();
+    if (!doc) return;
+    if (native) { download(fileBase() + '.nwctxt', NWC.serialize(ed.score), 'text/plain'); ed.dirty = false; setTitle(); return; }
+    if (doc.libId && !as) { await libCommit(); return; }
+    const list = await NWCLib.list(), folders = [...new Set(list.map(r => r.folder).filter(Boolean))];
+    const base = doc.name.replace(/^<|>$/g, '');
+    const r = await D.form(as ? 'Save As' : 'Save to Library', [
+      { key: 'name', label: 'Name', value: base }, { key: 'folder', label: 'Folder', value: doc.folder || '' },
+      { type: 'info', text: (folders.length ? 'Existing folders: ' + folders.join(', ') + '\n' : 'Leave Folder empty to keep it at the top level.\n') + 'Saved in the library on ' + libWhere + '.' },
+      { key: 'dl', label: 'Also download a copy', type: 'select', options: [{ v: '', l: 'No' }, { v: 'nwc', l: 'NoteWorthy file (.nwc)' }, { v: 'nwctxt', l: 'NoteWorthy text (.nwctxt)' }, { v: 'mid', l: 'MIDI file (.mid)' }], value: '' }], { ok: 'Save' });
+    if (!r || !r.name.trim()) return;
+    doc.name = r.name.trim(); doc.folder = r.folder.trim(); doc.libId = NWCLib.newId(); doc.libCreated = 0;
+    await libCommit(); if (r.dl) exportAs(r.dl);
   }
+  async function libCommit() {
+    const rec = { id: doc.libId, name: doc.name, folder: doc.folder || '', text: NWC.serialize(ed.score), created: doc.libCreated || 0 };
+    const ok = await NWCLib.save(rec); doc.libCreated = rec.created;
+    if (!ok) { D.message('Save', 'The library could not store this score on this device (storage is unavailable). Use Export to download a copy instead.'); return; }
+    ed.dirty = false; setTitle(); toast('Saved “' + doc.name + '”' + (doc.folder ? ' in ' + doc.folder : '') + ' · ' + libWhere); scheduleDraft(true);
+  }
+  async function exportAs(fmt) {
+    if (!doc) return; const text = NWC.serialize(ed.score);
+    if (fmt === 'svg') download(fileBase() + '.svg', svgExport(), 'image/svg+xml');
+    else if (fmt === 'nwctxt' || fmt === 'txt') download(fileBase() + '.nwctxt', text, 'text/plain');
+    else if (fmt === 'nwc') download(fileBase() + '.nwc', await NWC.textToNwc(text), 'application/octet-stream');
+    else download(fileBase() + '.mid', NWCMidi.exportMidi(ed.score, fmt === '0' ? 0 : 1), 'audio/midi');
+  }
+  const fmtDate = t => { const d = new Date(t || 0); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+  async function openRec(rec) { const score = NWC.parse(rec.text); openScore(score, rec.name, true, { libId: rec.id, folder: rec.folder || '', libCreated: rec.created }); ed.dirty = false; setTitle(); scheduleDraft(true); }
+  async function libOpen() {
+    if (!(await confirmDiscard())) return;
+    for (;;) {
+      const list = await NWCLib.list(); let choice = null;
+      const node = h('div', { class: 'lib' });
+      if (!list.length) node.append(h('div', { class: 'd-info' }, 'No saved scores yet. Use Save to keep a score in the library, or Import from device to bring in a .nwc, .nwctxt or MIDI file.'));
+      const groups = {}; list.forEach(r => { (groups[r.folder || ''] = groups[r.folder || ''] || []).push(r); });
+      Object.keys(groups).sort((x, y) => x === '' ? -1 : y === '' ? 1 : x.localeCompare(y)).forEach(f => {
+        node.append(h('div', { class: 'lib-f' }, f ? '📁 ' + f : 'Library'));
+        groups[f].forEach(r => {
+          const go = op => () => { choice = { op, rec: r }; node.closest('.d-box').querySelector('.def').click(); };
+          node.append(h('div', { class: 'lib-r' }, h('div', { class: 'lib-n', onclick: go('open') }, h('b', {}, r.name), h('small', {}, fmtDate(r.modified) + ' · ' + Math.max(1, Math.round((r.size || r.text.length) / 1024)) + ' KB')),
+            h('button', { type: 'button', onclick: go('open') }, 'Open'), h('button', { type: 'button', onclick: go('rename') }, 'Rename'), h('button', { type: 'button', onclick: go('delete') }, 'Delete')));
+        });
+      });
+      await D.form('Open from Library (' + libWhere + ')', [{ type: 'html', node }], { ok: 'Close', cancel: false, width: 520, extra: [{ label: 'Import from device…', run: () => $('file').click() }] });
+      if (!choice) return; const r = choice.rec;
+      if (choice.op === 'open') { await openRec(r); return; }
+      if (choice.op === 'rename') { const v = await D.form('Rename', [{ key: 'name', label: 'Name', value: r.name }, { key: 'folder', label: 'Folder', value: r.folder || '' }]); if (v && v.name.trim()) { r.name = v.name.trim(); r.folder = v.folder.trim(); await NWCLib.save(r); if (doc && doc.libId === r.id) { doc.name = r.name; doc.folder = r.folder; setTitle(); } } }
+      if (choice.op === 'delete') { if (await D.confirm('Delete', 'Delete “' + r.name + '” from the library? This cannot be undone.', 'Delete')) { await NWCLib.remove(r.id); if (doc && doc.libId === r.id) { doc.libId = null; setTitle(); } } }
+    }
+  }
+  def(20411, () => { if (native) post({ type: 'open' }); else libOpen(); });
+  def(20410, async () => {
+    if (!doc) return; const r = await D.form('Rename', [{ key: 'name', label: 'Name', value: doc.name.replace(/^<|>$/g, '') }].concat(native ? [] : [{ key: 'folder', label: 'Folder', value: doc.folder || '' }])); if (!r || !r.name.trim()) return;
+    doc.name = r.name.trim(); if (!native) doc.folder = (r.folder || '').trim(); if (doc.libId) await libCommit(); else { setTitle(); scheduleDraft(true); }
+  });
+  // ----- working draft: what's on the staff is remembered between visits
+  let draftT = 0, draftLast = '';
+  function scheduleDraft(now) {
+    if (native || !doc) return; clearTimeout(draftT);
+    const go = () => { if (!doc) return; const text = NWC.serialize(ed.score), key = text + '|' + doc.name + '|' + (doc.libId || '') + '|' + ed.dirty; if (key === draftLast) return; draftLast = key; NWCLib.saveDraft({ name: doc.name, folder: doc.folder || '', libId: doc.libId || null, libCreated: doc.libCreated || 0, dirty: !!ed.dirty, text }); };
+    if (now) go(); else draftT = setTimeout(go, 1200);
+  }
+  addEventListener('pagehide', () => scheduleDraft(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) scheduleDraft(true); });
+
   def(11, async () => { const i = ed.score.info; const r = await D.form('Info', [{ key: 'Title', label: 'Song title', value: i.Title || '' }, { key: 'Author', label: 'Author', value: i.Author || '' }, { key: 'Lyricist', label: 'Lyricist', value: i.Lyricist || '' }, { key: 'Copyright1', label: 'Copyright 1', value: i.Copyright1 || '' }, { key: 'Copyright2', label: 'Copyright 2', value: i.Copyright2 || '' }, { key: 'Comments', label: 'Comments', type: 'textarea', value: i.Comments || '' }], { width: 460 }); if (!r) return; for (const k of Object.keys(r)) if (r[k] !== (i[k] || '')) ed.setInfo(k, r[k]); if (r.Title) doc.name = r.Title; setTitle(); });
   def(208, async () => {
     const g = k => ed.getPage(k, ''); const stv = ed.score.staves.map((s, i) => ({ i, s, p: ed.getStaffProps(i) }));
@@ -560,7 +624,7 @@
     act(mk(r2, '⌨', 'Show / hide piano'), () => { pianoTouched = true; VIEW.piano = !VIEW.piano; saveView(); applyAll(); });
     // top bar
     act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
-    top.append(h('span', { class: 'ttl' }, 'Notation Station'));
+    { const tt = h('span', { class: 'ttl', title: 'Rename' }, 'Notation Station'); tt.addEventListener('click', () => { if (doc) run(20410); }); top.append(tt); }
     [[40, 'Undo'], [41, 'Redo'], [80, 'Play'], [81, 'Stop'], [49, 'Zoom out'], [48, 'Zoom in']].forEach(([id, tip]) => { const b = mk(top, NWCUI.icon(id), tip, { c: id }); act(b, () => run(id)); });
     const TB = ['File / Edit / Play', 'Insert', 'Note entry'];
     const tb = mk(top, '', 'Cycle the toolbars: File / Edit / Play, Insert, Note entry'); tb.classList.add('tl');
@@ -570,10 +634,13 @@
   }
 
   // ================= start =================
+  { const fm = window.NWC_MENU.find(m => m.l === 'File'); if (fm && !fm.sub.some(x => x.id === 20410)) { const k = fm.sub.findIndex(x => x.id === 5); fm.sub.splice(k + 1, 0, { l: 'Rename…', id: 20410 }); fm.sub.splice(1, 0, { l: 'Library…', id: 20411 }); } }
   { const vm = window.NWC_MENU.find(m => m.l === 'View'); if (vm && !vm.sub.some(x => x.id === 20400)) vm.sub.push({ sep: true }, { l: 'Dark Mode', id: 20400 }, { l: 'Free-Play Keyboard', id: 20401 }); }
   NWCUI.menubar($('mbar'), run, S); { const b = h('button', { type: 'button', class: 'dkb', title: 'Dark mode on / off' }, '☾'); b.onclick = () => run(20400); $('mbar').append(b); } NWCUI.toolbars($('tbs'), run); buildTouchUI();
   applyAll(); post({ type: 'ready', menu: window.NWC_MENU });
   const qs = new URLSearchParams(location.search);
+  NWCLib.where().then(w => { libWhere = w; setTitle(); }).catch(() => {});
+  if (!native && !qs.get('file') && !qs.get('new')) NWCLib.loadDraft().then(d => { if (d && d.text && !doc) { openScore(NWC.parse(d.text), d.name, false, { libId: d.libId || null, folder: d.folder || '', libCreated: d.libCreated || 0 }); ed.dirty = !!d.dirty; setTitle(); toast('Restored your last session'); } }).catch(() => {});
   if (qs.get('file')) fetch(qs.get('file')).then(r => r.arrayBuffer()).then(b => openBytes(qs.get('file').split('/').pop(), new Uint8Array(b))); else if (qs.get('new')) newBlank();
   if (VIEW.tips) {}
 })();
