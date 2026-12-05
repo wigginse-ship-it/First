@@ -94,7 +94,7 @@
   // ---------- full-screen drill-down menu for phones (same menu tree as the menu bar) ----------
   function closeSheet() { document.querySelectorAll('.sh').forEach(e => e.remove()); }
   function sheet(run, S) {
-    closeSheet(); const stack = [{ title: 'NoteWorthy Composer', items: root.NWC_MENU.map(m => ({ l: m.l, sub: m.sub })) }];
+    closeSheet(); const stack = [{ title: 'Notation Station', items: root.NWC_MENU.map(m => ({ l: m.l, sub: m.sub })) }];
     const ov = h('div', { class: 'sh' }); document.body.append(ov);
     function draw() {
       const cur = stack[stack.length - 1]; ov.innerHTML = '';

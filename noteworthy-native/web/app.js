@@ -1,4 +1,4 @@
-/* NoteWorthy Composer for Mac - application layer. Commands are keyed by the program's original command IDs. */
+/* Notation Station - application layer. Commands are keyed by the program's original command IDs. */
 (function () {
   'use strict';
   const $ = id => document.getElementById(id), h = NWCDlg.h, D = NWCDlg;
@@ -9,21 +9,21 @@
   const VIEW = Object.assign({ zoom: 1.1, edges: false, cross: false, labels: false, stafflabels: false, barnums: false, layering: true, viewer: false, status: true, r1: true, r2: true, r3: true, piano: true, playOnEntry: true }, (() => { try { return JSON.parse(localStorage.getItem('nwc.view') || '{}'); } catch (e) { return {}; } })());
   const saveView = () => { try { localStorage.setItem('nwc.view', JSON.stringify(VIEW)); } catch (e) {} };
   const CMD = {}; const CMDN = {};
-  const NODOC = new Set([2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040]);
+  const NODOC = new Set([2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040, 20400]);
   const DUR = { 101: 'Whole', 102: 'Half', 103: '4th', 104: '8th', 105: '16th', 106: '32nd', 107: '64th' };
   const ACC = { 96: 'n', 98: 'b', 97: '#', 99: 'x', 100: 'v' };
   const HEAD = { 241: '', 242: 'x', 244: 'z' };
   const q = NWCObj.quote;
 
   // ================= document handling =================
-  function setTitle() { const tt = document.querySelector('#topbar .ttl'); if (tt) tt.textContent = doc ? doc.name + (ed.dirty ? ' •' : '') : 'NoteWorthy Composer'; const t = 'NoteWorthy Composer' + (doc ? ' - [' + doc.name + (ed.dirty ? ' •' : '') + ']' : ''); document.title = t; post({ type: 'title', text: t }); }
+  function setTitle() { const tt = document.querySelector('#topbar .ttl'); if (tt) tt.textContent = doc ? doc.name + (ed.dirty ? ' •' : '') : 'Notation Station'; const t = 'Notation Station' + (doc ? ' - [' + doc.name + (ed.dirty ? ' •' : '') + ']' : ''); document.title = t; post({ type: 'title', text: t }); }
   function openScore(score, name, atStart, extra) {
     stopPlay(); lastOn = new Set(); doc = Object.assign({ name }, extra || {}); ed.load(score, atStart);
     $('stage').classList.add('doc'); $('ver').style.display = 'none'; ed.curPos = 0; applyAll();
   }
   function newBlank() { songCounter++; openScore(NWC.parse(NWC.blankText('')), '<SONG' + songCounter + '>'); ed.dirty = false; setTitle(); }
   function newFromText(text, label) { songCounter++; const sc = NWC.parse(text); sc.info.Title = ''; openScore(sc, '<SONG' + songCounter + '>'); ed.dirty = false; setTitle(); }
-  async function confirmDiscard() { if (!doc || !ed.dirty) return true; return D.confirm('NoteWorthy Composer', 'Save changes to ' + doc.name + ' before closing?  (Choose Discard to lose your changes.)', 'Discard'); }
+  async function confirmDiscard() { if (!doc || !ed.dirty) return true; return D.confirm('Notation Station', 'Save changes to ' + doc.name + ' before closing?  (Choose Discard to lose your changes.)', 'Discard'); }
   async function openBytes(name, u8) {
     try {
       if (u8[0] === 0x4D && u8[1] === 0x54 && u8[2] === 0x68 && u8[3] === 0x64) { const txt = NWCMidiImport.toText(u8, name.replace(/\.[^.]+$/, '')); const sc = NWC.parse(txt); openScore(sc, sc.info.Title || name, true); ed.dirty = true; setTitle(); return; }
@@ -125,7 +125,7 @@
     if (id === 118) return ed.flags.has('Tenuto'); if (id === 116) return ed.flags.has('Accent'); if (id === 124) return ed.flags.has('Marcato'); if (id === 121) return ed.tie;
     if (id === 111) return ed.stem === 'Up'; if (id === 112) return ed.stem === 'Down';
     if (HEAD[id] !== undefined) return ed.head === HEAD[id];
-    return { 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
+    return { 20400: VIEW.dark, 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
   }
   function syncTools() {
     document.querySelectorAll('#tbs button, #topbar button[data-c], #dock button[data-c]').forEach(b => {
@@ -151,7 +151,7 @@
   }
   const hgt = el => (!el || getComputedStyle(el).display === 'none') ? 0 : el.offsetHeight;
   function applyAll() {
-    setMode();
+    setMode(); document.documentElement.classList.toggle('dark', !!VIEW.dark);
     if (IS_TOUCH && !VIEW.zoomSet) VIEW.zoom = innerWidth < 520 ? 0.7 : innerWidth < 720 ? 0.9 : 1.1;
     ['r1', 'r2', 'r3'].forEach((r, i) => { $(r).style.display = (IS_TOUCH ? toolRow === i + 1 : VIEW[r]) ? '' : 'none'; }); $('piano').style.display = VIEW.piano ? '' : 'none'; $('status').style.display = VIEW.status ? '' : 'none';
     buildPiano(); layoutBars(); refresh();
@@ -270,6 +270,7 @@
   const curZoom = () => VIEW.zoom === 'fit' ? 1 : VIEW.zoom;
   def(48, () => setZoom(curZoom() * 1.15)); def(49, () => setZoom(curZoom() / 1.15));
   def(50, async () => { const r = await D.form('Editor Zoom', [{ key: 'z', label: 'Zoom (%)', type: 'number', min: 25, max: 400, value: Math.round(curZoom() * 100) }, { key: 'fit', label: 'Fit to window width', type: 'check', value: VIEW.zoom === 'fit' }], {}); if (!r) return; if (r.fit) { VIEW.zoom = 'fit'; saveView(); applyAll(); } else setZoom(+r.z / 100); });
+  def(20400, () => { VIEW.dark = !VIEW.dark; saveView(); applyAll(); });
   def(20304, async () => { const r = await D.form('Toolbars', [{ key: 'r1', label: 'File / Edit / Play', type: 'check', value: VIEW.r1 }, { key: 'r2', label: 'Insert', type: 'check', value: VIEW.r2 }, { key: 'r3', label: 'Note entry', type: 'check', value: VIEW.r3 }, { key: 'piano', label: 'Piano keyboard', type: 'check', value: VIEW.piano }]); if (!r) return; Object.assign(VIEW, r); saveView(); applyAll(); });
 
   def(217, () => ed.addStaff()); def(218, async () => { if (ed.score.staves.length < 2) { D.message('Delete Staff', 'A score must keep at least one staff.'); return; } if (await D.confirm('Delete Staff', 'Delete staff "' + ed.score.staves[ed.staff].name + '"?', 'Delete')) ed.deleteStaff(); });
@@ -344,7 +345,7 @@
   def(192, () => help('keys')); def(206, () => help('keys')); def([193, 195], () => help('start'));
   def(204, async () => { const tips = window.NWC_TIPS || []; let i = Math.floor(Math.random() * tips.length); const show = async () => { const r = await D.form('Did you know?', [{ type: 'info', text: tips[i].t.replace(/\n+/g, '\n') }], { ok: 'Next tip', extra: [] }); if (r) { i = (i + 1) % tips.length; show(); } }; show(); });
   def([207, 228], () => { const u = 'https://noteworthycomposer.com'; native ? post({ type: 'url', url: u }) : window.open(u); });
-  def(205, () => D.message('About NoteWorthy Composer', 'NoteWorthy Composer for Mac (preview)\nA native rewrite built from the NoteWorthy Composer 2 file format, help, command set and resources.\n\n© NoteWorthy Software, Inc. NoteWorthy Composer and the nwctxt format are theirs.'));
+  def(205, () => D.message('About Notation Station', 'Notation Station\nA music notation editor that reads and writes NoteWorthy Composer files (.nwc, .nwctxt), built from the NoteWorthy Composer 2 file format, help and command set.\n\nNoteWorthy Composer and the nwctxt format belong to NoteWorthy Software, Inc.'));
   function help(kind) {
     if (kind === 'keys') { const A = window.NWC_ACCEL.EDITMENU; const nameOf = id => { const m = NWCUI.labelOfId(id); return m ? m.l.replace(/\.\.\.$/, '') : ('command ' + id); }; const rows = A.filter(a => !(a.k.length === 1 && a.k !== a.k.toLowerCase())).map(a => [(a.ctrl ? (NWCUI.MAC ? '⌘' : 'Ctrl+') : '') + (a.alt ? (NWCUI.MAC ? '⌥' : 'Alt+') : '') + (a.shift ? '⇧' : '') + a.k.toUpperCase(), nameOf(a.id)]);
       D.custom('Keyboard Reference', h('div', { class: 'rv-w' }, h('table', { class: 'rv' }, rows.map(r => h('tr', {}, h('td', { style: 'font-weight:700;white-space:nowrap' }, r[0]), h('td', {}, r[1]))))), { cancel: false, width: 520 }); }
@@ -503,10 +504,11 @@
     act(mk(r2, 'Undo', 'Undo', { c: 40 }), () => run(40)); act(mk(r2, 'Redo', 'Redo', { c: 41 }), () => run(41));
     const sel = mk(r2, 'Select', 'Selection mode: arrows extend the selection'); act(sel, () => { selMode = !selMode; sel.classList.toggle('on', selMode); });
     act(mk(r2, 'All', 'Select all', { c: 39 }), () => run(39)); act(mk(r2, 'Props', 'Properties of the selection', { c: 51 }), () => run(51));
+    const dk = mk(r2, 'Dark', 'Dark mode on / off'); act(dk, () => run(20400)); dk.dataset.c = '20400';
     act(mk(r2, '⌨', 'Show / hide piano'), () => { pianoTouched = true; VIEW.piano = !VIEW.piano; saveView(); applyAll(); });
     // top bar
     act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
-    top.append(h('span', { class: 'ttl' }, 'NoteWorthy Composer'));
+    top.append(h('span', { class: 'ttl' }, 'Notation Station'));
     [[40, 'Undo'], [41, 'Redo'], [80, 'Play'], [81, 'Stop'], [49, 'Zoom out'], [48, 'Zoom in']].forEach(([id, tip]) => { const b = mk(top, NWCUI.icon(id), tip, { c: id }); act(b, () => run(id)); });
     const TB = ['File / Edit / Play', 'Insert', 'Note entry'];
     const tb = mk(top, '', 'Cycle the toolbars: File / Edit / Play, Insert, Note entry'); tb.classList.add('tl');
@@ -515,6 +517,7 @@
   }
 
   // ================= start =================
+  { const vm = window.NWC_MENU.find(m => m.l === 'View'); if (vm && !vm.sub.some(x => x.id === 20400)) vm.sub.push({ sep: true }, { l: 'Dark Mode', id: 20400 }); }
   NWCUI.menubar($('mbar'), run, S); NWCUI.toolbars($('tbs'), run); buildTouchUI();
   applyAll(); post({ type: 'ready', menu: window.NWC_MENU });
   const qs = new URLSearchParams(location.search);

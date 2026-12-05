@@ -1,13 +1,13 @@
-# NoteWorthy Composer for Mac (native rewrite, preview)
+# Notation Station (native Mac rewrite, preview)
 
 A native macOS app (Swift/AppKit window + WKWebView, JS score engine). No Homebrew, no Wine.
 
 ## Build (Mac with Xcode Command Line Tools)
 ```
 ./build.sh
-open "build/NoteWorthy Composer.app"
+open "build/Notation Station.app"
 ```
-`dist/NoteWorthy-Composer-preview.html` is the same app as one file for any browser (uses a WebAudio synth instead of Apple's GM sounds).
+`dist/Notation-Station.html` is the same app as one file for any browser (uses a WebAudio synth instead of Apple's GM sounds).
 
 ## What is in it
 - Original menu bar (File Edit View Staff Insert Notes Tools Window Help), all three toolbar rows with the original bitmaps, original command IDs and keyboard accelerators, both right-click menus (no selection / selection, incl. Midi Control: Instrument Change, Multi-point Controller; Notation submenu; Notes submenu; Properties).

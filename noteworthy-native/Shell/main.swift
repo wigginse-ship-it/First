@@ -1,4 +1,4 @@
-// Native macOS shell for NoteWorthy Composer: window, menus, file open/save panels,
+// Native macOS shell for Notation Station: window, menus, file open/save panels,
 // and double-click / drag-to-Dock file opening. The score engine lives in web/ (JS).
 import Cocoa
 import WebKit
@@ -74,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 860),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "NoteWorthy Composer"
+        window.title = "Notation Station"
         window.contentView = web
         window.center()
         window.setFrameAutosaveName("MainWindow")
@@ -169,11 +169,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             let m = NSMenu(title: title); item.submenu = m
             return m
         }
-        let app = submenu("NoteWorthy Composer")
-        app.addItem(NSMenuItem(title: "About NoteWorthy Composer", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""))
+        let app = submenu("Notation Station")
+        app.addItem(NSMenuItem(title: "About Notation Station", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""))
         app.addItem(.separator())
-        app.addItem(NSMenuItem(title: "Hide NoteWorthy Composer", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
-        app.addItem(NSMenuItem(title: "Quit NoteWorthy Composer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        app.addItem(NSMenuItem(title: "Hide Notation Station", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        app.addItem(NSMenuItem(title: "Quit Notation Station", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         let win = submenu("Window")
         win.addItem(NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
         NSApp.windowsMenu = win

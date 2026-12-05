@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds "NoteWorthy Composer.app" (universal: Apple Silicon + Intel) with only Apple's tools.
+# Builds "Notation Station.app" (universal: Apple Silicon + Intel) with only Apple's tools.
 # Needs Xcode or the Command Line Tools (xcode-select --install). No Homebrew, no Wine.
 # Optional: ./build.sh /path/to/SAMPLES   (folder of .nwc files to bundle as examples)
 set -euo pipefail
 cd "$(dirname "$0")"
-APP="build/NoteWorthy Composer.app"
+APP="build/Notation Station.app"
 rm -rf build && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/tmp
 
 for arch in arm64 x86_64; do
