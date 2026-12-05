@@ -63,11 +63,11 @@
 <section class="page storm" id="s-west" data-region="west"><h1>California storms · 3 days</h1>
   <div class="smap"><canvas></canvas></div>
   <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
-  <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap to pause</div></section>
+  <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap pause · twist scrub</div></section>
 <section class="page storm" id="s-us" data-region="us"><h1>US storms · 3 days</h1>
   <div class="smap"><canvas></canvas></div>
   <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
-  <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap to pause</div></section>
+  <div class="dim lgd"><i class="lg snow"></i>snow <i class="lg rain"></i>rain <i class="lg iso"></i>pressure · tap pause · twist scrub</div></section>
 <section class="page" id="p4"><h1>The West</h1><div class="dim" id="westhead"></div><div class="scroll" id="west"></div></section>
 <section class="page" id="p2"><h1>Day by day</h1><div class="scroll" id="days"></div></section>
 <section class="page" id="p1"><h1>By region (inches)</h1><div class="scroll" id="bars"></div></section>
@@ -78,7 +78,8 @@
 <section class="page" id="p8"><h1>Source</h1>
   <textarea id="txt" placeholder="Paste forecast text…"></textarea>
   <div class="acts"><button id="go">Summarize</button><button id="fetch">Fetch</button><button id="sample">Sample</button></div>
-  <div class="dim" id="status"></div></section>
+  <div class="dim" id="status"></div>
+  <div class="dim" id="inp">Input test: twist, press or scroll</div></section>
 <nav><button id="prev" aria-label="Previous">◀</button><div class="dots" id="dots"></div><button id="next" aria-label="Next">▶</button></nav>
 <script>
 /* ---------- vocabulary ---------- */
@@ -459,7 +460,12 @@ function Storm(el){
     if(state!=="ready")return;paused=!paused;
     if(paused){stop();draw((idx+shots.length-1)%shots.length)}else tick();
   });
-  return {el,setActive};
+  function step(dir){ // scrub one frame back/forward; pauses the loop
+    if(state!=="ready"||!shots.length)return false;
+    const n=shots.length,shown=(idx+n-1)%n,next=(shown+dir+n)%n;
+    paused=true;stop();idx=(next+1)%n;draw(next);return true;
+  }
+  return {el,setActive,step};
 }
 const storms=[...document.querySelectorAll(".storm")].map(Storm);
 
@@ -470,6 +476,24 @@ function go(n){cur=(n+pages.length)%pages.length;pages.forEach((p,i)=>p.classLis
   storms.forEach(x=>x.setActive(x.el===pages[cur]));
   [...$("dots").children].forEach((d,i)=>d.classList.toggle("on",i===cur));}
 $("prev").onclick=()=>go(cur-1);$("next").onclick=()=>go(cur+1);
+/* pinch-and-twist (volume) scrubs the storm loop: up/volume-up = later, down/volume-down = earlier */
+const inp=m=>{const el=$("inp");if(el)el.textContent="Input: "+m};
+const FWD=["ArrowUp","AudioVolumeUp","VolumeUp","MediaTrackNext","PageUp","]","+","="],BACK=["ArrowDown","AudioVolumeDown","VolumeDown","MediaTrackPrevious","PageDown","[","-","_"];
+const activeStorm=()=>storms.find(x=>x.el===pages[cur]);
+function scrub(dir,e){const s=activeStorm();if(s&&s.step(dir)){e.preventDefault();return true}return false}
+addEventListener("keydown",e=>{
+  if(e.target.tagName!=="TEXTAREA")inp(`key ${e.key} (${e.code||"?"})`);
+  if(e.target.tagName==="TEXTAREA")return;
+  if(FWD.includes(e.key)&&scrub(1,e))return;
+  if(BACK.includes(e.key)&&scrub(-1,e))return;
+},true);
+let wheelAcc=0,wheelT=0;
+addEventListener("wheel",e=>{
+  inp(`wheel ${e.deltaY>0?"down":"up"} ${Math.round(e.deltaY)}`);
+  if(!activeStorm())return;
+  wheelAcc+=e.deltaY;const now=Date.now();
+  if(Math.abs(wheelAcc)>=30&&now-wheelT>50){scrub(wheelAcc<0?1:-1,e);wheelAcc=0;wheelT=now}else e.preventDefault();
+},{passive:false});
 addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA")return;
   if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
 let sx=null,sy=null;addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
