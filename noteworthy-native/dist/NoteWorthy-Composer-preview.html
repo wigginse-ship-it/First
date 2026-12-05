@@ -816,7 +816,8 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       let mx = x0 + S.hdr;
       for (let m = S.from; m < S.to; m++) {
         const MM = meas[m];
-        const pfx = m === S.from ? MM.prefixH : MM.prefix; const mw = pfx + MM.slotsW * f + LEAD;
+        const pfx = m === S.from ? MM.prefixH : MM.prefix;
+        if (m === S.from) { const LS = layout.systems[si]; LS.noteStart = mx + pfx; LS.keyX = x0 + 6 + 30; LS.timeX = x0 + S.hdr; } const mw = pfx + MM.slotsW * f + LEAD;
         // slot x positions
         let sx = mx + pfx + LEAD; const slotX = new Map();
         for (const sl of MM.ordered) { slotX.set(Math.round(sl.tl * 1000), { x: sx, noteX: sx + sl.pre * 1 + 2, w: sl.w * f, pre: sl.pre }); sx += sl.w * f; }
@@ -1377,6 +1378,16 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     for (const e of layout.items) if (e.s === h.staff && e.sys === h.sys && e.chord && Math.abs(e.x + 5 - h.x) < 7) { if (!best || Math.abs(e.x - h.x) < Math.abs(best.x - h.x)) best = e; }
     return best;
   };
+  // clicking over the clef / key / time-signature area only places the caret there (no note)
+  P.headerCaretAt = function (layout, h) {
+    const S = layout.systems[h.sys]; if (!S || !S.noteStart || h.sys !== 0 || h.x >= S.noteStart - 6) return null;
+    const items = this.score.staves[h.staff].items; let i = 0;
+    if (h.x < S.keyX - 2) return 0;
+    if (items[0] && items[0].type === 'Clef') i = 1;
+    if (h.x < S.timeX - 2) return i;
+    if (items[i] && items[i].type === 'Key') i++;
+    return i;
+  };
   // index at which an item clicked at h.x should be inserted: after every laid-out item to the left of the pointer
   P.insertIndexAt = function (layout, h) {
     const items = this.score.staves[h.staff].items; let lead = 0;
@@ -1387,6 +1398,12 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   };
   // caret geometry from the layout
   P.caretXY = function (layout) {
+    const sitems = this.score.staves[this.staff].items; let lead = 0;
+    while (lead < sitems.length && /^(Clef|Key|TimeSig)$/.test(sitems[lead].type)) lead++;
+    if (this.caret < lead && layout.systems[0] && layout.systems[0].noteStart) {
+      const S0 = layout.systems[0], top = S0.staffs.find(q => q.s === this.staff).top, prev = this.caret ? sitems[this.caret - 1].type : null;
+      return { x: prev === null ? S0.x0 + 3 : prev === 'Clef' ? S0.keyX - 3 : prev === 'Key' ? S0.timeX - 3 : S0.noteStart - 8, top };
+    }
     const items = layout.items.filter(e => e.s === this.staff);
     if (!items.length) { const S = layout.systems[0]; return S ? { x: S.x0 + 70, top: S.staffs.find(s => s.s === this.staff).top } : null; }
     const byIdx = items.slice().sort((a, b) => a.i - b.i);
@@ -2492,11 +2509,12 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     ev.preventDefault(); const existing = ed.itemAt(layout, hit);
     if (existing) { if (ev.shiftKey && ed.sel && ed.sel.staff === hit.staff) { ed.setSel(hit.staff, ed.sel.a, existing.i); ed.staff = hit.staff; ed.caret = existing.i + 1; ed.onChange(); } else { ed.staff = hit.staff; ed.setSel(hit.staff, existing.i, existing.i); ed.selAnchor = existing.i; ed.caret = existing.i + 1; ed.onChange(); } return; }
     if (VIEW.viewer) return;
+    { const hc = ed.headerCaretAt(layout, hit); if (hc !== null) { ed.staff = hit.staff; ed.sel = null; ed.caret = hc; ed.onChange(); return; } }
     ed.staff = hit.staff; ed.sel = null; ed.caret = ed.insertIndexAt(layout, hit);
     if (ev.shiftKey) ed.addToChord(hit.pos); else ed.addNote(hit.pos);
     const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m);
   });
-  $('page').addEventListener('mousemove', ev => { const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); ed.curPos = hit.pos; } });
+  $('page').addEventListener('mousemove', ev => { const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); ed.curPos = hit.pos; } });
   $('page').addEventListener('contextmenu', ev => {
     ev.preventDefault(); if (!doc || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
     if (hit) { const ex = ed.itemAt(layout, hit); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }

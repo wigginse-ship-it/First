@@ -224,7 +224,8 @@
       let mx = x0 + S.hdr;
       for (let m = S.from; m < S.to; m++) {
         const MM = meas[m];
-        const pfx = m === S.from ? MM.prefixH : MM.prefix; const mw = pfx + MM.slotsW * f + LEAD;
+        const pfx = m === S.from ? MM.prefixH : MM.prefix;
+        if (m === S.from) { const LS = layout.systems[si]; LS.noteStart = mx + pfx; LS.keyX = x0 + 6 + 30; LS.timeX = x0 + S.hdr; } const mw = pfx + MM.slotsW * f + LEAD;
         // slot x positions
         let sx = mx + pfx + LEAD; const slotX = new Map();
         for (const sl of MM.ordered) { slotX.set(Math.round(sl.tl * 1000), { x: sx, noteX: sx + sl.pre * 1 + 2, w: sl.w * f, pre: sl.pre }); sx += sl.w * f; }

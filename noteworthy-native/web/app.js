@@ -321,11 +321,12 @@
     ev.preventDefault(); const existing = ed.itemAt(layout, hit);
     if (existing) { if (ev.shiftKey && ed.sel && ed.sel.staff === hit.staff) { ed.setSel(hit.staff, ed.sel.a, existing.i); ed.staff = hit.staff; ed.caret = existing.i + 1; ed.onChange(); } else { ed.staff = hit.staff; ed.setSel(hit.staff, existing.i, existing.i); ed.selAnchor = existing.i; ed.caret = existing.i + 1; ed.onChange(); } return; }
     if (VIEW.viewer) return;
+    { const hc = ed.headerCaretAt(layout, hit); if (hc !== null) { ed.staff = hit.staff; ed.sel = null; ed.caret = hc; ed.onChange(); return; } }
     ed.staff = hit.staff; ed.sel = null; ed.caret = ed.insertIndexAt(layout, hit);
     if (ev.shiftKey) ed.addToChord(hit.pos); else ed.addNote(hit.pos);
     const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m);
   });
-  $('page').addEventListener('mousemove', ev => { const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); ed.curPos = hit.pos; } });
+  $('page').addEventListener('mousemove', ev => { const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); ed.curPos = hit.pos; } });
   $('page').addEventListener('contextmenu', ev => {
     ev.preventDefault(); if (!doc || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
     if (hit) { const ex = ed.itemAt(layout, hit); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }

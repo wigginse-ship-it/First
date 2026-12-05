@@ -164,6 +164,16 @@
     for (const e of layout.items) if (e.s === h.staff && e.sys === h.sys && e.chord && Math.abs(e.x + 5 - h.x) < 7) { if (!best || Math.abs(e.x - h.x) < Math.abs(best.x - h.x)) best = e; }
     return best;
   };
+  // clicking over the clef / key / time-signature area only places the caret there (no note)
+  P.headerCaretAt = function (layout, h) {
+    const S = layout.systems[h.sys]; if (!S || !S.noteStart || h.sys !== 0 || h.x >= S.noteStart - 6) return null;
+    const items = this.score.staves[h.staff].items; let i = 0;
+    if (h.x < S.keyX - 2) return 0;
+    if (items[0] && items[0].type === 'Clef') i = 1;
+    if (h.x < S.timeX - 2) return i;
+    if (items[i] && items[i].type === 'Key') i++;
+    return i;
+  };
   // index at which an item clicked at h.x should be inserted: after every laid-out item to the left of the pointer
   P.insertIndexAt = function (layout, h) {
     const items = this.score.staves[h.staff].items; let lead = 0;
@@ -174,6 +184,12 @@
   };
   // caret geometry from the layout
   P.caretXY = function (layout) {
+    const sitems = this.score.staves[this.staff].items; let lead = 0;
+    while (lead < sitems.length && /^(Clef|Key|TimeSig)$/.test(sitems[lead].type)) lead++;
+    if (this.caret < lead && layout.systems[0] && layout.systems[0].noteStart) {
+      const S0 = layout.systems[0], top = S0.staffs.find(q => q.s === this.staff).top, prev = this.caret ? sitems[this.caret - 1].type : null;
+      return { x: prev === null ? S0.x0 + 3 : prev === 'Clef' ? S0.keyX - 3 : prev === 'Key' ? S0.timeX - 3 : S0.noteStart - 8, top };
+    }
     const items = layout.items.filter(e => e.s === this.staff);
     if (!items.length) { const S = layout.systems[0]; return S ? { x: S.x0 + 70, top: S.staffs.find(s => s.s === this.staff).top } : null; }
     const byIdx = items.slice().sort((a, b) => a.i - b.i);
