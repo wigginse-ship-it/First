@@ -6,8 +6,9 @@
   let base = 'snd/';
   const key = (patch, perc) => perc ? 'drums' : 'p' + String(Math.max(0, Math.min(127, patch | 0))).padStart(3, '0');
   async function fetchBank(ctx, k) {
-    const r = await fetch(base + k + '.bin'); if (!r.ok) throw new Error(k + ' ' + r.status);
-    const buf = await r.arrayBuffer(), dv = new DataView(buf), hl = dv.getUint32(0, true);
+    const r = await fetch(base + k + '.txt'); if (!r.ok) throw new Error(k + ' ' + r.status);
+    const b64 = (await r.text()).trim(), bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const buf = u8.buffer, dv = new DataView(buf), hl = dv.getUint32(0, true);
     const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), off = 4 + hl;
     const cache = new Map();
     await Promise.all(head.zones.map(async z => {

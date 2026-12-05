@@ -1,6 +1,6 @@
 // Converts one-preset SF3 files (GeneralUser GS cut per GM program) into compact sampler files for the web build.
 // usage: node sf3convert.js <srcDir> <outDir>
-// out file: [u32 headerLen][header JSON utf8][mp3 blobs...]; header.zones[i] = {k:[lo,hi], v:[lo,hi], root, tune, sr, loop:[s,e]|null, a,d,s,r (sec/ratio), g (gain), pan, o, n}
+// out file (base64 text, because the artifact host only serves text-like extensions): [u32 headerLen][header JSON utf8][mp3 blobs...]; header.zones[i] = {k:[lo,hi], v:[lo,hi], root, tune, sr, loop:[s,e]|null, a,d,s,r (sec/ratio), g (gain), pan, o, n}
 const fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
 const [src, out] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sf3-'));
@@ -57,7 +57,7 @@ for (const f of files) {
     }
   }
   const head = Buffer.from(JSON.stringify({ name: ph.name, zones })); const len = Buffer.alloc(4); len.writeUInt32LE(head.length);
-  const outBuf = Buffer.concat([len, head, ...bl]); fs.writeFileSync(path.join(out, f.replace('.sf3', '.bin')), outBuf); total += outBuf.length;
+  const outBuf = Buffer.concat([len, head, ...bl]); fs.writeFileSync(path.join(out, f.replace('.sf3', '.txt')), outBuf.toString('base64')); total += outBuf.length;
   console.log(f, ph.name, zones.length, 'zones', outBuf.length);
 }
 console.log('total', total);
