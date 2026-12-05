@@ -41,7 +41,6 @@
   .ev small{display:block;color:var(--dim);font-size:.85em}
   .note{font-size:.72em;color:var(--dim);margin:0 0 .7em}
   #star{flex:1;min-height:0;width:100%}
-  #mapimg{flex:1;min-height:0;width:100%;object-fit:contain;background:#050505;border-radius:10px}
   nav{position:absolute;left:0;right:0;bottom:0;height:70px;padding:8px 14px;display:flex;gap:10px;align-items:center}
   button{font:inherit;color:var(--fg);background:var(--btn);border:2px solid var(--line);border-radius:14px;min-height:52px;padding:6px 16px;cursor:pointer}
   button:focus,button:focus-visible,button:active{outline:3px solid var(--accent);outline-offset:1px}
@@ -61,8 +60,6 @@
 <body>
 <section class="page on" id="p3"><h1>California</h1><div class="dim" id="cahead"></div><div class="scroll" id="ca"></div></section>
 <section class="page" id="p5"><h1>Star chart</h1><svg id="star" viewBox="-340 -255 680 510" role="img" aria-label="Radar chart of snowfall by region"></svg></section>
-<section class="page" id="p6"><h1>Maps <span class="dim" id="mapn"></span></h1>
-  <img id="mapimg" alt="Forecast map" hidden><div class="dim" id="mapcap">No maps yet. Tap a map to see the next one.</div></section>
 <section class="page storm" id="s-west" data-region="west"><h1>West Coast storms · 3 days</h1>
   <div class="smap"><canvas></canvas></div>
   <div class="stext"><b class="st">Loading…</b> <span class="dim sub"></span></div>
@@ -120,7 +117,11 @@ const DAYS=["sun","mon","tue","wed","thu","fri","sat"],DN=["Sun","Mon","Tue","We
 const MONTHS=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const day0=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
-const fmt=d=>`${DN[d.getDay()]} ${d.getMonth()+1}/${d.getDate()}`;
+const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmt=d=>`${DN[d.getDay()]} ${MN[d.getMonth()]} ${d.getDate()}`;      // Sat Dec 5
+const fmtS=d=>`${MN[d.getMonth()]} ${d.getDate()}`;                        // Dec 5
+const stamp=d=>`${fmt(d)} · ${d.toLocaleTimeString([],{hour:"numeric"})}`;  // Sat Dec 5 · 4 PM
+let PERIOD=null;
 const nextDow=(base,i)=>addD(base,(i-base.getDay()+7)%7);
 const WD="(sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?)";
 function whenOf(s,base){
@@ -154,6 +155,18 @@ function whenOf(s,base){
   if(end<start)end=start;
   return {start,end,label:+start===+end?fmt(start):fmt(start)+" – "+fmt(end)};
 }
+const WDFULL="(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)";
+const DATEIFY=new RegExp("\\b("+WDFULL+")\\b((?:\\s+(?:night|morning|afternoon|evening))?)(?!,?\\s*\\(?(?:"+MONTHS.join("|")+")[a-z]*\\.?\\s*\\d)"
+  +"|\\b(tonight|today|tomorrow|this weekend|early next week|late next week|next week|midweek)\\b","gi");
+function dateify(s,base){
+  let prev=null; // weekdays within one sentence run forward in time
+  return s.replace(DATEIFY,(m,wd,part,rel)=>{
+    if(wd){let d=nextDow(base,DAYS.indexOf(wd.slice(0,3).toLowerCase()));if(prev&&d<prev)d=addD(d,7);prev=d;
+      return `${wd}${part} (${fmtS(d)})`}
+    const w=whenOf(rel,base);if(!w)return m;
+    return +w.start===+w.end?`${rel} (${fmtS(w.start)})`:`${rel} (${fmt(w.start)} – ${fmt(w.end)})`;
+  });
+}
 function periodOf(title,base){
   const m=(title||"").match(/(\d{1,2})\/(\d{1,2})\s*(?:-|–|to)\s*(?:(\d{1,2})\/)?(\d{1,2})/);
   if(!m)return null;const y=base.getFullYear(),a=new Date(y,+m[1]-1,+m[2]),b=new Date(y,m[3]?+m[3]-1:+m[1]-1,+m[4]);
@@ -171,7 +184,7 @@ function parse(text,base){
       if(s.length<12)continue;
       const regs=regionsIn(s),viaHead=regs.length?[]:regionsIn(heading);
       const a=amounts(s);
-      segs.push({s,heading,regs:regs.length?regs:viaHead,lo:a?.lo,hi:a?.hi,has:!!a,when:whenOf(s,base)||whenOf(heading,base)});
+      segs.push({s,txt:dateify(s,base),heading,regs:regs.length?regs:viaHead,lo:a?.lo,hi:a?.hi,has:!!a,when:whenOf(s,base)||whenOf(heading,base)});
     }
   }
   return segs;
@@ -183,7 +196,7 @@ function summarize(text,title,base){
     if(e.hi>c.hi)c.when=e.when||c.when;
     c.lo=Math.min(c.lo,e.lo);c.hi=Math.max(c.hi,e.hi);by.set(r,c);}
   const rows=[...by].map(([n,v])=>({n,...v})).sort((a,b)=>b.hi-a.hi);
-  const take=[...f].sort((a,b)=>b.hi-a.hi).slice(0,5).map(e=>e.s);
+  const take=[...f].sort((a,b)=>b.hi-a.hi).slice(0,5).map(e=>e.txt);
   return {segs,f,rows,take,period:periodOf(title,base)};
 }
 
@@ -197,8 +210,8 @@ const short=(s,n=150)=>s.length>n?s.slice(0,n-1).replace(/\s+\S*$/,"")+"…":s;
 
 function eventList(list,{limit=12}={}){
   const dated=[...list].sort((a,b)=>(a.when?+a.when.start:9e15)-(b.when?+b.when.start:9e15));
-  return dated.slice(0,limit).map(e=>`<div class="ev"><b>${esc(e.when?e.when.label:"Date not stated")}</b>
-    ${e.has?`<em>${amt(e)}</em> `:""}${esc(short(e.s))}</div>`).join("");
+  return dated.slice(0,limit).map(e=>`<div class="ev"><b>${esc(e.when?e.when.label:(PERIOD?PERIOD.label:"Date not stated"))}</b>
+    ${e.has?`<em>${amt(e)}</em> `:""}${esc(short(e.txt))}</div>`).join("");
 }
 function regionPage(segs,pick,headEl,listEl,emptyMsg){
   const mine=segs.filter(e=>(e.regs.some(pick)||/^(west|western)\b/i.test(e.heading)&&pick("West"))&&e.s);
@@ -210,7 +223,7 @@ function regionPage(segs,pick,headEl,listEl,emptyMsg){
   // amounts first (by date), then context sentences
   const ctx=mine.filter(e=>!e.has).slice(0,3);
   listEl.innerHTML=eventList(mine.filter(e=>e.has),{limit:10})+
-    (ctx.length?`<p class="note">Context</p>`+ctx.map(e=>`<div class="ev"><small>${esc(short(e.s,160))}</small></div>`).join(""):"");
+    (ctx.length?`<p class="note">Context</p>`+ctx.map(e=>`<div class="ev"><small>${esc(short(e.txt,160))}</small></div>`).join(""):"");
 }
 function star(rows){
   const svg=$("star"),R=165,pts=rows.slice(0,8);
@@ -225,23 +238,13 @@ function star(rows){
   g+=`<polygon points="${pts.map((r,i)=>P(i,r.lo).join(",")).join(" ")}" fill="rgba(255,184,107,.3)" stroke="#ffb86b" stroke-width="2.5"/>`;
   pts.forEach((r,i)=>{const [x,y]=P(i,r.hi);g+=`<circle cx="${x}" cy="${y}" r="5" fill="#7CD4FF"/>`;
     const [lx,ly]=P(i,max*1.2),anchor=Math.abs(lx)<20?"middle":lx>0?"start":"end";
-    g+=`<text x="${lx}" y="${ly}" fill="#f2f2f2" font-size="19" text-anchor="${anchor}">${esc(r.n)}</text><text x="${lx}" y="${ly+19}" fill="#ffb86b" font-size="17" text-anchor="${anchor}">${rng(r.lo,r.hi)}</text>`});
+    g+=`<text x="${lx}" y="${ly}" fill="#f2f2f2" font-size="19" text-anchor="${anchor}">${esc(r.n.replace("Mountain","Mtn.").replace("Arapahoe Basin","A-Basin"))}</text><text x="${lx}" y="${ly+19}" fill="#ffb86b" font-size="17" text-anchor="${anchor}">${rng(r.lo,r.hi)}</text>`});
   svg.innerHTML=g;
 }
-let maps=[],mapI=0;
-function showMap(){
-  const img=$("mapimg");
-  if(!maps.length){img.hidden=true;$("mapn").textContent="";$("mapcap").textContent="No maps in this forecast.";return}
-  const m=maps[mapI%maps.length];
-  img.hidden=false;img.src=m.src;img.onerror=()=>{if(m.remote&&img.src!==m.remote)img.src=m.remote};
-  $("mapn").textContent=`${mapI%maps.length+1}/${maps.length}`;
-  $("mapcap").textContent=m.alt||"Tap map for next";
-}
-$("mapimg").onclick=()=>{mapI++;showMap()};
 
 function render(text,label,meta={}){
   const base=day0(meta.date?new Date(meta.date):new Date());
-  const {segs,f,rows,take,period}=summarize(text,meta.title,base);
+  const {segs,f,rows,take,period}=summarize(text,meta.title,base);PERIOD=period;
   if(!f.length){status("No snowfall amounts found.");return}
   const top=rows[0],max=Math.max(10,Math.ceil(Math.max(...rows.map(r=>r.hi),0)/10)*10);
   $("when").textContent=label||"Pasted forecast";
@@ -256,7 +259,6 @@ function render(text,label,meta={}){
   regionPage(segs,isCA,$("cahead"),$("ca"),"No California mentions in this forecast.");
   regionPage(segs,r=>isWest(r),$("westhead"),$("west"),"No western mentions in this forecast.");
   star(rows);
-  maps=meta.maps||[];mapI=0;showMap();
   $("take").innerHTML=take.map(s=>`<li>${esc(s)}</li>`).join("");
   status(`${f.length} snowfall statements parsed.`);go(0);
 }
@@ -277,7 +279,7 @@ async function fetchLatest(){
   try{ // 1) daily snapshot published alongside the app (same origin, no CORS)
     const r=await fetch("data/latest.json?"+Math.floor(Date.now()/36e5),{cache:"no-cache"});
     if(!r.ok)throw 0;const p=await r.json();
-    $("txt").value=p.text;render(p.text,p.date.slice(0,10)+" · "+p.title,p);
+    $("txt").value=p.text;render(p.text,"Posted "+fmt(new Date(p.date))+" · "+p.title,p);
     $("status").innerHTML=esc($("status").textContent)+(p.link?` <a style="color:#7CD4FF" href="${esc(p.link)}">source</a>`:"");return true;
   }catch(e){}
   try{ // 2) direct from the source
@@ -285,7 +287,7 @@ async function fetchLatest(){
     const p=(await r.json())[0];if(!p)throw 0;
     const h=p.content.rendered.replace(/<\/(p|h[1-6]|li|div)>|<br\s*\/?>/gi,"\n");
     const t=new DOMParser().parseFromString(h,"text/html").body.textContent.replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n").trim();
-    $("txt").value=t;render(t,p.date.slice(0,10)+" · Tomer",{date:p.date,title:p.title.rendered});return true;
+    $("txt").value=t;render(t,"Posted "+fmt(new Date(p.date))+" · Tomer",{date:p.date,title:p.title.rendered});return true;
   }catch(e){status("Fetch failed. Paste text or load sample.");return false}
 }
 $("fetch").onclick=fetchLatest;
@@ -434,7 +436,7 @@ function Storm(el){
     const n=shots.length,gap=3,w=(cw-gap*(n-1))/n;
     for(let k=0;k<n;k++){ctx.fillStyle=k===i?"#7CD4FF":"#2a2a2a";ctx.fillRect(k*(w+gap),ch-6,w,4)}
     const d=new Date(fr.t),peak=Math.max(...fr.snow),h=i*data.stepHours;
-    note(d.toLocaleString([],{weekday:"short",hour:"numeric"}),
+    note(stamp(d),
       `+${h}h · peak snow ${peak.toFixed(peak<10?1:0)}″ per 6h${paused?" · paused":""}`);
   }
   function tick(){
@@ -442,10 +444,13 @@ function Storm(el){
     timer=setTimeout(tick,last?1500:620);
   }
   const stop=()=>{clearTimeout(timer);timer=null};
+  function retitle(){const f=data.frames,a=new Date(f[0].t),z=new Date(f[f.length-1].t);
+    el.querySelector("h1").textContent=`${data.name} · ${fmt(a)} – ${fmt(z)}`}
   async function setActive(on){
     if(!on){stop();return}
     if(state==="idle"||state==="failed")await load();
-    if(state!=="ready")return;
+    if(state!=="ready"||!el.classList.contains("on")||!cv.clientWidth)return; // user already swiped away
+    retitle();
     if(!lay||lay.cw!==cv.clientWidth||lay.ch!==cv.clientHeight||!shots.length)build();
     if(timer==null&&!paused)tick();else draw((idx+shots.length-1)%shots.length);
   }
