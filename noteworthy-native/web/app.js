@@ -140,16 +140,16 @@
     if (on.size) { const n = document.querySelector('.e' + ids[0]); if (n) { const r = n.getBoundingClientRect(), st = $('stage').getBoundingClientRect(); if (r.bottom > st.bottom - 40 || r.top < st.top + 10) $('stage').scrollTop += r.top - st.top - 120; } }
   }
   const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 1;
-  let toolsOpen = false, pianoTouched = false, lastPtr = 'mouse', selMode = false;
+  let toolRow = 0, toolsOpen = false, pianoTouched = false, lastPtr = 'mouse', selMode = false;
   function setMode() {
     const b = document.body; b.classList.toggle('touch', IS_TOUCH); b.classList.toggle('compact', IS_TOUCH || innerWidth < 560);
-    b.classList.toggle('tools', toolsOpen || !b.classList.contains('compact'));
+    toolsOpen = toolRow > 0; b.classList.toggle('tools', toolsOpen || !b.classList.contains('compact'));
     if (IS_TOUCH && !pianoTouched) VIEW.piano = innerHeight >= 520;
   }
   const hgt = el => (!el || getComputedStyle(el).display === 'none') ? 0 : el.offsetHeight;
   function applyAll() {
     setMode();
-    ['r1', 'r2', 'r3'].forEach(r => { $(r).style.display = VIEW[r] ? '' : 'none'; }); $('piano').style.display = VIEW.piano ? '' : 'none'; $('status').style.display = VIEW.status ? '' : 'none';
+    ['r1', 'r2', 'r3'].forEach((r, i) => { $(r).style.display = (IS_TOUCH ? toolRow === i + 1 : VIEW[r]) ? '' : 'none'; }); $('piano').style.display = VIEW.piano ? '' : 'none'; $('status').style.display = VIEW.status ? '' : 'none';
     buildPiano(); layoutBars(); refresh();
   }
   function layoutBars() {
@@ -500,7 +500,10 @@
     act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
     top.append(h('span', { class: 'ttl' }, 'NoteWorthy Composer'));
     [[40, 'Undo'], [41, 'Redo'], [80, 'Play'], [81, 'Stop'], [49, 'Zoom out'], [48, 'Zoom in']].forEach(([id, tip]) => { const b = mk(top, NWCUI.icon(id), tip, { c: id }); act(b, () => run(id)); });
-    act(mk(top, 'Tools', 'Show / hide the toolbars'), () => { toolsOpen = !toolsOpen; applyAll(); });
+    const TB = ['File / Edit / Play', 'Insert', 'Note entry'];
+    const tb = mk(top, '', 'Cycle the toolbars: File / Edit / Play, Insert, Note entry'); tb.classList.add('tl');
+    const lab = () => { tb.innerHTML = 'Tools' + (toolRow ? '<small>(' + TB[toolRow - 1] + ')</small>' : ''); };
+    lab(); act(tb, () => { toolRow = (toolRow + 1) % 4; lab(); applyAll(); });
   }
 
   // ================= start =================

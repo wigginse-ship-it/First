@@ -92,6 +92,8 @@ body.compact #topbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:31
 #topbar button{min-width:42px;height:42px;border:0;background:transparent;border-radius:8px;display:flex;align-items:center;justify-content:center;font:600 15px -apple-system,sans-serif;color:#1c1c40;padding:0 6px}
 #topbar button:active{background:#d9e2fb}#topbar button:disabled{opacity:.3}
 #topbar button img{width:30px;height:24px;object-fit:contain}
+#topbar .tl{flex-direction:column;line-height:1.1;flex:none}#topbar .tl small{font-size:10px;font-weight:600;color:#2f6df6;white-space:nowrap}
+@media(max-width:480px){#topbar button[data-c="48"],#topbar button[data-c="49"]{display:none}}
 #topbar .ttl{flex:1;min-width:0;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
 body.compact #mbar{display:none}
 body.compact:not(.tools) #tbs{display:none}
@@ -2490,16 +2492,16 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     if (on.size) { const n = document.querySelector('.e' + ids[0]); if (n) { const r = n.getBoundingClientRect(), st = $('stage').getBoundingClientRect(); if (r.bottom > st.bottom - 40 || r.top < st.top + 10) $('stage').scrollTop += r.top - st.top - 120; } }
   }
   const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 1;
-  let toolsOpen = false, pianoTouched = false, lastPtr = 'mouse', selMode = false;
+  let toolRow = 0, toolsOpen = false, pianoTouched = false, lastPtr = 'mouse', selMode = false;
   function setMode() {
     const b = document.body; b.classList.toggle('touch', IS_TOUCH); b.classList.toggle('compact', IS_TOUCH || innerWidth < 560);
-    b.classList.toggle('tools', toolsOpen || !b.classList.contains('compact'));
+    toolsOpen = toolRow > 0; b.classList.toggle('tools', toolsOpen || !b.classList.contains('compact'));
     if (IS_TOUCH && !pianoTouched) VIEW.piano = innerHeight >= 520;
   }
   const hgt = el => (!el || getComputedStyle(el).display === 'none') ? 0 : el.offsetHeight;
   function applyAll() {
     setMode();
-    ['r1', 'r2', 'r3'].forEach(r => { $(r).style.display = VIEW[r] ? '' : 'none'; }); $('piano').style.display = VIEW.piano ? '' : 'none'; $('status').style.display = VIEW.status ? '' : 'none';
+    ['r1', 'r2', 'r3'].forEach((r, i) => { $(r).style.display = (IS_TOUCH ? toolRow === i + 1 : VIEW[r]) ? '' : 'none'; }); $('piano').style.display = VIEW.piano ? '' : 'none'; $('status').style.display = VIEW.status ? '' : 'none';
     buildPiano(); layoutBars(); refresh();
   }
   function layoutBars() {
@@ -2850,7 +2852,10 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
     top.append(h('span', { class: 'ttl' }, 'NoteWorthy Composer'));
     [[40, 'Undo'], [41, 'Redo'], [80, 'Play'], [81, 'Stop'], [49, 'Zoom out'], [48, 'Zoom in']].forEach(([id, tip]) => { const b = mk(top, NWCUI.icon(id), tip, { c: id }); act(b, () => run(id)); });
-    act(mk(top, 'Tools', 'Show / hide the toolbars'), () => { toolsOpen = !toolsOpen; applyAll(); });
+    const TB = ['File / Edit / Play', 'Insert', 'Note entry'];
+    const tb = mk(top, '', 'Cycle the toolbars: File / Edit / Play, Insert, Note entry'); tb.classList.add('tl');
+    const lab = () => { tb.innerHTML = 'Tools' + (toolRow ? '<small>(' + TB[toolRow - 1] + ')</small>' : ''); };
+    lab(); act(tb, () => { toolRow = (toolRow + 1) % 4; lab(); applyAll(); });
   }
 
   // ================= start =================
