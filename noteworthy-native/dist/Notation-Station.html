@@ -1449,9 +1449,19 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     const c = this.context(), M = NWC.CLEF_MIDDLE[c.clef] || 34, flats = /b/.test(c.key);
     const semi = midi % 12, oct = Math.floor(midi / 12) - 1;
     const nat = { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' };
+    const keyAcc0 = {}; for (const t of NWC.list(c.key)) keyAcc0[t[0].toUpperCase()] = t[1] === '#' ? 1 : t[1] === 'b' ? -1 : 0;
     let letter, off = 0;
     if (nat[semi] !== undefined) letter = nat[semi];
-    else if (flats) { letter = nat[semi + 1]; off = -1; } else { letter = nat[semi - 1]; off = 1; }
+    else {
+      // a black key sits between two white ones: the chosen flat / sharp button decides its spelling; otherwise prefer
+      // the spelling already in the key signature, then the key's own direction (flats in flat keys, sharps otherwise)
+      const sl = nat[semi - 1], fl = nat[semi + 1];
+      let flat;
+      if (this.acc === 'b') flat = true; else if (this.acc === '#') flat = false;
+      else if (keyAcc0[fl] === -1 && keyAcc0[sl] !== 1) flat = true; else if (keyAcc0[sl] === 1 && keyAcc0[fl] !== -1) flat = false;
+      else flat = flats;
+      if (flat) { letter = fl; off = -1; } else { letter = sl; off = 1; }
+    }
     const d = oct * 7 + LETTERS.indexOf(letter) + (letter === 'C' && off < 0 ? 0 : 0);
     const pos = d - M;
     const keyAcc = {}; for (const t of NWC.list(c.key)) keyAcc[t[0].toUpperCase()] = t[1] === '#' ? 1 : t[1] === 'b' ? -1 : 0;
