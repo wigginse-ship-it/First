@@ -24,6 +24,8 @@
       ev.push({ tick: 0, ord: -2, bytes: [0xB0 | ch, 7, Math.max(0, Math.min(127, st.props.Volume === undefined ? 100 : +st.props.Volume))] });
       ev.push({ tick: 0, ord: -2, bytes: [0xB0 | ch, 10, Math.max(0, Math.min(127, st.props.StereoPan === undefined ? 64 : +st.props.StereoPan))] });
       if (!perc) ev.push({ tick: 0, ord: -1, bytes: [0xC0 | ch, Math.max(0, Math.min(127, +st.instr.Patch || 0))] });
+      for (const c of pb.patches) if (c.staff === i && !perc) { const b = String(c.bank || '0,0').split(',').map(Number); if (b[0] || b[1]) ev.push({ tick: tick(c.t), ord: -1, bytes: [0xB0 | ch, 0, b[0] & 127] }, { tick: tick(c.t), ord: -1, bytes: [0xB0 | ch, 32, b[1] & 127] }); ev.push({ tick: tick(c.t), ord: -1, bytes: [0xC0 | ch, Math.max(0, Math.min(127, c.patch))] }); }
+      for (const c of pb.ctls) if (c.staff === i) { const v = Math.max(0, Math.min(127, Math.round(c.v))); if (c.ctl === 'pitch') { const pv = Math.max(0, Math.min(16383, Math.round(c.v * 128))); ev.push({ tick: tick(c.t), ord: -1, bytes: [0xE0 | ch, pv & 127, pv >> 7] }); } else if (c.cc !== undefined) ev.push({ tick: tick(c.t), ord: -1, bytes: [0xB0 | ch, c.cc, v] }); }
       for (const e of pb.events) if (e.staff === i && (only === null || only === i)) {
         const on = tick(e.t), off = Math.max(on + 1, tick(e.t + e.len * (e.stac ? 0.5 : 1)));
         const m = Math.max(0, Math.min(127, e.midi)), v = Math.max(1, Math.min(127, Math.round(e.vel || 80)));

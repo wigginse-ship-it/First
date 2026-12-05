@@ -63,6 +63,7 @@
       if (val === undefined || val === null) continue; val = String(val);
       if (fd.k === 'Color') { const i = COLORS.indexOf(val); set('Color', i > 0 ? String(i) : null); continue; }
       if (val === (fd.omit !== undefined ? fd.omit : '\u0000') || (fd.omit === undefined && val === '' && !fd.q) ) { if (fd.omit !== undefined || val === '') { set(fd.k, null); continue; } }
+      if (val === '' && fd.omit !== undefined && !fd.q) { set(fd.k, null); continue; }
       if (fd.k === 'Pos' && val === '') { set('Pos', null); continue; }
       set(fd.k, fd.q ? quote(val) : val);
     }

@@ -41,7 +41,7 @@
     this.startedAt = t0; this.tick(); this.endAt = total;
   };
   Player.prototype.note = function (ev, st, start, end, dest) {
-    const ctx = this.ctx; const patch = +st.instr.Patch || 0;
+    const ctx = this.ctx; const patch = ev.patch !== undefined ? ev.patch : (+st.instr.Patch || 0);
     const vol = (+st.props.Volume || 127) / 127;
     const dv = (st.instr.DynVel || '10,30,45,60,75,92,108,127').split(',').map(Number);
     const vel = (ev.vel || dv[3] || 75) * (ev.acc ? 1.25 : 1) / 127;

@@ -127,7 +127,7 @@
   P.addStaff = function () {
     this.commit(() => {
       const n = this.score.staves.length + 1;
-      const head = NWC.staffHead('Staff-' + n, Math.min(n, 16), 1);
+      const head = NWC.staffHead('Staff-' + n, Math.min(n, 16), 0);
       const st = { name: 'Staff-' + n, label: '', abbr: '', group: 'Standard', props: {}, instr: {}, lyrics: [], items: [], head };
       for (const l of head.slice(1)) { const it = NWC.makeItem(l); Object.assign(it.type === 'StaffProperties' ? st.props : st.instr, it.f); }
       st.items.push(NWC.makeItem('|Clef|Type:Treble'), NWC.makeItem('|Key|Signature:C|Tonic:C'), NWC.makeItem('|TimeSig|Signature:4/4'));
@@ -278,7 +278,7 @@
     this.editTargets(hasPitch, r => { setRaw(r, 'Pos', csv(r.vals.Pos).map(t => { const p = NWC.parsePos(t); return (p.acc || '') + (p.pos + steps) + (p.tie ? '^' : ''); }).join(',')); });
   };
   // ======= clipboard / delete =======
-  P.copy = function () { const si = this.selIdx(); if (!si) return false; this.clip = si.map(i => this.items()[i].line); try { navigator.clipboard && navigator.clipboard.writeText(this.clip.join('\n')); } catch (e) {} return true; };
+  P.copy = function () { const si = this.selIdx(); if (!si) return false; this.clip = si.map(i => this.items()[i].line); try { navigator.clipboard && navigator.clipboard.writeText(this.clip.join('\n')).catch(() => {}); } catch (e) {} return true; };
   P.cut = function () { if (this.copy()) this.deleteSel(); };
   P.deleteSel = function () { const si = this.selIdx(); if (!si) return false; this.commit(() => { this.items().splice(si[0], si.length); this.caret = si[0]; this.sel = null; }); return true; };
   P.paste = function () {

@@ -190,7 +190,7 @@
 
   def(40, () => ed.doUndo()); def(41, () => ed.doRedo());
   def(32, () => ed.cut()); def(33, () => ed.copy()); def(34, () => ed.paste()); def(35, () => { ed.deleteSel(); }); def(39, () => ed.selectAll());
-  def(221, () => { const svg = $('page').innerHTML; try { navigator.clipboard.writeText(svg); } catch (e) {} D.message('Copy Special', 'The page graphic (SVG) was copied to the clipboard.'); });
+  def(221, () => { const svg = $('page').innerHTML; try { navigator.clipboard.writeText(svg).catch(() => {}); } catch (e) {} D.message('Copy Special', 'The page graphic (SVG) was copied to the clipboard.'); });
   def(54, async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {} const lines = (t || ed.clip.join('\n')).split(/\r?\n/).filter(l => l.startsWith('|')); if (!lines.length) { D.message('Paste as New File', 'The clipboard contains no notation.'); return; } if (!(await confirmDiscard())) return; const sc = NWC.parse(NWC.blankText('')); const st = sc.staves[0]; st.items = lines.map(l => NWC.makeItem(l)); st.items.unshift(NWC.makeItem('|Clef|Type:Treble'), NWC.makeItem('|Key|Signature:C|Tonic:C'), NWC.makeItem('|TimeSig|Signature:4/4')); songCounter++; openScore(sc, '<SONG' + songCounter + '>'); });
   def(212, () => { if (!ed.removeChordNote()) ed.deleteBefore(); });
   def(113, () => { if (ed.selIdx()) ed.toggleBeam(); else ed.beamPrev(); }); def(115, () => ed.toggleTriplet());
@@ -252,6 +252,15 @@
   [241, 242, 244].forEach(id => def(id, () => ed.attrHead(HEAD[id])));
   def(289, () => { const [x, y] = caretPoint(); selectorPop(['Default', 'Highlight 1', 'Highlight 2', 'Highlight 3', 'Highlight 4', 'Highlight 5', 'Highlight 6', 'Highlight 7'].map((l, i) => ({ l, n: i })), x, y, it => ed.setItemColor(it.n)); });
   def(216, async () => { const p = ed.persist; const r = await D.form('Persistent Tools', [{ type: 'info', text: 'Checked items stay in effect after each new note is placed; unchecked items reset.' }, { key: 'acc', label: 'Accidental', type: 'check', value: p.acc }, { key: 'dot', label: 'Dot / double dot', type: 'check', value: p.dot }, { key: 'tie', label: 'Tie', type: 'check', value: p.tie }, { key: 'flags', label: 'Articulations, slur, grace', type: 'check', value: p.flags }, { key: 'stem', label: 'Stem direction', type: 'check', value: p.stem }, { key: 'head', label: 'Notehead', type: 'check', value: p.head }]); if (r) Object.assign(ed.persist, r); });
+  const na = (t, x) => () => D.message(t, x);
+  def(134, () => NWCObj.hasSchema('Marker') ? objDialog('Marker') : D.message('Marker', 'Markers are not supported in this build.'));
+  def([166, 168, 167, 17, 18], na('User Objects & Tools', 'NoteWorthy Composer user tools and objects are written in Lua. Lua scripting is not available in this build.'));
+  def(236, na('Lua API Reference', 'Lua scripting is not available in this build.'));
+  def(214, na('Import Recording', 'Recording needs MIDI input, which the Mac web view does not provide. Use File > Import to bring in a MIDI file instead.'));
+  def([243, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254], na('Notehead', 'This notehead style is not available yet: only Standard, X and Blank heads are supported, because the file format codes for the others have not been verified.'));
+  def(59, () => { VIEW.labels = !VIEW.labels; saveView(); refresh(); });
+  def(235, na('Disable Justify', 'Staves are shown unjustified in the editor, so this only matters for printing.'));
+  def(1, () => { const chars = '♭♯♮𝄪𝄫♩♪♫—–…•°©®™½¼¾áàâäãåæçéèêëíìîïñóòôöõøœúùûüýÿÁÀÂÄÃÅÆÇÉÈÊËÍÌÎÏÑÓÒÔÖÕØŒÚÙÛÜÝ'; const box = h('div', { style: 'display:grid;grid-template-columns:repeat(12,28px);gap:2px;user-select:text' }, [...chars].map(c => h('button', { type: 'button', style: 'height:28px;font-size:15px', onclick: () => { try { navigator.clipboard.writeText(c).catch(() => {}); } catch (e) {} } }, c))); D.custom('Character Map (click to copy)', box, { cancel: false, width: 420 }); });
   // internal accelerator targets
   def(14, () => ed.setDots(ed.dots === 0 ? 1 : ed.dots === 1 ? 2 : 0)); def(108, () => ed.durStep(1)); def(109, () => ed.durStep(-1)); def(110, () => ed.clearParams());
   def(84, () => { const [x, y] = caretPoint(); selectorPop([{ l: 'Natural', id: 96 }, { l: 'Flat', id: 98 }, { l: 'Sharp', id: 97 }, { l: 'Double Sharp', id: 99 }, { l: 'Double Flat', id: 100 }, { sep: true }, { l: 'Courtesy Accidental', id: 169 }], x, y, it => run(it.id)); });

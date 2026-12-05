@@ -191,7 +191,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     return ['|AddStaff|Name:"' + name + '"|Group:"Standard"',
       '|StaffProperties|EndingBar:Section Close|Visible:Y|BoundaryTop:12|BoundaryBottom:12|Lines:5|Color:Default',
       '|StaffProperties|Muted:N|Volume:127|StereoPan:64|Device:0|Channel:' + (channel || 1),
-      '|StaffInstrument|Patch:' + (patch || 1) + '|Trans:0|DynVel:10,30,45,60,75,92,108,127'];
+      '|StaffInstrument|Patch:' + (patch || 0) + '|Trans:0|DynVel:10,30,45,60,75,92,108,127'];
   };
   NWC.blankText = function (title) {
     const fonts = [['StaffItalic', 12, 1, 1], ['StaffBold', 9, 1, 0], ['StaffLyric', 9, 0, 0], ['PageTitleText', 24, 1, 0], ['PageText', 12, 0, 0], ['PageSmallText', 8, 0, 0],
@@ -200,7 +200,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       '|SongInfo|Title:"' + (title || '') + '"|Author:""|Lyricist:""|Copyright1:""|Copyright2:""',
       '|PgSetup|StaffSize:16|Zoom:5|TitlePage:Y|JustifyVertically:Y|PrintSystemSepMark:N|ExtendLastSystem:Y|DurationPadding:Y|PageNumbers:0|StaffLabels:None|BarNumbers:None|StartingBar:1|AllowLayering:Y'];
     for (const f of fonts) L.push('|Font|Style:' + f[0] + '|Typeface:"Times New Roman"|Size:' + f[1] + '|Bold:' + (f[2] ? 'Y' : 'N') + '|Italic:' + (f[3] ? 'Y' : 'N') + '|CharSet:0');
-    L.push(...NWC.staffHead('Staff', 1, 1), '|Clef|Type:Treble', '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:4/4', '!NoteWorthyComposer-End');
+    L.push(...NWC.staffHead('Staff', 1, 0), '|Clef|Type:Treble', '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:4/4', '!NoteWorthyComposer-End');
     return L.join('\r\n') + '\r\n';
   };
 
@@ -249,6 +249,9 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     const els = [];
     let clef = { type: 'Treble', shift: 0 }, key = {}, keySig = '', time = '4/4', t = 0, bar = 0;
     let barAcc = {}; // diatonic -> semitone, resets each bar
+    let instr = Object.assign({}, staff.instr); const DYN = ['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff'];
+    const dynVel = () => { const v = String(instr.DynVel || '10,30,45,60,75,92,108,127').split(',').map(Number); return v.length >= 8 ? v : [10, 30, 45, 60, 75, 92, 108, 127]; };
+    let curVel = null;
     const percussion = () => clef.type === 'Percussion';
     const drums = staff.props.Channel === '10';
     function pitchOf(pp) {
@@ -258,7 +261,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       if (pp.acc) { semi = { '#': 1, 'b': -1, 'n': 0, 'x': 2, 'v': -2 }[pp.acc]; barAcc[d] = semi; }
       else if (barAcc[d] !== undefined) semi = barAcc[d];
       else semi = key[letter] || 0;
-      let midi = midiOf(d, semi) + (clef.shift || 0) + (+staff.instr.Trans || 0);
+      let midi = midiOf(d, semi) + (clef.shift || 0) + (+instr.Trans || 0);
       return { midi, letter, d, acc: pp.acc };
     }
     for (const it of staff.items) {
@@ -288,12 +291,14 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
           if (it.type === 'Chord' || it.type === 'RestChord') add(it.f.Pos2, dur2 || dur, 2);
           const rest = it.type === 'Rest' || it.type === 'RestChord' && !it.f.Pos;
           els.push({ ...base, kind: 'chord', rest: it.type === 'Rest', dur, dur2, notes, opts: o, len: dur.len,
-            muted: !!o.Muted, perc: drums || clef.type === 'Percussion', velocity: o.Velocity ? +o.Velocity : null, tieNext: notes.some(n => n.tie) || o.Tie !== undefined });
+            muted: !!o.Muted, perc: drums || clef.type === 'Percussion', velocity: o.Velocity ? +o.Velocity : curVel, patch: +instr.Patch || 0, tieNext: notes.some(n => n.tie) || o.Tie !== undefined });
           if (!dur.grace) t += dur.len;
           break;
         }
         case 'Tempo': els.push({ ...base, tempo: +it.f.Tempo || 120, tbase: it.f.Base || '4th', text: it.f.Text || '' }); break;
-        case 'Dynamic': els.push({ ...base, style: it.f.Style, pos: +it.f.Pos || 0 }); break;
+        case 'Dynamic': { const k = DYN.indexOf(String(it.f.Style || '').toLowerCase()); if (k >= 0) curVel = dynVel()[k]; els.push({ ...base, style: it.f.Style, pos: +it.f.Pos || 0 }); break; }
+        case 'Instrument': { instr = Object.assign({}, instr, it.f); const dv = it.f.DynVel; els.push({ ...base, patch: +instr.Patch || 0, bank: instr.Bank || '0,0', instrument: true }); break; }
+        case 'MPC': els.push({ ...base, mpc: true }); break;
         case 'Text': els.push({ ...base, text: it.f.Text || '', pos: +it.f.Pos || 0 }); break;
         default: els.push({ ...base });
       }
@@ -305,7 +310,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   // Builds playback events: [{t (quarter notes), len, midi, vel, staff, perc}] and tempo changes,
   // following repeat bars and numbered endings.
   NWC.buildPlayback = function (score) {
-    const events = [], tempos = [], out = { events, tempos, total: 0 };
+    const events = [], tempos = [], out = { events, tempos, total: 0, patches: [], ctls: [] };
     const analyses = score.staves.map(NWC.analyzeStaff);
     analyses.forEach((a, si) => {
       const st = score.staves[si];
@@ -347,13 +352,22 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
         for (let k = lo; k < hi; k++) {
           const e = els[k];
           if (e.type === 'Tempo' && si === 0) tempos.push({ t: clock + e.t - baseT, bpm: e.tempo * ({ Half: 2, 'Half Dotted': 3, Quarter: 1, 'Quarter Dotted': 1.5, Eighth: 0.5, '8th': 0.5, 'Eighth Dotted': 0.75 }[e.tbase] || 1) });
+          if (e.instrument) out.patches.push({ t: clock + e.t - baseT, staff: si, patch: e.patch, bank: e.bank });
+          if (e.mpc) {
+            const f = e.item.f, ccMap = { vol: 7, pan: 10, bc: 2, mod: 1, foot: 4, portamento: 5, datamsb: 6, bal: 8, exp: 11, fx1: 12, fx2: 13, reverb: 91, tremolo: 92, chorus: 93, detune: 94, phaser: 95 };
+            const res = { Whole: 4, Half: 2, Quarter: 1, Eighth: 0.5, Sixteenth: 0.25, 'Thirty-second': 0.125, 'Sixty-fourth': 0.0625 }[f.TimeRes || 'Quarter'] || 1;
+            const pts = [1, 2, 3, 4].map(n => f['Pt' + n]).filter(x => x !== undefined).map(x => { const a = x.split(','); return { t: +a[0] || 0, v: +a[1] || 0 }; });
+            const base0 = clock + e.t - baseT, ctl = f.Controller || 'vol', sweep = (f.Style || '').startsWith('Linear');
+            const put = (t, v) => { if (ctl === 'tempo') { if (si === 0) tempos.push({ t, bpm: v }); } else out.ctls.push({ t, staff: si, ctl, cc: ccMap[ctl], v }); };
+            pts.forEach((pt, n) => { put(base0 + pt.t * res, pt.v); if (sweep && pts[n + 1]) { const step = Math.max(1, +f.SweepRes || 1); for (let tt = pt.t + step; tt < pts[n + 1].t; tt += step) put(base0 + tt * res, pt.v + (pts[n + 1].v - pt.v) * (tt - pt.t) / (pts[n + 1].t - pt.t)); } });
+          }
           if (e.kind !== 'chord' || e.rest || e.muted) continue;
           const len = e.len; if (e.dur.grace) continue;
           for (const n of e.notes) {
             const nl = n.voice === 2 && e.dur2 ? e.dur2.len : len;
             const key = n.midi;
             if (open[key] && open[key].tied) { open[key].len += nl; open[key].tied = n.tie || e.tieNext; continue; }
-            const ev = { t: clock + e.t - baseT, len: nl, midi: n.midi, vel: e.velocity, staff: si, perc: e.perc, stac: e.dur.flags.has('Staccato'), acc: e.dur.flags.has('Accent'), src: e };
+            const ev = { t: clock + e.t - baseT, len: nl, midi: n.midi, vel: e.velocity, staff: si, perc: e.perc, patch: e.patch, stac: e.dur.flags.has('Staccato'), acc: e.dur.flags.has('Accent'), src: e };
             ev.tied = n.tie || e.tieNext; events.push(ev); open[key] = ev;
           }
         }
@@ -1147,7 +1161,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     this.startedAt = t0; this.tick(); this.endAt = total;
   };
   Player.prototype.note = function (ev, st, start, end, dest) {
-    const ctx = this.ctx; const patch = +st.instr.Patch || 0;
+    const ctx = this.ctx; const patch = ev.patch !== undefined ? ev.patch : (+st.instr.Patch || 0);
     const vol = (+st.props.Volume || 127) / 127;
     const dv = (st.instr.DynVel || '10,30,45,60,75,92,108,127').split(',').map(Number);
     const vel = (ev.vel || dv[3] || 75) * (ev.acc ? 1.25 : 1) / 127;
@@ -1324,7 +1338,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   P.addStaff = function () {
     this.commit(() => {
       const n = this.score.staves.length + 1;
-      const head = NWC.staffHead('Staff-' + n, Math.min(n, 16), 1);
+      const head = NWC.staffHead('Staff-' + n, Math.min(n, 16), 0);
       const st = { name: 'Staff-' + n, label: '', abbr: '', group: 'Standard', props: {}, instr: {}, lyrics: [], items: [], head };
       for (const l of head.slice(1)) { const it = NWC.makeItem(l); Object.assign(it.type === 'StaffProperties' ? st.props : st.instr, it.f); }
       st.items.push(NWC.makeItem('|Clef|Type:Treble'), NWC.makeItem('|Key|Signature:C|Tonic:C'), NWC.makeItem('|TimeSig|Signature:4/4'));
@@ -1475,7 +1489,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     this.editTargets(hasPitch, r => { setRaw(r, 'Pos', csv(r.vals.Pos).map(t => { const p = NWC.parsePos(t); return (p.acc || '') + (p.pos + steps) + (p.tie ? '^' : ''); }).join(',')); });
   };
   // ======= clipboard / delete =======
-  P.copy = function () { const si = this.selIdx(); if (!si) return false; this.clip = si.map(i => this.items()[i].line); try { navigator.clipboard && navigator.clipboard.writeText(this.clip.join('\n')); } catch (e) {} return true; };
+  P.copy = function () { const si = this.selIdx(); if (!si) return false; this.clip = si.map(i => this.items()[i].line); try { navigator.clipboard && navigator.clipboard.writeText(this.clip.join('\n')).catch(() => {}); } catch (e) {} return true; };
   P.cut = function () { if (this.copy()) this.deleteSel(); };
   P.deleteSel = function () { const si = this.selIdx(); if (!si) return false; this.commit(() => { this.items().splice(si[0], si.length); this.caret = si[0]; this.sel = null; }); return true; };
   P.paste = function () {
@@ -1775,6 +1789,8 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       ev.push({ tick: 0, ord: -2, bytes: [0xB0 | ch, 7, Math.max(0, Math.min(127, st.props.Volume === undefined ? 100 : +st.props.Volume))] });
       ev.push({ tick: 0, ord: -2, bytes: [0xB0 | ch, 10, Math.max(0, Math.min(127, st.props.StereoPan === undefined ? 64 : +st.props.StereoPan))] });
       if (!perc) ev.push({ tick: 0, ord: -1, bytes: [0xC0 | ch, Math.max(0, Math.min(127, +st.instr.Patch || 0))] });
+      for (const c of pb.patches) if (c.staff === i && !perc) { const b = String(c.bank || '0,0').split(',').map(Number); if (b[0] || b[1]) ev.push({ tick: tick(c.t), ord: -1, bytes: [0xB0 | ch, 0, b[0] & 127] }, { tick: tick(c.t), ord: -1, bytes: [0xB0 | ch, 32, b[1] & 127] }); ev.push({ tick: tick(c.t), ord: -1, bytes: [0xC0 | ch, Math.max(0, Math.min(127, c.patch))] }); }
+      for (const c of pb.ctls) if (c.staff === i) { const v = Math.max(0, Math.min(127, Math.round(c.v))); if (c.ctl === 'pitch') { const pv = Math.max(0, Math.min(16383, Math.round(c.v * 128))); ev.push({ tick: tick(c.t), ord: -1, bytes: [0xE0 | ch, pv & 127, pv >> 7] }); } else if (c.cc !== undefined) ev.push({ tick: tick(c.t), ord: -1, bytes: [0xB0 | ch, c.cc, v] }); }
       for (const e of pb.events) if (e.staff === i && (only === null || only === i)) {
         const on = tick(e.t), off = Math.max(on + 1, tick(e.t + e.len * (e.stac ? 0.5 : 1)));
         const m = Math.max(0, Math.min(127, e.midi)), v = Math.max(1, Math.min(127, Math.round(e.vel || 80)));
@@ -1987,6 +2003,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       if (val === undefined || val === null) continue; val = String(val);
       if (fd.k === 'Color') { const i = COLORS.indexOf(val); set('Color', i > 0 ? String(i) : null); continue; }
       if (val === (fd.omit !== undefined ? fd.omit : '\u0000') || (fd.omit === undefined && val === '' && !fd.q) ) { if (fd.omit !== undefined || val === '') { set(fd.k, null); continue; } }
+      if (val === '' && fd.omit !== undefined && !fd.q) { set(fd.k, null); continue; }
       if (fd.k === 'Pos' && val === '') { set('Pos', null); continue; }
       set(fd.k, fd.q ? quote(val) : val);
     }
@@ -2342,7 +2359,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
 
   def(40, () => ed.doUndo()); def(41, () => ed.doRedo());
   def(32, () => ed.cut()); def(33, () => ed.copy()); def(34, () => ed.paste()); def(35, () => { ed.deleteSel(); }); def(39, () => ed.selectAll());
-  def(221, () => { const svg = $('page').innerHTML; try { navigator.clipboard.writeText(svg); } catch (e) {} D.message('Copy Special', 'The page graphic (SVG) was copied to the clipboard.'); });
+  def(221, () => { const svg = $('page').innerHTML; try { navigator.clipboard.writeText(svg).catch(() => {}); } catch (e) {} D.message('Copy Special', 'The page graphic (SVG) was copied to the clipboard.'); });
   def(54, async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {} const lines = (t || ed.clip.join('\n')).split(/\r?\n/).filter(l => l.startsWith('|')); if (!lines.length) { D.message('Paste as New File', 'The clipboard contains no notation.'); return; } if (!(await confirmDiscard())) return; const sc = NWC.parse(NWC.blankText('')); const st = sc.staves[0]; st.items = lines.map(l => NWC.makeItem(l)); st.items.unshift(NWC.makeItem('|Clef|Type:Treble'), NWC.makeItem('|Key|Signature:C|Tonic:C'), NWC.makeItem('|TimeSig|Signature:4/4')); songCounter++; openScore(sc, '<SONG' + songCounter + '>'); });
   def(212, () => { if (!ed.removeChordNote()) ed.deleteBefore(); });
   def(113, () => { if (ed.selIdx()) ed.toggleBeam(); else ed.beamPrev(); }); def(115, () => ed.toggleTriplet());
@@ -2404,6 +2421,15 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   [241, 242, 244].forEach(id => def(id, () => ed.attrHead(HEAD[id])));
   def(289, () => { const [x, y] = caretPoint(); selectorPop(['Default', 'Highlight 1', 'Highlight 2', 'Highlight 3', 'Highlight 4', 'Highlight 5', 'Highlight 6', 'Highlight 7'].map((l, i) => ({ l, n: i })), x, y, it => ed.setItemColor(it.n)); });
   def(216, async () => { const p = ed.persist; const r = await D.form('Persistent Tools', [{ type: 'info', text: 'Checked items stay in effect after each new note is placed; unchecked items reset.' }, { key: 'acc', label: 'Accidental', type: 'check', value: p.acc }, { key: 'dot', label: 'Dot / double dot', type: 'check', value: p.dot }, { key: 'tie', label: 'Tie', type: 'check', value: p.tie }, { key: 'flags', label: 'Articulations, slur, grace', type: 'check', value: p.flags }, { key: 'stem', label: 'Stem direction', type: 'check', value: p.stem }, { key: 'head', label: 'Notehead', type: 'check', value: p.head }]); if (r) Object.assign(ed.persist, r); });
+  const na = (t, x) => () => D.message(t, x);
+  def(134, () => NWCObj.hasSchema('Marker') ? objDialog('Marker') : D.message('Marker', 'Markers are not supported in this build.'));
+  def([166, 168, 167, 17, 18], na('User Objects & Tools', 'NoteWorthy Composer user tools and objects are written in Lua. Lua scripting is not available in this build.'));
+  def(236, na('Lua API Reference', 'Lua scripting is not available in this build.'));
+  def(214, na('Import Recording', 'Recording needs MIDI input, which the Mac web view does not provide. Use File > Import to bring in a MIDI file instead.'));
+  def([243, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254], na('Notehead', 'This notehead style is not available yet: only Standard, X and Blank heads are supported, because the file format codes for the others have not been verified.'));
+  def(59, () => { VIEW.labels = !VIEW.labels; saveView(); refresh(); });
+  def(235, na('Disable Justify', 'Staves are shown unjustified in the editor, so this only matters for printing.'));
+  def(1, () => { const chars = '♭♯♮𝄪𝄫♩♪♫—–…•°©®™½¼¾áàâäãåæçéèêëíìîïñóòôöõøœúùûüýÿÁÀÂÄÃÅÆÇÉÈÊËÍÌÎÏÑÓÒÔÖÕØŒÚÙÛÜÝ'; const box = h('div', { style: 'display:grid;grid-template-columns:repeat(12,28px);gap:2px;user-select:text' }, [...chars].map(c => h('button', { type: 'button', style: 'height:28px;font-size:15px', onclick: () => { try { navigator.clipboard.writeText(c).catch(() => {}); } catch (e) {} } }, c))); D.custom('Character Map (click to copy)', box, { cancel: false, width: 420 }); });
   // internal accelerator targets
   def(14, () => ed.setDots(ed.dots === 0 ? 1 : ed.dots === 1 ? 2 : 0)); def(108, () => ed.durStep(1)); def(109, () => ed.durStep(-1)); def(110, () => ed.clearParams());
   def(84, () => { const [x, y] = caretPoint(); selectorPop([{ l: 'Natural', id: 96 }, { l: 'Flat', id: 98 }, { l: 'Sharp', id: 97 }, { l: 'Double Sharp', id: 99 }, { l: 'Double Flat', id: 100 }, { sep: true }, { l: 'Courtesy Accidental', id: 169 }], x, y, it => run(it.id)); });

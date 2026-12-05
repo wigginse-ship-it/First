@@ -107,7 +107,7 @@
     return ['|AddStaff|Name:"' + name + '"|Group:"Standard"',
       '|StaffProperties|EndingBar:Section Close|Visible:Y|BoundaryTop:12|BoundaryBottom:12|Lines:5|Color:Default',
       '|StaffProperties|Muted:N|Volume:127|StereoPan:64|Device:0|Channel:' + (channel || 1),
-      '|StaffInstrument|Patch:' + (patch || 1) + '|Trans:0|DynVel:10,30,45,60,75,92,108,127'];
+      '|StaffInstrument|Patch:' + (patch || 0) + '|Trans:0|DynVel:10,30,45,60,75,92,108,127'];
   };
   NWC.blankText = function (title) {
     const fonts = [['StaffItalic', 12, 1, 1], ['StaffBold', 9, 1, 0], ['StaffLyric', 9, 0, 0], ['PageTitleText', 24, 1, 0], ['PageText', 12, 0, 0], ['PageSmallText', 8, 0, 0],
@@ -116,7 +116,7 @@
       '|SongInfo|Title:"' + (title || '') + '"|Author:""|Lyricist:""|Copyright1:""|Copyright2:""',
       '|PgSetup|StaffSize:16|Zoom:5|TitlePage:Y|JustifyVertically:Y|PrintSystemSepMark:N|ExtendLastSystem:Y|DurationPadding:Y|PageNumbers:0|StaffLabels:None|BarNumbers:None|StartingBar:1|AllowLayering:Y'];
     for (const f of fonts) L.push('|Font|Style:' + f[0] + '|Typeface:"Times New Roman"|Size:' + f[1] + '|Bold:' + (f[2] ? 'Y' : 'N') + '|Italic:' + (f[3] ? 'Y' : 'N') + '|CharSet:0');
-    L.push(...NWC.staffHead('Staff', 1, 1), '|Clef|Type:Treble', '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:4/4', '!NoteWorthyComposer-End');
+    L.push(...NWC.staffHead('Staff', 1, 0), '|Clef|Type:Treble', '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:4/4', '!NoteWorthyComposer-End');
     return L.join('\r\n') + '\r\n';
   };
 
@@ -165,6 +165,9 @@
     const els = [];
     let clef = { type: 'Treble', shift: 0 }, key = {}, keySig = '', time = '4/4', t = 0, bar = 0;
     let barAcc = {}; // diatonic -> semitone, resets each bar
+    let instr = Object.assign({}, staff.instr); const DYN = ['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff'];
+    const dynVel = () => { const v = String(instr.DynVel || '10,30,45,60,75,92,108,127').split(',').map(Number); return v.length >= 8 ? v : [10, 30, 45, 60, 75, 92, 108, 127]; };
+    let curVel = null;
     const percussion = () => clef.type === 'Percussion';
     const drums = staff.props.Channel === '10';
     function pitchOf(pp) {
@@ -174,7 +177,7 @@
       if (pp.acc) { semi = { '#': 1, 'b': -1, 'n': 0, 'x': 2, 'v': -2 }[pp.acc]; barAcc[d] = semi; }
       else if (barAcc[d] !== undefined) semi = barAcc[d];
       else semi = key[letter] || 0;
-      let midi = midiOf(d, semi) + (clef.shift || 0) + (+staff.instr.Trans || 0);
+      let midi = midiOf(d, semi) + (clef.shift || 0) + (+instr.Trans || 0);
       return { midi, letter, d, acc: pp.acc };
     }
     for (const it of staff.items) {
@@ -204,12 +207,14 @@
           if (it.type === 'Chord' || it.type === 'RestChord') add(it.f.Pos2, dur2 || dur, 2);
           const rest = it.type === 'Rest' || it.type === 'RestChord' && !it.f.Pos;
           els.push({ ...base, kind: 'chord', rest: it.type === 'Rest', dur, dur2, notes, opts: o, len: dur.len,
-            muted: !!o.Muted, perc: drums || clef.type === 'Percussion', velocity: o.Velocity ? +o.Velocity : null, tieNext: notes.some(n => n.tie) || o.Tie !== undefined });
+            muted: !!o.Muted, perc: drums || clef.type === 'Percussion', velocity: o.Velocity ? +o.Velocity : curVel, patch: +instr.Patch || 0, tieNext: notes.some(n => n.tie) || o.Tie !== undefined });
           if (!dur.grace) t += dur.len;
           break;
         }
         case 'Tempo': els.push({ ...base, tempo: +it.f.Tempo || 120, tbase: it.f.Base || '4th', text: it.f.Text || '' }); break;
-        case 'Dynamic': els.push({ ...base, style: it.f.Style, pos: +it.f.Pos || 0 }); break;
+        case 'Dynamic': { const k = DYN.indexOf(String(it.f.Style || '').toLowerCase()); if (k >= 0) curVel = dynVel()[k]; els.push({ ...base, style: it.f.Style, pos: +it.f.Pos || 0 }); break; }
+        case 'Instrument': { instr = Object.assign({}, instr, it.f); const dv = it.f.DynVel; els.push({ ...base, patch: +instr.Patch || 0, bank: instr.Bank || '0,0', instrument: true }); break; }
+        case 'MPC': els.push({ ...base, mpc: true }); break;
         case 'Text': els.push({ ...base, text: it.f.Text || '', pos: +it.f.Pos || 0 }); break;
         default: els.push({ ...base });
       }
@@ -221,7 +226,7 @@
   // Builds playback events: [{t (quarter notes), len, midi, vel, staff, perc}] and tempo changes,
   // following repeat bars and numbered endings.
   NWC.buildPlayback = function (score) {
-    const events = [], tempos = [], out = { events, tempos, total: 0 };
+    const events = [], tempos = [], out = { events, tempos, total: 0, patches: [], ctls: [] };
     const analyses = score.staves.map(NWC.analyzeStaff);
     analyses.forEach((a, si) => {
       const st = score.staves[si];
@@ -263,13 +268,22 @@
         for (let k = lo; k < hi; k++) {
           const e = els[k];
           if (e.type === 'Tempo' && si === 0) tempos.push({ t: clock + e.t - baseT, bpm: e.tempo * ({ Half: 2, 'Half Dotted': 3, Quarter: 1, 'Quarter Dotted': 1.5, Eighth: 0.5, '8th': 0.5, 'Eighth Dotted': 0.75 }[e.tbase] || 1) });
+          if (e.instrument) out.patches.push({ t: clock + e.t - baseT, staff: si, patch: e.patch, bank: e.bank });
+          if (e.mpc) {
+            const f = e.item.f, ccMap = { vol: 7, pan: 10, bc: 2, mod: 1, foot: 4, portamento: 5, datamsb: 6, bal: 8, exp: 11, fx1: 12, fx2: 13, reverb: 91, tremolo: 92, chorus: 93, detune: 94, phaser: 95 };
+            const res = { Whole: 4, Half: 2, Quarter: 1, Eighth: 0.5, Sixteenth: 0.25, 'Thirty-second': 0.125, 'Sixty-fourth': 0.0625 }[f.TimeRes || 'Quarter'] || 1;
+            const pts = [1, 2, 3, 4].map(n => f['Pt' + n]).filter(x => x !== undefined).map(x => { const a = x.split(','); return { t: +a[0] || 0, v: +a[1] || 0 }; });
+            const base0 = clock + e.t - baseT, ctl = f.Controller || 'vol', sweep = (f.Style || '').startsWith('Linear');
+            const put = (t, v) => { if (ctl === 'tempo') { if (si === 0) tempos.push({ t, bpm: v }); } else out.ctls.push({ t, staff: si, ctl, cc: ccMap[ctl], v }); };
+            pts.forEach((pt, n) => { put(base0 + pt.t * res, pt.v); if (sweep && pts[n + 1]) { const step = Math.max(1, +f.SweepRes || 1); for (let tt = pt.t + step; tt < pts[n + 1].t; tt += step) put(base0 + tt * res, pt.v + (pts[n + 1].v - pt.v) * (tt - pt.t) / (pts[n + 1].t - pt.t)); } });
+          }
           if (e.kind !== 'chord' || e.rest || e.muted) continue;
           const len = e.len; if (e.dur.grace) continue;
           for (const n of e.notes) {
             const nl = n.voice === 2 && e.dur2 ? e.dur2.len : len;
             const key = n.midi;
             if (open[key] && open[key].tied) { open[key].len += nl; open[key].tied = n.tie || e.tieNext; continue; }
-            const ev = { t: clock + e.t - baseT, len: nl, midi: n.midi, vel: e.velocity, staff: si, perc: e.perc, stac: e.dur.flags.has('Staccato'), acc: e.dur.flags.has('Accent'), src: e };
+            const ev = { t: clock + e.t - baseT, len: nl, midi: n.midi, vel: e.velocity, staff: si, perc: e.perc, patch: e.patch, stac: e.dur.flags.has('Staccato'), acc: e.dur.flags.has('Accent'), src: e };
             ev.tied = n.tie || e.tieNext; events.push(ev); open[key] = ev;
           }
         }
