@@ -34,7 +34,7 @@
 
   function render(score, opts) {
     opts = opts || {};
-    const W = opts.width || 1000, MX = 68, usable = W - 2 * MX;
+    const SC = !!opts.scroll; let W = opts.width || 1000; const MX = SC ? 24 : 68; let usable = W - 2 * MX;
     const out = [];
     const layout = { items: [], systems: [] };
     let rid = 0;
@@ -113,6 +113,8 @@
       meas.push({ slots, ordered, mlen, prefix, slotsW, natural: prefix + slotsW + 10 });
     }
 
+    const barXs = [];
+    if (SC) { let tot = 0; meas.forEach(mm => { tot += mm.natural; }); W = Math.max(opts.width || 1000, Math.ceil(2 * MX + 70 + tot + 120)); usable = W - 2 * MX; }
     // ----- group staves for brackets/braces -----
     const vis = staves; // visible, in order
     const joinsNext = k => { const w = NWC.list(vis[k].s.props.WithNextStaff); return w.length ? w : null; };
@@ -131,18 +133,18 @@
         if (m > first && sum + w + hdr > usable) break;
         sum += w; m++;
         const prevBar = vis[0] && vis[0].ms[m - 1] && vis[0].ms[m - 1].bar;
-        if (prevBar && prevBar.item.f.SysBreak === 'Y') break;
+        if (!SC && prevBar && prevBar.item.f.SysBreak === 'Y') break;
       }
       systems.push({ from: first, to: m, hdr, sum });
     }
 
     // ----- header text -----
-    let y = 40;
-    if (info.Title) { out.push(`<text x="${W / 2}" y="${y + 14}" class="title" text-anchor="middle">${esc(info.Title)}</text>`); y += 34; }
-    if (info.Author) { out.push(`<text x="${W - MX}" y="${y}" class="sub" text-anchor="end">${esc(info.Author)}</text>`); }
-    if (info.Lyricist) { out.push(`<text x="${MX}" y="${y}" class="sub">${esc(info.Lyricist)}</text>`); }
-    if (info.Author || info.Lyricist) y += 22;
-    y += 24;
+    let y = SC ? 24 : 40;
+    if (!SC && info.Title) { out.push(`<text x="${W / 2}" y="${y + 14}" class="title" text-anchor="middle">${esc(info.Title)}</text>`); y += 34; }
+    if (!SC && info.Author) { out.push(`<text x="${W - MX}" y="${y}" class="sub" text-anchor="end">${esc(info.Author)}</text>`); }
+    if (!SC && info.Lyricist) { out.push(`<text x="${MX}" y="${y}" class="sub">${esc(info.Lyricist)}</text>`); }
+    if (!SC && (info.Author || info.Lyricist)) y += 22;
+    y += SC ? 34 : 24;
 
     const yOf = (top, pos) => top + 16 - pos * HP;
     const glyph = (code, x, yy, cls) => `<text x="${num(x)}" y="${num(yy)}" class="m${cls ? ' ' + cls : ''}">${ch(code)}</text>`;
@@ -162,8 +164,8 @@
       // horizontal scale
       const fixed = S.hdr + meas.slice(S.from, S.to).reduce((a, mm) => a + mm.prefix + 10, 0);
       const slotTotal = meas.slice(S.from, S.to).reduce((a, mm) => a + mm.slotsW, 0);
-      let f = (usable - fixed) / slotTotal; if (last) f = Math.min(f, 1.25); f = Math.max(f, 0.55);
-      const x0 = MX, x1 = !opts.fullWidth && last && f === Math.min(f, 1.25) && (fixed + slotTotal * f) < usable ? MX + fixed + slotTotal * f : MX + usable;
+      let f = (usable - fixed) / slotTotal; if (last) f = Math.min(f, 1.25); f = Math.max(f, 0.55); if (SC) f = 1;
+      const x0 = MX, x1 = SC ? MX + fixed + slotTotal + 70 : !opts.fullWidth && last && f === Math.min(f, 1.25) && (fixed + slotTotal * f) < usable ? MX + fixed + slotTotal * f : MX + usable;
       layout.systems.push({ x0, x1, y0: tops[0] - 34, y1: bottomY, staffs: vis.map((st, k) => ({ s: st.i, top: tops[k] })) });
 
       vis.forEach((st, k) => {
@@ -181,7 +183,7 @@
           let kx = cx + 36;
           for (const p of keyPositions(M0.key, M0.clef)) { out.push(glyph(p.sharp ? 0x64 : 0x66, kx, yOf(top, p.pos))); kx += 8; }
         }
-        if (st.s.label && si === 0 && opts.staffLabels !== false) { const lb = st.s.label.length > 10 ? (st.s.abbr || st.s.label.slice(0, 9) + '.') : st.s.label; out.push(`<text x="${x0 - 20}" y="${top + 36}" class="lbl" text-anchor="end">${esc(lb)}</text>`); }
+        if (st.s.label && si === 0 && opts.staffLabels !== false && !SC) { const lb = st.s.label.length > 10 ? (st.s.abbr || st.s.label.slice(0, 9) + '.') : st.s.label; out.push(`<text x="${x0 - 20}" y="${top + 36}" class="lbl" text-anchor="end">${esc(lb)}</text>`); }
       });
       // left system line, braces, brackets
       let k = 0;
@@ -289,11 +291,20 @@
           if (k < vis.length - 1 && joinsNext(k) && (joinsNext(k).includes('ConnectBars') || joinsNext(k).includes('Brace') || joinsNext(k).includes('Bracket')) && style)
             out.push(line(bx, top + 32, bx, tops[k + 1], 1, 'sl'));
         });
+        barXs[m] = { a: mx, b: mx + mw };
         mx += mw;
       }
       y = bottomY + 20;
     }
-    if (info.Copyright1 || info.Copyright2) {
+    if (SC) {
+      const sb = opts.startBar || 1, x1 = layout.systems[0] ? layout.systems[0].x1 : W;
+      out.push(`<rect class="ruler" x="0" y="0" width="${W}" height="26"/>`);
+      let prevB = layout.systems[0] ? layout.systems[0].x0 : 0;
+      barXs.forEach((b, m) => { if (!b) return; out.push(`<line class="rl" x1="${num(b.b)}" y1="0" x2="${num(b.b)}" y2="26"/>`); out.push(`<text class="rn" x="${num((prevB + b.b) / 2)}" y="18" text-anchor="middle">${sb + m}</text>`); prevB = b.b; });
+      const lastB = barXs.length ? barXs[barXs.length - 1].b : 0; if (x1 > lastB + 10) out.push(`<text class="rn" x="${num((lastB + x1) / 2)}" y="18" text-anchor="middle">${sb + barXs.length}</text>`);
+      layout.scroll = true;
+    }
+    if (!SC && (info.Copyright1 || info.Copyright2)) {
       out.push(`<text x="${W / 2}" y="${y + 20}" text-anchor="middle" class="copy">${esc(info.Copyright1 || '')}${info.Copyright2 ? ' — ' + esc(info.Copyright2) : ''}</text>`); y += 40;
     }
     const H = y + 20;

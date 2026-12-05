@@ -22,7 +22,7 @@ button.t:disabled{cursor:default}button.t:disabled img,button.t:disabled .g,butt
 .fer,.brt,.misc{font-size:16px;font-weight:700}
 #stage{position:absolute;top:80px;bottom:92px;left:0;right:0;overflow:auto;background:#808080}
 #stage.doc{background:#fff}
-#page{margin:0 auto;background:#fff}
+#page{margin:0;background:#fff;min-width:100%}
 #page svg{display:block;width:100%;height:auto;cursor:crosshair}
 #ver{position:fixed;right:10px;bottom:98px;color:#fff;font-weight:700;font-size:12px;pointer-events:none}
 #piano{position:fixed;left:0;right:0;bottom:26px;height:66px;background:#e8e8e8;border-top:1px solid #9a9a9a;overflow:hidden}
@@ -43,6 +43,7 @@ svg .dyn2{font:italic 700 15px 'Times New Roman',Georgia,serif}svg .chordname{fo
 svg .flow,svg .endn{font:italic 12px 'Times New Roman',Georgia,serif}
 svg .n.on *{fill:#d6230a !important;stroke:#d6230a !important}
 svg .sel *{fill:#2f6df6 !important;stroke:#2f6df6 !important}
+svg .ruler{fill:#fff;stroke:#999;stroke-width:1}svg .rl{stroke:#c9b24a;stroke-width:1.5}svg .rn{font:700 13px 'Times New Roman',serif;fill:#1a2fb0}svg .actband{fill:#efefef}
 svg #caret{stroke:#2a3fbf;stroke-width:1.6}svg .actstaff{fill:#2a3fbf}
 svg #ghost{fill:#2a3fbf;opacity:.35;pointer-events:none}
 svg .cross{stroke:#c0c0ff;stroke-width:.8;stroke-dasharray:3 3}svg .edges{fill:rgba(80,120,255,.07);stroke:#8aa0ff;stroke-width:.6}
@@ -611,7 +612,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
 
   function render(score, opts) {
     opts = opts || {};
-    const W = opts.width || 1000, MX = 68, usable = W - 2 * MX;
+    const SC = !!opts.scroll; let W = opts.width || 1000; const MX = SC ? 24 : 68; let usable = W - 2 * MX;
     const out = [];
     const layout = { items: [], systems: [] };
     let rid = 0;
@@ -690,6 +691,8 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       meas.push({ slots, ordered, mlen, prefix, slotsW, natural: prefix + slotsW + 10 });
     }
 
+    const barXs = [];
+    if (SC) { let tot = 0; meas.forEach(mm => { tot += mm.natural; }); W = Math.max(opts.width || 1000, Math.ceil(2 * MX + 70 + tot + 120)); usable = W - 2 * MX; }
     // ----- group staves for brackets/braces -----
     const vis = staves; // visible, in order
     const joinsNext = k => { const w = NWC.list(vis[k].s.props.WithNextStaff); return w.length ? w : null; };
@@ -708,18 +711,18 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
         if (m > first && sum + w + hdr > usable) break;
         sum += w; m++;
         const prevBar = vis[0] && vis[0].ms[m - 1] && vis[0].ms[m - 1].bar;
-        if (prevBar && prevBar.item.f.SysBreak === 'Y') break;
+        if (!SC && prevBar && prevBar.item.f.SysBreak === 'Y') break;
       }
       systems.push({ from: first, to: m, hdr, sum });
     }
 
     // ----- header text -----
-    let y = 40;
-    if (info.Title) { out.push(`<text x="${W / 2}" y="${y + 14}" class="title" text-anchor="middle">${esc(info.Title)}</text>`); y += 34; }
-    if (info.Author) { out.push(`<text x="${W - MX}" y="${y}" class="sub" text-anchor="end">${esc(info.Author)}</text>`); }
-    if (info.Lyricist) { out.push(`<text x="${MX}" y="${y}" class="sub">${esc(info.Lyricist)}</text>`); }
-    if (info.Author || info.Lyricist) y += 22;
-    y += 24;
+    let y = SC ? 24 : 40;
+    if (!SC && info.Title) { out.push(`<text x="${W / 2}" y="${y + 14}" class="title" text-anchor="middle">${esc(info.Title)}</text>`); y += 34; }
+    if (!SC && info.Author) { out.push(`<text x="${W - MX}" y="${y}" class="sub" text-anchor="end">${esc(info.Author)}</text>`); }
+    if (!SC && info.Lyricist) { out.push(`<text x="${MX}" y="${y}" class="sub">${esc(info.Lyricist)}</text>`); }
+    if (!SC && (info.Author || info.Lyricist)) y += 22;
+    y += SC ? 34 : 24;
 
     const yOf = (top, pos) => top + 16 - pos * HP;
     const glyph = (code, x, yy, cls) => `<text x="${num(x)}" y="${num(yy)}" class="m${cls ? ' ' + cls : ''}">${ch(code)}</text>`;
@@ -739,8 +742,8 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       // horizontal scale
       const fixed = S.hdr + meas.slice(S.from, S.to).reduce((a, mm) => a + mm.prefix + 10, 0);
       const slotTotal = meas.slice(S.from, S.to).reduce((a, mm) => a + mm.slotsW, 0);
-      let f = (usable - fixed) / slotTotal; if (last) f = Math.min(f, 1.25); f = Math.max(f, 0.55);
-      const x0 = MX, x1 = !opts.fullWidth && last && f === Math.min(f, 1.25) && (fixed + slotTotal * f) < usable ? MX + fixed + slotTotal * f : MX + usable;
+      let f = (usable - fixed) / slotTotal; if (last) f = Math.min(f, 1.25); f = Math.max(f, 0.55); if (SC) f = 1;
+      const x0 = MX, x1 = SC ? MX + fixed + slotTotal + 70 : !opts.fullWidth && last && f === Math.min(f, 1.25) && (fixed + slotTotal * f) < usable ? MX + fixed + slotTotal * f : MX + usable;
       layout.systems.push({ x0, x1, y0: tops[0] - 34, y1: bottomY, staffs: vis.map((st, k) => ({ s: st.i, top: tops[k] })) });
 
       vis.forEach((st, k) => {
@@ -758,7 +761,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
           let kx = cx + 36;
           for (const p of keyPositions(M0.key, M0.clef)) { out.push(glyph(p.sharp ? 0x64 : 0x66, kx, yOf(top, p.pos))); kx += 8; }
         }
-        if (st.s.label && si === 0 && opts.staffLabels !== false) { const lb = st.s.label.length > 10 ? (st.s.abbr || st.s.label.slice(0, 9) + '.') : st.s.label; out.push(`<text x="${x0 - 20}" y="${top + 36}" class="lbl" text-anchor="end">${esc(lb)}</text>`); }
+        if (st.s.label && si === 0 && opts.staffLabels !== false && !SC) { const lb = st.s.label.length > 10 ? (st.s.abbr || st.s.label.slice(0, 9) + '.') : st.s.label; out.push(`<text x="${x0 - 20}" y="${top + 36}" class="lbl" text-anchor="end">${esc(lb)}</text>`); }
       });
       // left system line, braces, brackets
       let k = 0;
@@ -866,11 +869,20 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
           if (k < vis.length - 1 && joinsNext(k) && (joinsNext(k).includes('ConnectBars') || joinsNext(k).includes('Brace') || joinsNext(k).includes('Bracket')) && style)
             out.push(line(bx, top + 32, bx, tops[k + 1], 1, 'sl'));
         });
+        barXs[m] = { a: mx, b: mx + mw };
         mx += mw;
       }
       y = bottomY + 20;
     }
-    if (info.Copyright1 || info.Copyright2) {
+    if (SC) {
+      const sb = opts.startBar || 1, x1 = layout.systems[0] ? layout.systems[0].x1 : W;
+      out.push(`<rect class="ruler" x="0" y="0" width="${W}" height="26"/>`);
+      let prevB = layout.systems[0] ? layout.systems[0].x0 : 0;
+      barXs.forEach((b, m) => { if (!b) return; out.push(`<line class="rl" x1="${num(b.b)}" y1="0" x2="${num(b.b)}" y2="26"/>`); out.push(`<text class="rn" x="${num((prevB + b.b) / 2)}" y="18" text-anchor="middle">${sb + m}</text>`); prevB = b.b; });
+      const lastB = barXs.length ? barXs[barXs.length - 1].b : 0; if (x1 > lastB + 10) out.push(`<text class="rn" x="${num((lastB + x1) / 2)}" y="18" text-anchor="middle">${sb + barXs.length}</text>`);
+      layout.scroll = true;
+    }
+    if (!SC && (info.Copyright1 || info.Copyright2)) {
       out.push(`<text x="${W / 2}" y="${y + 20}" text-anchor="middle" class="copy">${esc(info.Copyright1 || '')}${info.Copyright2 ? ' — ' + esc(info.Copyright2) : ''}</text>`); y += 40;
     }
     const H = y + 20;
@@ -2123,7 +2135,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native;
   const post = m => native && native.postMessage(m);
   const player = new NWCPlayer(highlight), editor = new NWCEditor(refresh), ed = editor;
-  let doc = null, songCounter = 0, layout = null, lastOn = new Set(), ghost = null, playingStaff = null, pausedAt = null, playStart = 0;
+  let svgW = 1000, doc = null, songCounter = 0, layout = null, lastOn = new Set(), ghost = null, playingStaff = null, pausedAt = null, playStart = 0;
   const VIEW = Object.assign({ zoom: 1.1, edges: false, cross: false, labels: false, stafflabels: false, barnums: false, layering: true, viewer: false, status: true, r1: true, r2: true, r3: true, piano: true, playOnEntry: true }, JSON.parse(localStorage.getItem('nwc.view') || '{}'));
   const saveView = () => localStorage.setItem('nwc.view', JSON.stringify(VIEW));
   const CMD = {}; const CMDN = {};
@@ -2161,8 +2173,8 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   // ================= drawing =================
   function refresh() {
     if (!doc) { $('page').innerHTML = ''; setStatus(); setTitle(); syncTools(); return; }
-    const r = NWCRender.render(ed.score, { width: 1000, fullWidth: true }); layout = r.layout; $('page').innerHTML = r.svg;
-    $('page').style.width = (VIEW.zoom === 'fit' ? '100%' : Math.round(1000 * VIEW.zoom) + 'px');
+    const r = NWCRender.render(ed.score, { width: 600, scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg;
+    const z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom; $('page').style.width = Math.round(svgW * z) + 'px';
     overlays(); syncTools(); setStatus(); setTitle();
   }
   const NS = 'http://www.w3.org/2000/svg';
@@ -2173,13 +2185,15 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     if (!VIEW.viewer) {
       const si = ed.selIdx(); if (si) si.forEach(i => svg.querySelectorAll('.e' + ed.staff + '_' + i).forEach(n => n.classList.add('sel')));
       for (const S of layout.systems) for (const st of S.staffs) if (st.s === ed.staff) {
-        svg.appendChild(el('rect', { class: 'actstaff', x: S.x0 - 12, y: st.top - 2, width: 3, height: 36 }));
+        svg.insertBefore(el('rect', { class: 'actband', x: 0, y: st.top - 30, width: svgW, height: 94 }), svg.firstChild);
+        svg.appendChild(el('rect', { class: 'actstaff', x: 0, y: st.top - 30, width: 5, height: 94 }));
         if (VIEW.edges) { const p = ed.getStaffProps(ed.staff); const bt = +p.BoundaryTop || 12, bb = +p.BoundaryBottom || 12; svg.appendChild(el('rect', { class: 'edges', x: S.x0, y: st.top - bt * 4 + 16 - 16 + 0, width: S.x1 - S.x0, height: 32 + bt * 4 + bb * 4 - 0 })); }
       }
       const c = ed.caretXY(layout);
       if (c) {
         svg.appendChild(el('line', { id: 'caret', x1: c.x, x2: c.x, y1: c.top - 14, y2: c.top + 46 }));
-        if (VIEW.cross) { svg.appendChild(el('line', { class: 'cross', x1: c.x, x2: c.x, y1: 0, y2: 99999 })); svg.appendChild(el('line', { class: 'cross', x1: 0, x2: 1000, y1: c.top + 16 - ed.curPos * 4, y2: c.top + 16 - ed.curPos * 4 })); }
+        if (VIEW.cross) { svg.appendChild(el('line', { class: 'cross', x1: c.x, x2: c.x, y1: 0, y2: 99999 })); svg.appendChild(el('line', { class: 'cross', x1: 0, x2: svgW, y1: c.top + 16 - ed.curPos * 4, y2: c.top + 16 - ed.curPos * 4 })); }
+        { const stg = $('stage'), z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom, px = c.x * z; if (px > stg.scrollLeft + stg.clientWidth - 60) stg.scrollLeft = px - stg.clientWidth + 160; else if (px < stg.scrollLeft + 40) stg.scrollLeft = Math.max(0, px - 160); }
         ghost = { x: c.x + 8, y: c.top + 16 - ed.curPos * 4, top: c.top };
         svg.appendChild(el('ellipse', { id: 'ghost', cx: ghost.x, cy: ghost.y, rx: 5.2, ry: 3.7, transform: `rotate(-20 ${ghost.x} ${ghost.y})` }));
       }
@@ -2263,7 +2277,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   }
   function insertPalLine(kind, label) { if (!doc) return; insertPal(kind, label); }
   function selectorPop(items, x, y, fn) { NWCUI.popup(items, x === undefined ? 220 : x, y === undefined ? 160 : y, it => fn(it), { enabled: () => true }); }
-  function caretPoint() { const svg = $('page').querySelector('svg'); const c = layout && ed.caretXY(layout); if (!svg || !c) return [220, 160]; const r = svg.getBoundingClientRect(), k = r.width / 1000; return [r.left + c.x * k, r.top + (c.top + 40) * k]; }
+  function caretPoint() { const svg = $('page').querySelector('svg'); const c = layout && ed.caretXY(layout); if (!svg || !c) return [220, 160]; const r = svg.getBoundingClientRect(), k = r.width / svgW; return [r.left + c.x * k, r.top + (c.top + 40) * k]; }
 
   // ================= commands =================
   const def = (ids, fn) => [].concat(ids).forEach(i => { CMD[i] = fn; });
@@ -2332,7 +2346,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   def(53, () => { VIEW.viewer = !VIEW.viewer; saveView(); refresh(); }); def(69, () => refresh());
   def(32040, () => { VIEW.status = !VIEW.status; saveView(); applyAll(); });
   const setZoom = z => { VIEW.zoom = Math.max(0.25, Math.min(4, z)); saveView(); applyAll(); };
-  const curZoom = () => VIEW.zoom === 'fit' ? ($('stage').clientWidth / 1000) : VIEW.zoom;
+  const curZoom = () => VIEW.zoom === 'fit' ? 1 : VIEW.zoom;
   def(48, () => setZoom(curZoom() * 1.15)); def(49, () => setZoom(curZoom() / 1.15));
   def(50, async () => { const r = await D.form('Editor Zoom', [{ key: 'z', label: 'Zoom (%)', type: 'number', min: 25, max: 400, value: Math.round(curZoom() * 100) }, { key: 'fit', label: 'Fit to window width', type: 'check', value: VIEW.zoom === 'fit' }], {}); if (!r) return; if (r.fit) { VIEW.zoom = 'fit'; saveView(); applyAll(); } else setZoom(+r.z / 100); });
   def(20304, async () => { const r = await D.form('Toolbars', [{ key: 'r1', label: 'File / Edit / Play', type: 'check', value: VIEW.r1 }, { key: 'r2', label: 'Insert', type: 'check', value: VIEW.r2 }, { key: 'r3', label: 'Note entry', type: 'check', value: VIEW.r3 }, { key: 'piano', label: 'Piano keyboard', type: 'check', value: VIEW.piano }]); if (!r) return; Object.assign(VIEW, r); saveView(); applyAll(); });
@@ -2421,7 +2435,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     menuItems: m => m.sub };
 
   // ================= mouse =================
-  function svgPoint(ev) { const svg = $('page').querySelector('svg'); if (!svg) return null; const r = svg.getBoundingClientRect(), k = 1000 / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }
+  function svgPoint(ev) { const svg = $('page').querySelector('svg'); if (!svg) return null; const r = svg.getBoundingClientRect(), k = svgW / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }
   function lastMidi() { const st = ed.score.staves[ed.staff], el2 = NWC.analyzeStaff(st).els[ed.caret - 1]; return el2 && el2.kind === 'chord' && el2.notes.length ? el2.notes[el2.notes.length - 1].midi : null; }
   $('page').addEventListener('mousedown', ev => {
     if (!doc || !layout || ev.button === 2) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (!hit) { ed.clearSel(); refresh(); return; }

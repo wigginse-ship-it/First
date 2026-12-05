@@ -5,7 +5,7 @@
   const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native;
   const post = m => native && native.postMessage(m);
   const player = new NWCPlayer(highlight), editor = new NWCEditor(refresh), ed = editor;
-  let doc = null, songCounter = 0, layout = null, lastOn = new Set(), ghost = null, playingStaff = null, pausedAt = null, playStart = 0;
+  let svgW = 1000, doc = null, songCounter = 0, layout = null, lastOn = new Set(), ghost = null, playingStaff = null, pausedAt = null, playStart = 0;
   const VIEW = Object.assign({ zoom: 1.1, edges: false, cross: false, labels: false, stafflabels: false, barnums: false, layering: true, viewer: false, status: true, r1: true, r2: true, r3: true, piano: true, playOnEntry: true }, JSON.parse(localStorage.getItem('nwc.view') || '{}'));
   const saveView = () => localStorage.setItem('nwc.view', JSON.stringify(VIEW));
   const CMD = {}; const CMDN = {};
@@ -43,8 +43,8 @@
   // ================= drawing =================
   function refresh() {
     if (!doc) { $('page').innerHTML = ''; setStatus(); setTitle(); syncTools(); return; }
-    const r = NWCRender.render(ed.score, { width: 1000, fullWidth: true }); layout = r.layout; $('page').innerHTML = r.svg;
-    $('page').style.width = (VIEW.zoom === 'fit' ? '100%' : Math.round(1000 * VIEW.zoom) + 'px');
+    const r = NWCRender.render(ed.score, { width: 600, scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg;
+    const z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom; $('page').style.width = Math.round(svgW * z) + 'px';
     overlays(); syncTools(); setStatus(); setTitle();
   }
   const NS = 'http://www.w3.org/2000/svg';
@@ -55,13 +55,15 @@
     if (!VIEW.viewer) {
       const si = ed.selIdx(); if (si) si.forEach(i => svg.querySelectorAll('.e' + ed.staff + '_' + i).forEach(n => n.classList.add('sel')));
       for (const S of layout.systems) for (const st of S.staffs) if (st.s === ed.staff) {
-        svg.appendChild(el('rect', { class: 'actstaff', x: S.x0 - 12, y: st.top - 2, width: 3, height: 36 }));
+        svg.insertBefore(el('rect', { class: 'actband', x: 0, y: st.top - 30, width: svgW, height: 94 }), svg.firstChild);
+        svg.appendChild(el('rect', { class: 'actstaff', x: 0, y: st.top - 30, width: 5, height: 94 }));
         if (VIEW.edges) { const p = ed.getStaffProps(ed.staff); const bt = +p.BoundaryTop || 12, bb = +p.BoundaryBottom || 12; svg.appendChild(el('rect', { class: 'edges', x: S.x0, y: st.top - bt * 4 + 16 - 16 + 0, width: S.x1 - S.x0, height: 32 + bt * 4 + bb * 4 - 0 })); }
       }
       const c = ed.caretXY(layout);
       if (c) {
         svg.appendChild(el('line', { id: 'caret', x1: c.x, x2: c.x, y1: c.top - 14, y2: c.top + 46 }));
-        if (VIEW.cross) { svg.appendChild(el('line', { class: 'cross', x1: c.x, x2: c.x, y1: 0, y2: 99999 })); svg.appendChild(el('line', { class: 'cross', x1: 0, x2: 1000, y1: c.top + 16 - ed.curPos * 4, y2: c.top + 16 - ed.curPos * 4 })); }
+        if (VIEW.cross) { svg.appendChild(el('line', { class: 'cross', x1: c.x, x2: c.x, y1: 0, y2: 99999 })); svg.appendChild(el('line', { class: 'cross', x1: 0, x2: svgW, y1: c.top + 16 - ed.curPos * 4, y2: c.top + 16 - ed.curPos * 4 })); }
+        { const stg = $('stage'), z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom, px = c.x * z; if (px > stg.scrollLeft + stg.clientWidth - 60) stg.scrollLeft = px - stg.clientWidth + 160; else if (px < stg.scrollLeft + 40) stg.scrollLeft = Math.max(0, px - 160); }
         ghost = { x: c.x + 8, y: c.top + 16 - ed.curPos * 4, top: c.top };
         svg.appendChild(el('ellipse', { id: 'ghost', cx: ghost.x, cy: ghost.y, rx: 5.2, ry: 3.7, transform: `rotate(-20 ${ghost.x} ${ghost.y})` }));
       }
@@ -145,7 +147,7 @@
   }
   function insertPalLine(kind, label) { if (!doc) return; insertPal(kind, label); }
   function selectorPop(items, x, y, fn) { NWCUI.popup(items, x === undefined ? 220 : x, y === undefined ? 160 : y, it => fn(it), { enabled: () => true }); }
-  function caretPoint() { const svg = $('page').querySelector('svg'); const c = layout && ed.caretXY(layout); if (!svg || !c) return [220, 160]; const r = svg.getBoundingClientRect(), k = r.width / 1000; return [r.left + c.x * k, r.top + (c.top + 40) * k]; }
+  function caretPoint() { const svg = $('page').querySelector('svg'); const c = layout && ed.caretXY(layout); if (!svg || !c) return [220, 160]; const r = svg.getBoundingClientRect(), k = r.width / svgW; return [r.left + c.x * k, r.top + (c.top + 40) * k]; }
 
   // ================= commands =================
   const def = (ids, fn) => [].concat(ids).forEach(i => { CMD[i] = fn; });
@@ -214,7 +216,7 @@
   def(53, () => { VIEW.viewer = !VIEW.viewer; saveView(); refresh(); }); def(69, () => refresh());
   def(32040, () => { VIEW.status = !VIEW.status; saveView(); applyAll(); });
   const setZoom = z => { VIEW.zoom = Math.max(0.25, Math.min(4, z)); saveView(); applyAll(); };
-  const curZoom = () => VIEW.zoom === 'fit' ? ($('stage').clientWidth / 1000) : VIEW.zoom;
+  const curZoom = () => VIEW.zoom === 'fit' ? 1 : VIEW.zoom;
   def(48, () => setZoom(curZoom() * 1.15)); def(49, () => setZoom(curZoom() / 1.15));
   def(50, async () => { const r = await D.form('Editor Zoom', [{ key: 'z', label: 'Zoom (%)', type: 'number', min: 25, max: 400, value: Math.round(curZoom() * 100) }, { key: 'fit', label: 'Fit to window width', type: 'check', value: VIEW.zoom === 'fit' }], {}); if (!r) return; if (r.fit) { VIEW.zoom = 'fit'; saveView(); applyAll(); } else setZoom(+r.z / 100); });
   def(20304, async () => { const r = await D.form('Toolbars', [{ key: 'r1', label: 'File / Edit / Play', type: 'check', value: VIEW.r1 }, { key: 'r2', label: 'Insert', type: 'check', value: VIEW.r2 }, { key: 'r3', label: 'Note entry', type: 'check', value: VIEW.r3 }, { key: 'piano', label: 'Piano keyboard', type: 'check', value: VIEW.piano }]); if (!r) return; Object.assign(VIEW, r); saveView(); applyAll(); });
@@ -303,7 +305,7 @@
     menuItems: m => m.sub };
 
   // ================= mouse =================
-  function svgPoint(ev) { const svg = $('page').querySelector('svg'); if (!svg) return null; const r = svg.getBoundingClientRect(), k = 1000 / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }
+  function svgPoint(ev) { const svg = $('page').querySelector('svg'); if (!svg) return null; const r = svg.getBoundingClientRect(), k = svgW / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }
   function lastMidi() { const st = ed.score.staves[ed.staff], el2 = NWC.analyzeStaff(st).els[ed.caret - 1]; return el2 && el2.kind === 'chord' && el2.notes.length ? el2.notes[el2.notes.length - 1].midi : null; }
   $('page').addEventListener('mousedown', ev => {
     if (!doc || !layout || ev.button === 2) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (!hit) { ed.clearSel(); refresh(); return; }
