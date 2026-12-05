@@ -159,9 +159,10 @@
     return null;
   };
   // existing item (note head) under the pointer?
-  P.itemAt = function (layout, h) {
+  P.itemAt = function (layout, h, tol) {
+    tol = tol || 7;
     let best = null;
-    for (const e of layout.items) if (e.s === h.staff && e.sys === h.sys && e.chord && Math.abs(e.x + 5 - h.x) < 7) { if (!best || Math.abs(e.x - h.x) < Math.abs(best.x - h.x)) best = e; }
+    for (const e of layout.items) if (e.s === h.staff && e.sys === h.sys && e.chord && Math.abs(e.x + 5 - h.x) < tol) { if (!best || Math.abs(e.x - h.x) < Math.abs(best.x - h.x)) best = e; }
     return best;
   };
   // clicking over the clef / key / time-signature area only places the caret there (no note)

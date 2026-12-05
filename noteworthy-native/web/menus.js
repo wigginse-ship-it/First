@@ -91,5 +91,25 @@
       container.append(row);
     });
   }
-  root.NWCUI = { popup, closePopups, menubar, toolbars, shortcut, MAC, labelOfId, TOOLBARS };
+  // ---------- full-screen drill-down menu for phones (same menu tree as the menu bar) ----------
+  function closeSheet() { document.querySelectorAll('.sh').forEach(e => e.remove()); }
+  function sheet(run, S) {
+    closeSheet(); const stack = [{ title: 'NoteWorthy Composer', items: root.NWC_MENU.map(m => ({ l: m.l, sub: m.sub })) }];
+    const ov = h('div', { class: 'sh' }); document.body.append(ov);
+    function draw() {
+      const cur = stack[stack.length - 1]; ov.innerHTML = '';
+      const head = h('div', { class: 'sh-h' }, stack.length > 1 ? h('button', { onclick: () => { stack.pop(); draw(); } }, '‹ Back') : h('span', {}), h('b', {}, cur.title), h('button', { onclick: closeSheet }, 'Close'));
+      const list = h('div', { class: 'sh-l' });
+      cur.items.forEach(it => {
+        if (it.sep) { list.append(h('div', { class: 'sh-sep' })); return; }
+        const en = it.sub ? true : (S.enabled ? S.enabled(it) : true), on = S.checked && !it.sub ? S.checked(it) : false;
+        const row = h('div', { class: 'sh-i' + (en ? '' : ' dis') }, h('span', { class: 'sh-c' }, on ? '✓' : ''), h('span', { class: 'sh-t' }, it.l.replace(/\.\.\.$/, '…')), h('span', { class: 'sh-k' }, it.sub ? '›' : ''));
+        row.onclick = () => { if (!en) return; if (it.sub) { stack.push({ title: it.l, items: it.sub }); draw(); } else { closeSheet(); run(it); } };
+        list.append(row);
+      });
+      ov.append(head, list);
+    }
+    draw();
+  }
+  root.NWCUI = { popup, closePopups, menubar, toolbars, shortcut, MAC, labelOfId, TOOLBARS, sheet, closeSheet, icon: I };
 })(self);

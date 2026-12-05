@@ -6,8 +6,8 @@
   const post = m => native && native.postMessage(m);
   const player = new NWCPlayer(highlight), editor = new NWCEditor(refresh), ed = editor;
   let svgW = 1000, doc = null, songCounter = 0, layout = null, lastOn = new Set(), ghost = null, playingStaff = null, pausedAt = null, playStart = 0;
-  const VIEW = Object.assign({ zoom: 1.1, edges: false, cross: false, labels: false, stafflabels: false, barnums: false, layering: true, viewer: false, status: true, r1: true, r2: true, r3: true, piano: true, playOnEntry: true }, JSON.parse(localStorage.getItem('nwc.view') || '{}'));
-  const saveView = () => localStorage.setItem('nwc.view', JSON.stringify(VIEW));
+  const VIEW = Object.assign({ zoom: 1.1, edges: false, cross: false, labels: false, stafflabels: false, barnums: false, layering: true, viewer: false, status: true, r1: true, r2: true, r3: true, piano: true, playOnEntry: true }, (() => { try { return JSON.parse(localStorage.getItem('nwc.view') || '{}'); } catch (e) { return {}; } })());
+  const saveView = () => { try { localStorage.setItem('nwc.view', JSON.stringify(VIEW)); } catch (e) {} };
   const CMD = {}; const CMDN = {};
   const NODOC = new Set([2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040]);
   const DUR = { 101: 'Whole', 102: 'Half', 103: '4th', 104: '8th', 105: '16th', 106: '32nd', 107: '64th' };
@@ -16,7 +16,7 @@
   const q = NWCObj.quote;
 
   // ================= document handling =================
-  function setTitle() { const t = 'NoteWorthy Composer' + (doc ? ' - [' + doc.name + (ed.dirty ? ' •' : '') + ']' : ''); document.title = t; post({ type: 'title', text: t }); }
+  function setTitle() { const tt = document.querySelector('#topbar .ttl'); if (tt) tt.textContent = doc ? doc.name + (ed.dirty ? ' •' : '') : 'NoteWorthy Composer'; const t = 'NoteWorthy Composer' + (doc ? ' - [' + doc.name + (ed.dirty ? ' •' : '') + ']' : ''); document.title = t; post({ type: 'title', text: t }); }
   function openScore(score, name, atStart, extra) {
     stopPlay(); lastOn = new Set(); doc = Object.assign({ name }, extra || {}); ed.load(score, atStart);
     $('stage').classList.add('doc'); $('ver').style.display = 'none'; ed.curPos = 0; applyAll();
@@ -33,17 +33,48 @@
     } catch (e) { console.error(e); D.message('Open', String(e.message || e)); }
   }
   window.openFileB64 = (name, b64) => { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return openBytes(name, u8); };
-  function download(name, bytesOrText, mime) {
+  // --- tiny zip writer (stored, no compression) so binary files can leave sandboxes that only allow a few extensions
+  const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zipOf(name, u8) {
+    const nm = new TextEncoder().encode(name), crc = crc32(u8), n = u8.length, w16 = v => [v & 255, (v >> 8) & 255], w32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
+    const loc = [0x50, 0x4B, 3, 4, ...w16(20), ...w16(0), ...w16(0), ...w16(0), ...w16(0x21), ...w32(crc), ...w32(n), ...w32(n), ...w16(nm.length), ...w16(0), ...nm];
+    const cen = [0x50, 0x4B, 1, 2, ...w16(20), ...w16(20), ...w16(0), ...w16(0), ...w16(0), ...w16(0x21), ...w32(crc), ...w32(n), ...w32(n), ...w16(nm.length), ...w16(0), ...w16(0), ...w16(0), ...w16(0), ...w32(0), ...w32(0), ...nm];
+    const eoc = [0x50, 0x4B, 5, 6, ...w16(0), ...w16(0), ...w16(1), ...w16(1), ...w32(cen.length), ...w32(loc.length + n), ...w16(0)];
+    const out = new Uint8Array(loc.length + n + cen.length + eoc.length); out.set(loc, 0); out.set(u8, loc.length); out.set(cen, loc.length + n); out.set(eoc, loc.length + n + cen.length); return out;
+  }
+  let dlCap; const getDl = async () => { if (dlCap !== undefined) return dlCap; try { dlCap = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dlCap = null; } return dlCap; };
+  function toast(t) { const e = h('div', { class: 'toast' }, t); document.body.append(e); setTimeout(() => e.remove(), 3200); }
+  async function download(name, bytesOrText, mime) {
     if (native && typeof bytesOrText === 'string') { post({ type: 'save', name, text: bytesOrText }); return; }
     if (native) { let s = ''; for (let i = 0; i < bytesOrText.length; i += 8192) s += String.fromCharCode(...bytesOrText.subarray(i, i + 8192)); post({ type: 'saveb64', name, b64: btoa(s) }); return; }
+    const dl = await getDl();
+    if (dl) {
+      // the hosted viewer only accepts certain file extensions: text goes out as .txt, MIDI inside a .zip
+      let fn = name, data = bytesOrText;
+      if (/\.nwctxt$/i.test(fn)) fn += '.txt';
+      else if (/\.(mid|midi|nwc)$/i.test(fn)) { const u = typeof data === 'string' ? new TextEncoder().encode(data) : data; data = zipOf(fn, u); fn = fn.replace(/\.[^.]+$/, '') + '.zip'; }
+      try { await dl.save({ filename: fn, data }); toast('Saved ' + fn); if (/\.txt$/i.test(fn)) toast('Saved ' + fn + ' (NoteWorthy text - rename to .nwctxt if you like)'); }
+      catch (e) { if (!e || e.code !== 'declined') D.message('Save', 'The file could not be saved here (' + ((e && e.code) || 'unavailable') + ').'); }
+      return;
+    }
     const a = h('a', { href: URL.createObjectURL(new Blob([bytesOrText], { type: mime || 'application/octet-stream' })), download: name }); document.body.append(a); a.click(); a.remove();
+  }
+  function svgExport() {
+    const c = $('page').cloneNode(true); c.querySelectorAll('.sel,#caret,#ghost,.actstaff,.actband,.cross,.edges,.ruler,.rl,.rn').forEach(n => n.remove());
+    const sv = c.querySelector('svg'); let css = '';
+    try { for (const sh of document.styleSheets) for (const r of sh.cssRules) {
+      if (r.type === CSSRule.FONT_FACE_RULE && /NWC2STDA/.test(r.cssText)) css += r.cssText + '\n';
+      else if (r.selectorText && /^svg[ .]/.test(r.selectorText) && !/sel|ghost|caret|actstaff|actband|cross|edges|ruler|plabel|bnum/.test(r.selectorText)) css += r.cssText.replace(/(^|,\s*)svg\s+/g, '$1') + '\n'; } } catch (e) {}
+    sv.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); sv.insertAdjacentHTML('afterbegin', '<style>' + css.replace(/</g, '&lt;') + '</style><rect width="100%" height="100%" fill="#fff"/>');
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + sv.outerHTML;
   }
   const fileBase = () => (doc ? doc.name : 'song').replace(/[<>:"/\\|?*]/g, '').replace(/\s+/g, '_') || 'song';
 
   // ================= drawing =================
   function refresh() {
     if (!doc) { $('page').innerHTML = ''; setStatus(); setTitle(); syncTools(); return; }
-    const r = NWCRender.render(ed.score, { width: 600, scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg;
+    const r = NWCRender.render(ed.score, { width: Math.max(600, Math.ceil(($('stage').clientWidth || 600) / (VIEW.zoom === 'fit' ? 1 : VIEW.zoom))), scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg;
     const z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom; $('page').style.width = Math.round(svgW * z) + 'px';
     overlays(); syncTools(); setStatus(); setTitle();
   }
@@ -94,7 +125,7 @@
     return { 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
   }
   function syncTools() {
-    document.querySelectorAll('#tbs button').forEach(b => {
+    document.querySelectorAll('#tbs button, #topbar button[data-c], #dock button[data-c]').forEach(b => {
       const c = b.dataset.c; const id = /^\d+$/.test(c) ? +c : c; const noDoc = !doc;
       let en = true; if (typeof id === 'number') en = enabledId(id); else en = !(noDoc);
       b.disabled = !en; b.classList.toggle('on', typeof id === 'number' && isChecked(id));
@@ -108,11 +139,26 @@
     lastOn = on;
     if (on.size) { const n = document.querySelector('.e' + ids[0]); if (n) { const r = n.getBoundingClientRect(), st = $('stage').getBoundingClientRect(); if (r.bottom > st.bottom - 40 || r.top < st.top + 10) $('stage').scrollTop += r.top - st.top - 120; } }
   }
-  function applyAll() {
-    ['r1', 'r2', 'r3'].forEach(r => { $(r).style.display = VIEW[r] ? '' : 'none'; }); $('piano').style.display = VIEW.piano ? '' : 'none'; $('status').style.display = VIEW.status ? '' : 'none';
-    layoutBars(); refresh();
+  const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 1;
+  let toolsOpen = false, pianoTouched = false, lastPtr = 'mouse', selMode = false;
+  function setMode() {
+    const b = document.body; b.classList.toggle('touch', IS_TOUCH); b.classList.toggle('compact', IS_TOUCH ? innerWidth < 720 : innerWidth < 560);
+    b.classList.toggle('tools', toolsOpen || !b.classList.contains('compact'));
+    if (IS_TOUCH && !pianoTouched) VIEW.piano = innerHeight >= 520;
   }
-  function layoutBars() { const top = $('mbar').offsetHeight + $('tbs').offsetHeight; $('stage').style.top = top + 'px'; $('stage').style.bottom = (VIEW.piano ? 66 : 0) + (VIEW.status ? 26 : 0) + 'px'; $('piano').style.bottom = (VIEW.status ? 26 : 0) + 'px'; $('ver').style.bottom = ((VIEW.piano ? 66 : 0) + (VIEW.status ? 26 : 0) + 6) + 'px'; }
+  const hgt = el => (!el || getComputedStyle(el).display === 'none') ? 0 : el.offsetHeight;
+  function applyAll() {
+    setMode();
+    ['r1', 'r2', 'r3'].forEach(r => { $(r).style.display = VIEW[r] ? '' : 'none'; }); $('piano').style.display = VIEW.piano ? '' : 'none'; $('status').style.display = VIEW.status ? '' : 'none';
+    buildPiano(); layoutBars(); refresh();
+  }
+  function layoutBars() {
+    const tb = $('mbar').offsetHeight && getComputedStyle($('mbar')).display !== 'none' ? $('mbar').offsetHeight : 0, tp = hgt($('topbar'));
+    $('tbs').style.top = (tb + tp) + 'px'; const top = tb + tp + hgt($('tbs'));
+    const sH = hgt($('status')), pH = hgt($('piano')), dH = hgt($('dock'));
+    $('status').style.bottom = '0px'; $('piano').style.bottom = sH + 'px'; $('dock').style.bottom = (sH + pH) + 'px';
+    $('stage').style.top = top + 'px'; $('stage').style.bottom = (sH + pH + dH) + 'px'; $('ver').style.bottom = (sH + pH + dH + 6) + 'px';
+  }
 
   // ================= sound =================
   let midiInOn = false, nativeAudio = false;
@@ -161,8 +207,8 @@
   def(7, async () => { if (doc && doc.orig && await D.confirm('Revert', 'Discard all changes since the last save?', 'Revert')) { const u = doc.orig; await openBytes(doc.file, u); } else if (doc && !doc.orig) D.message('Revert', 'This score has not been saved to a file yet.'); });
   def([8, 24365], async () => { if (!(await confirmDiscard())) return; stopPlay(); doc = null; $('stage').classList.remove('doc'); $('ver').style.display = ''; ed.score = null; refresh(); syncTools(); });
   def(10, async () => {
-    const r = await D.form('Export', [{ key: 'fmt', label: 'Format', type: 'select', options: [{ v: '1', l: 'Standard MIDI File, Type 1 (each staff a track)' }, { v: '0', l: 'Standard MIDI File, Type 0 (single track)' }, { v: 'txt', l: 'NoteWorthy text (.nwctxt)' }], value: '1' }]); if (!r) return;
-    if (r.fmt === 'txt') download(fileBase() + '.nwctxt', NWC.serialize(ed.score), 'text/plain'); else download(fileBase() + '.mid', NWCMidi.exportMidi(ed.score, +r.fmt), 'audio/midi');
+    const r = await D.form('Export', [{ key: 'fmt', label: 'Format', type: 'select', options: [{ v: '1', l: 'Standard MIDI File, Type 1 (each staff a track)' }, { v: '0', l: 'Standard MIDI File, Type 0 (single track)' }, { v: 'txt', l: 'NoteWorthy text (.nwctxt)' }, { v: 'svg', l: 'Score image (.svg)' }], value: '1' }]); if (!r) return;
+    if (r.fmt === 'svg') download(fileBase() + '.svg', svgExport(), 'image/svg+xml'); else if (r.fmt === 'txt') download(fileBase() + '.nwctxt', NWC.serialize(ed.score), 'text/plain'); else download(fileBase() + '.mid', NWCMidi.exportMidi(ed.score, +r.fmt), 'audio/midi');
   });
   async function save(as) {
     if (!doc) return; const text = NWC.serialize(ed.score);
@@ -181,7 +227,7 @@
     stv.forEach(x => { const on = list.querySelectorAll('input')[x.i].checked ? 'Y' : 'N'; if (on !== (x.p.Visible === 'N' ? 'N' : 'Y')) ed.setStaffProps({ Visible: on }, x.i); });
   });
   function setPg(k, v) { const i = ed.score.pre.findIndex(l => l.startsWith('|PgSetup')); if (i < 0) return; const r = NWC.rawFields(ed.score.pre[i]); if (!(k in r.vals)) r.keys.push(k); r.vals[k] = String(v); ed.score.pre[i] = NWC.buildLine(r); }
-  def([209, 210], () => { stopPlay(); window.print(); });
+  def([209, 210], () => { stopPlay(); try { window.print(); } catch (e) { D.message('Print', 'Printing is not available here. Use File > Export > Score image (.svg) and print that.'); } });
   def(211, () => {
     const ov = h('div', { class: 'pv' }, h('div', { class: 'pv-bar' }, h('button', { onclick: () => { window.print(); } }, 'Print…'), h('button', { onclick: () => ov.remove() }, 'Close'), h('span', {}, 'Print Preview  –  ' + (doc ? doc.name : ''))), h('div', { class: 'pv-page' })); ov.querySelector('.pv-page').innerHTML = $('page').innerHTML; ov.querySelectorAll('.sel,#caret,#ghost,.actstaff,.cross,.edges').forEach(n => n.remove()); document.body.append(ov); ov.querySelector('.pv-page').style.cssText = 'width:900px'; ov.querySelector('svg').style.cssText = 'width:100%;height:auto'; });
   def(13, () => { if (native) post({ type: 'quit' }); else window.close(); });
@@ -317,7 +363,7 @@
   function svgPoint(ev) { const svg = $('page').querySelector('svg'); if (!svg) return null; const r = svg.getBoundingClientRect(), k = svgW / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }
   function lastMidi() { const st = ed.score.staves[ed.staff], el2 = NWC.analyzeStaff(st).els[ed.caret - 1]; return el2 && el2.kind === 'chord' && el2.notes.length ? el2.notes[el2.notes.length - 1].midi : null; }
   $('page').addEventListener('mousedown', ev => {
-    if (!doc || !layout || ev.button === 2) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (!hit) { ed.clearSel(); refresh(); return; }
+    if (lastPtr === 'touch' || !doc || !layout || ev.button === 2) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (!hit) { ed.clearSel(); refresh(); return; }
     ev.preventDefault(); const existing = ed.itemAt(layout, hit);
     if (existing) { if (ev.shiftKey && ed.sel && ed.sel.staff === hit.staff) { ed.setSel(hit.staff, ed.sel.a, existing.i); ed.staff = hit.staff; ed.caret = existing.i + 1; ed.onChange(); } else { ed.staff = hit.staff; ed.setSel(hit.staff, existing.i, existing.i); ed.selAnchor = existing.i; ed.caret = existing.i + 1; ed.onChange(); } return; }
     if (VIEW.viewer) return;
@@ -327,12 +373,44 @@
     const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m);
   });
   $('page').addEventListener('mousemove', ev => { const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); ed.curPos = hit.pos; } });
-  $('page').addEventListener('contextmenu', ev => {
-    ev.preventDefault(); if (!doc || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
-    if (hit) { const ex = ed.itemAt(layout, hit); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }
-    const has = !!ed.selIdx(); const P = id => (window.NWC_POPUPS[id] || []);
-    NWCUI.popup(has ? window.NWC_POPUPS[2].sub : window.NWC_POPUPS[1].sub, ev.clientX, ev.clientY, run, S);
-  });
+  function showContext(cx, cy) {
+    if (!doc || !layout) return; const p = svgPoint({ clientX: cx, clientY: cy }); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
+    if (hit) { const ex = ed.itemAt(layout, hit, lastPtr === 'touch' ? 16 : 7); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }
+    NWCUI.popup(ed.selIdx() ? window.NWC_POPUPS[2].sub : window.NWC_POPUPS[1].sub, cx, cy, run, S);
+  }
+  $('page').addEventListener('contextmenu', ev => { ev.preventDefault(); if (lastPtr === 'touch') return; showContext(ev.clientX, ev.clientY); });
+  // ----- touch: a tap only moves the cursor (and picks the pitch line); notes are added with the dock or piano
+  addEventListener('pointerdown', e => { lastPtr = e.pointerType || 'mouse'; }, true);
+  let suppressClick = false;
+  function touchTap(ev) {
+    if (!doc || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
+    if (!hit) { ed.clearSel(); refresh(); return; }
+    const ex = ed.itemAt(layout, hit, 16);
+    if (ex) {
+      ed.staff = hit.staff;
+      if (selMode && ed.sel && ed.sel.staff === hit.staff) ed.setSel(hit.staff, ed.sel.a, ex.i); else { ed.setSel(hit.staff, ex.i, ex.i); ed.selAnchor = ex.i; }
+      ed.caret = ex.i + 1; ed.onChange(); return;
+    }
+    ed.staff = hit.staff; ed.sel = null; ed.curPos = hit.pos;
+    const hc = ed.headerCaretAt(layout, hit); ed.caret = hc !== null ? hc : ed.insertIndexAt(layout, hit); ed.onChange();
+  }
+  $('page').addEventListener('click', ev => { if (lastPtr !== 'touch') return; if (suppressClick) { suppressClick = false; return; } touchTap(ev); });
+  (function () {   // long-press = right-click menu; two fingers = pinch zoom
+    const st = $('stage'), pts = new Map(); let timer = null, sx = 0, sy = 0, d0 = 0, z0 = 1, raf = 0;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    st.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) { sx = e.clientX; sy = e.clientY; clearTimeout(timer); timer = setTimeout(() => { if (pts.size === 1) { suppressClick = true; showContext(sx, sy); if (navigator.vibrate) try { navigator.vibrate(12); } catch (x) {} } }, 520); }
+      else if (pts.size === 2) { clearTimeout(timer); d0 = dist(); z0 = curZoom(); suppressClick = true; }
+    });
+    st.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1 && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clearTimeout(timer);
+      if (pts.size === 2 && d0 > 0 && !raf) raf = requestAnimationFrame(() => { raf = 0; if (pts.size === 2) setZoom(z0 * dist() / d0); });
+    });
+    const up = e => { pts.delete(e.pointerId); clearTimeout(timer); if (pts.size === 0) setTimeout(() => { suppressClick = false; }, 60); };
+    st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  })();
 
   // ================= keyboard =================
   const ACCEL = (window.NWC_ACCEL.EDITMENU || []).concat(window.NWC_ACCEL.MAINMENU || []);
@@ -366,17 +444,23 @@
   });
 
   // ================= piano =================
-  (function () {
-    const keys = $('keys'); const W = 14, first = 36, last = 95; const isB = m => [1, 3, 6, 8, 10].includes(m % 12); let wc = 0;
-    for (let m = first; m <= last; m++) if (!isB(m)) wc++; keys.style.width = wc * W + 'px'; let wi = 0; const wk = [], bk = [];
-    for (let m = first; m <= last; m++) { const d = h('div', { 'data-m': m }); if (isB(m)) { d.className = 'bk'; d.style.left = (wi * W - 4.5) + 'px'; bk.push(d); } else { d.className = 'wk'; d.style.left = (wi * W) + 'px'; wi++; wk.push(d); } }
+  let pianoKey = '';
+  const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  function buildPiano() {
+    const W = IS_TOUCH ? (innerWidth < 560 ? 34 : 30) : 14, H = IS_TOUCH ? (innerHeight < 700 ? 84 : 112) : 60, key = W + '/' + H; if (key === pianoKey) return; pianoKey = key;
+    const keys = $('keys'); keys.innerHTML = ''; const first = 36, last = 95; const isB = m => [1, 3, 6, 8, 10].includes(m % 12); let wc = 0;
+    for (let m = first; m <= last; m++) if (!isB(m)) wc++; keys.style.width = wc * W + 'px'; keys.style.height = H + 'px'; $('piano').style.height = (H + 6 + (IS_TOUCH ? 4 : 0)) + 'px'; let wi = 0; const wk = [], bk = [];
+    for (let m = first; m <= last; m++) { const d = h('div', { 'data-m': m }); if (isB(m)) { d.className = 'bk'; d.style.left = (wi * W - W * 0.32) + 'px'; d.style.width = W * 0.64 + 'px'; d.style.height = H * 0.62 + 'px'; bk.push(d); } else { d.className = 'wk'; d.style.left = (wi * W) + 'px'; d.style.width = W + 'px'; d.style.height = H + 'px'; if (IS_TOUCH && m % 12 === 0) d.textContent = 'C' + (Math.floor(m / 12) - 1); wi++; wk.push(d); } }
     wk.concat(bk).forEach(d => keys.append(d));
-    keys.addEventListener('mousedown', ev => { const t = ev.target.closest('[data-m]'); if (!t) return; ev.preventDefault(); const m = +t.dataset.m; previewNote(m); if (doc) ed.addMidi(m); });
-  })();
+    if (IS_TOUCH) { const mc = (60 - first) , px = Math.round((mc - (mc % 12 ? 0 : 0)) / 12 * 7 * W); $('piano').scrollLeft = Math.max(0, px - 8); }
+  }
+  $('keys').addEventListener('mousedown', ev => { if (IS_TOUCH && lastPtr === 'touch') return; const t = ev.target.closest('[data-m]'); if (!t) return; ev.preventDefault(); const m = +t.dataset.m; previewNote(m); if (doc) ed.addMidi(m); });
+  $('keys').addEventListener('click', ev => { if (lastPtr !== 'touch') return; const t = ev.target.closest('[data-m]'); if (!t) return; const m = +t.dataset.m; previewNote(m); if (doc) ed.addMidi(m); });
   addEventListener('dragover', e => e.preventDefault());
   addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && await confirmDiscard()) openBytes(f.name, new Uint8Array(await f.arrayBuffer())); });
   $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) openBytes(f.name, new Uint8Array(await f.arrayBuffer())); };
-  addEventListener('resize', layoutBars);
+  let rzT = 0; const onResize = () => { clearTimeout(rzT); rzT = setTimeout(() => { applyAll(); }, 120); };
+  addEventListener('resize', onResize); addEventListener('orientationchange', onResize);
   addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(curZoom() * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); } }, { passive: false });
 
   // ================= hooks for the native shell =================
@@ -384,8 +468,40 @@
   window.nwcApp = { cmd(name) { if (typeof name === 'number' || /^\d+$/.test(name)) return run(+name); if (NAME2ID[name]) run(NAME2ID[name]); }, saved() { ed.dirty = false; setTitle(); }, menu: () => window.NWC_MENU, hasDoc: () => !!doc };
   window.__nwc = { openBytes, editor: ed, newScore: newBlank, player, run, VIEW, CMD };
 
+  // ================= phone / touch controls =================
+  function bindHold(b, fn, repeat) {
+    let t = 0, iv = 0; const stop = () => { clearTimeout(t); clearInterval(iv); };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.disabled) return; fn(); if (repeat) t = setTimeout(() => { iv = setInterval(fn, 85); }, 420); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+  }
+  function addAndPreview(f) { f(); const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m); }
+  function buildTouchUI() {
+    const dock = $('dock'), top = $('topbar'); dock.innerHTML = ''; top.innerHTML = '';
+    const mk = (parent, html, tip, o) => { o = o || {}; const b = h('button', { type: 'button', title: tip || '', class: o.cls || '' }); b.innerHTML = html; if (o.c !== undefined) b.dataset.c = String(o.c); parent.append(b); return b; };
+    const nav = (d) => () => { if (!doc) return; if (selMode) ed.extendSel(d); else { ed.sel = null; ed.move(d); } };
+    const vert = (d) => () => { if (!doc) return; if (ed.selIdx()) ed.stepShift(d); else { ed.curPos += d; ed.onChange(); } };
+    const act = (b, fn, rep) => { if (rep) bindHold(b, fn, true); else b.addEventListener('click', () => { if (!b.disabled) fn(); }); };
+    act(mk(dock, '◀', 'Cursor left'), nav(-1), true); act(mk(dock, '▶', 'Cursor right'), nav(1), true);
+    act(mk(dock, '▲', 'Pitch up (or move selected notes up)'), vert(1), true); act(mk(dock, '▼', 'Pitch down'), vert(-1), true);
+    act(mk(dock, '8va ▲', 'Octave up'), () => doc && ed.octaveCursor(1), false); act(mk(dock, '8va ▼', 'Octave down'), () => doc && ed.octaveCursor(-1), false);
+    dock.append(h('span', { class: 'gap' }));
+    act(mk(dock, 'Note', 'Add note at the cursor (Enter)', { c: 128, cls: 'big' }), () => doc && addAndPreview(() => run(128)));
+    act(mk(dock, 'Rest', 'Add rest', { c: 129 }), () => run(129)); act(mk(dock, '+Chord', 'Add to chord', { c: 130 }), () => doc && addAndPreview(() => run(130))); act(mk(dock, 'Bar', 'Bar line', { c: 131 }), () => run(131));
+    act(mk(dock, '⌫', 'Delete before cursor', { c: 212 }), () => run(212), true); act(mk(dock, 'Del', 'Delete selection', { c: 35 }), () => run(35));
+    act(mk(dock, 'Undo', 'Undo', { c: 40 }), () => run(40)); act(mk(dock, 'Redo', 'Redo', { c: 41 }), () => run(41));
+    const sel = mk(dock, 'Select', 'Selection mode: arrows extend the selection'); act(sel, () => { selMode = !selMode; sel.classList.toggle('on', selMode); if (!selMode) { /* keep selection */ } });
+    act(mk(dock, 'All', 'Select all', { c: 39 }), () => run(39)); act(mk(dock, 'Props', 'Properties of the selection', { c: 51 }), () => run(51));
+    act(mk(dock, '⌨', 'Show / hide piano'), () => { pianoTouched = true; VIEW.piano = !VIEW.piano; saveView(); applyAll(); });
+    act(mk(dock, 'Open', 'Open a file', { c: 3 }), () => run(3)); act(mk(dock, 'Save', 'Save / export', { c: 4 }), () => run(4));
+    // top bar
+    act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
+    top.append(h('span', { class: 'ttl' }, 'NoteWorthy Composer'));
+    [[40, 'Undo'], [41, 'Redo'], [80, 'Play'], [81, 'Stop'], [49, 'Zoom out'], [48, 'Zoom in']].forEach(([id, tip]) => { const b = mk(top, NWCUI.icon(id), tip, { c: id }); act(b, () => run(id)); });
+    act(mk(top, 'Tools', 'Show / hide the toolbars'), () => { toolsOpen = !toolsOpen; applyAll(); });
+  }
+
   // ================= start =================
-  NWCUI.menubar($('mbar'), run, S); NWCUI.toolbars($('tbs'), run);
+  NWCUI.menubar($('mbar'), run, S); NWCUI.toolbars($('tbs'), run); buildTouchUI();
   applyAll(); post({ type: 'ready', menu: window.NWC_MENU });
   const qs = new URLSearchParams(location.search);
   if (qs.get('file')) fetch(qs.get('file')).then(r => r.arrayBuffer()).then(b => openBytes(qs.get('file').split('/').pop(), new Uint8Array(b))); else if (qs.get('new')) newBlank();

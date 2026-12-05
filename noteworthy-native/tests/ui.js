@@ -18,9 +18,9 @@ srv.listen(0, async () => {
   for (const k of ['Enter','ArrowUp','Enter','ArrowUp','Enter','Tab','4','Enter','Space']) await pg.keyboard.press(k);
   const n1 = await pg.evaluate(() => window.__nwc.editor.items().length); ok('items typed', n1 >= 6);
   // zoom
-  const w0 = (await (await pg.$('#page')).boundingBox()).width; await pg.click('button[data-c="48"]'); const w1 = (await (await pg.$('#page')).boundingBox()).width; ok('zoom in', w1 > w0);
-  await pg.click('button[data-c="49"]'); await pg.click('button[data-c="49"]'); const w2 = (await (await pg.$('#page')).boundingBox()).width; ok('zoom out', w2 < w0);
-  await pg.click('button[data-c="48"]');
+  const gw=()=>pg.evaluate(()=>document.querySelector('#page svg').getBoundingClientRect().height); const w0 = await gw(); await pg.click('#tbs button[data-c="48"]'); const w1 = await gw(); ok('zoom in', w1 > w0);
+  await pg.click('#tbs button[data-c="49"]'); await pg.click('#tbs button[data-c="49"]'); const w2 = await gw(); ok('zoom out', w2 < w0);
+  await pg.click('#tbs button[data-c="48"]');
   // menus
   for (const m of ['File', 'Edit', 'View', 'Staff', 'Insert', 'Notes', 'Tools', 'Window', 'Help']) { await pg.click(`.mb-i:has-text("${m}")`); const c = (await pg.$$('.pm-i')).length; ok('menu ' + m + ' items ' + c, c > 2); if (m === 'Notes') await pg.screenshot({ path: OUT + '/ui3-notes.png' }); await pg.keyboard.press('Escape'); console.log('pm after esc', (await pg.$$('.pm')).length); await pg.mouse.click(5, 400); if (await pg.$('.d-ov')) console.log('DIALOG after', m, await pg.$eval('.d-box h3', e => e.textContent)); }
   // context menu
