@@ -23,7 +23,7 @@ button.t:disabled{cursor:default}button.t:disabled img,button.t:disabled .g,butt
 #stage{position:absolute;top:80px;bottom:92px;left:0;right:0;overflow:auto;background:#808080}
 #stage.doc{background:#fff}
 #page{margin:0;background:#fff}
-#page .staffbar{display:flex;gap:10px;padding:2px 0 16px 14px}#page .staffbar button{width:28px;height:28px;border-radius:50%;border:1.5px solid #9aa4b5;background:#f5f7fb;color:#4a5670;font:400 20px/1 sans-serif;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}#page .staffbar button:hover{background:#dbe7ff;border-color:#2f6df6;color:#2f6df6}#page .staffbar .sb-del:hover{background:#ffe3e0;border-color:#d33;color:#d33}body.touch #page .staffbar button{width:36px;height:36px}@media print{#page .staffbar{display:none}}
+#page .staffbar{display:flex;gap:8px;padding:2px 0 16px 14px}#page .staffbar button{width:26px;height:26px;border:1.5px solid #000;border-radius:0;background:#fff;color:#000;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}#page .staffbar button svg{width:18px;height:18px}#page .staffbar button:hover{background:#000;color:#fff}body.touch #page .staffbar button{width:34px;height:34px}@media print{#page .staffbar{display:none}}
 #page svg{display:block;width:100%;height:auto;cursor:crosshair}
 #ver{position:fixed;right:10px;bottom:98px;color:#fff;font-weight:700;font-size:12px;pointer-events:none}
 #piano{position:fixed;left:28px;right:0;bottom:26px;height:66px;background:#e8e8e8;border-top:1px solid #9a9a9a;overflow:hidden}
@@ -2579,8 +2579,10 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   // "+" (new staff) and "x" (delete active staff, asks first) under the lowest staff
   function addStaffBar() {
     if (VIEW.viewer) return; const sb = h('div', { class: 'staffbar' });
-    const mk = (cls, txt, tip, id) => { const b = h('button', { class: cls, type: 'button', title: tip }, txt); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.stopPropagation(); run(id); }); return b; };
-    ['mousedown', 'pointerdown', 'touchstart'].forEach(t => sb.addEventListener(t, e => e.stopPropagation())); sb.append(mk('sb-add', '+', 'New Staff', 217), mk('sb-del', '×', 'Delete the active staff (asks first)', 218)); $('page').append(sb);
+    const ic = d => '<svg viewBox="0 0 20 20"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="butt"/></svg>';
+    const mk = (cls, svg, tip, id) => { const b = h('button', { class: cls, type: 'button', title: tip }); b.innerHTML = svg; b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.stopPropagation(); run(id); }); return b; };
+    ['mousedown', 'pointerdown', 'touchstart'].forEach(t => sb.addEventListener(t, e => e.stopPropagation()));
+    sb.append(mk('sb-del', ic('M5 5L15 15M15 5L5 15'), 'Delete the active staff (asks first)', 218), mk('sb-add', ic('M10 4V16M4 10H16'), 'New Staff', 217)); $('page').append(sb);
   }
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };

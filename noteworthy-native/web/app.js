@@ -89,8 +89,10 @@
   // "+" (new staff) and "x" (delete active staff, asks first) under the lowest staff
   function addStaffBar() {
     if (VIEW.viewer) return; const sb = h('div', { class: 'staffbar' });
-    const mk = (cls, txt, tip, id) => { const b = h('button', { class: cls, type: 'button', title: tip }, txt); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.stopPropagation(); run(id); }); return b; };
-    ['mousedown', 'pointerdown', 'touchstart'].forEach(t => sb.addEventListener(t, e => e.stopPropagation())); sb.append(mk('sb-add', '+', 'New Staff', 217), mk('sb-del', '×', 'Delete the active staff (asks first)', 218)); $('page').append(sb);
+    const ic = d => '<svg viewBox="0 0 20 20"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="butt"/></svg>';
+    const mk = (cls, svg, tip, id) => { const b = h('button', { class: cls, type: 'button', title: tip }); b.innerHTML = svg; b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.stopPropagation(); run(id); }); return b; };
+    ['mousedown', 'pointerdown', 'touchstart'].forEach(t => sb.addEventListener(t, e => e.stopPropagation()));
+    sb.append(mk('sb-del', ic('M5 5L15 15M15 5L5 15'), 'Delete the active staff (asks first)', 218), mk('sb-add', ic('M10 4V16M4 10H16'), 'New Staff', 217)); $('page').append(sb);
   }
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
