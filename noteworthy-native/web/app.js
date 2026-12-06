@@ -246,7 +246,9 @@
   })();
   const palEntry = (kind, label) => (window.NWC_PAL[kind] || []).find(e => e.l === label || (kind === 'time' && e.sig === label));
   function insertPal(kind, label) { const e = palEntry(kind, label); if (!e || !doc) return; ed.insertLines(e.lines.map(l => { const r = NWC.rawFields(l); if (r.vals.Pos === '0' && /^(Dynamic|DynamicVariance|TempoVariance|SustainPedal|PerformanceStyle)$/.test(r.type)) { r.vals.Pos = { Dynamic: '-8', DynamicVariance: '-8', TempoVariance: '6', SustainPedal: '-14', PerformanceStyle: '-8' }[r.type]; } return NWC.buildLine(r); })); }
-  async function objDialog(type, preset) { if (!doc) return; const line = await NWCObj.dialog(type, null, preset); if (line) ed.insertLines([line]); }
+  async function objDialog(type, preset) { if (!doc) return;
+    if (type === 'Instrument' && !preset) { const p = activeSound().patch, hit = ((window.NWC_ITREES || {})['General Midi'] || []).flatMap(g => g.i).find(x => String(x[1]) === String(p)); preset = { Patch: String(p), Name: hit ? hit[0] : '' }; }   // start from the sound the staff has at the caret
+    const line = await NWCObj.dialog(type, null, preset); if (line) ed.insertLines([line]); }
   function popupAt(kind, x, y) {
     const m = { clef: ['clef', 'Clef'], key: ['key', 'Key'], time: ['time', 'Time'], dyn: ['symbols', 'Dynamics'], symbols: ['symbols', 'Symbols'], notes: ['notes', 'Notes'], rests: ['rests', 'Rests'], bars: ['bars', 'Bars'], guitar: ['guitar', 'Chords'] }[kind]; if (!m) return;
     const items = (window.NWC_PAL[m[0]] || []).map(e => e.sep ? e : { l: e.l, pal: m[0] });
