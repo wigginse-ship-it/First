@@ -137,7 +137,7 @@
     // ----- systems -----
     const headerFor = (m) => {
       let w = 0;
-      for (const st of vis) { const M = st.ms[m]; if (!M) { w = Math.max(w, 34); continue; } w = Math.max(w, 30 + 6 + (M.key ? keyPositions(M.key, M.clef).length * 8 + 6 : 0)); }
+      for (const st of vis) { const M = st.ms[m]; if (!M) { w = Math.max(w, 26); continue; } const nk = M.key ? keyPositions(M.key, M.clef).length : 0; w = Math.max(w, nk ? 30 + 6 + nk * 8 + 6 : 26); }
       return w + 10;
     };
     const systems = [];
