@@ -10,5 +10,6 @@ const fs = require('fs'), assert = require('assert'), NWC = require('../web/nwc.
   const perc = {}; pb.events.forEach(e => { perc[e.staff] = (perc[e.staff] || false) || e.perc; });
   assert(perc[2] && perc[3] && !perc[0] && !perc[1]);
   assert(pb.events.some(e => e.staff === 0 && e.patch === 60 && !e.perc));
+  assert.strictEqual(pb.events.filter(e => e.staff === 0).length, 45); assert.strictEqual(pb.events.filter(e => e.staff === 1).length, 178); // single repeat: matches the reference MIDI
   console.log('rugaard ok');
 })().catch(e => { console.error(e); process.exit(1); });

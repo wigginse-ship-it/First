@@ -265,7 +265,7 @@
         }
         order.push(i);
         if (closing) {
-          const want = (bars[i].end.repeat || 1) + 1;
+          const want = bars[i].end.repeat || 2; // Repeat is the total number of plays (default 2 = a single repeat)
           if (pass < want) { pass++; i = start; curEndings = null; continue; }
           pass = 1; start = i + 1; curEndings = null;
         } else if (opening) { /* MasterRepeatOpen styles the bar that ends before the repeated section */ start = i + 1; pass = 1; }
