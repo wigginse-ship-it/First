@@ -2572,8 +2572,8 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   function refresh() {
     if (!doc) { $('page').innerHTML = ''; setStatus(); setTitle(); syncTools(); return; }
     warmSound();
-    const r = NWCRender.render(ed.score, { width: Math.max(600, Math.ceil(($('stage').clientWidth || 600) / (VIEW.zoom === 'fit' ? 1 : VIEW.zoom))), scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg; addStaffBar();
-    const z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom; $('page').style.width = Math.round(svgW * z) + 'px';
+    const r = NWCRender.render(ed.score, { width: Math.max(600, Math.ceil(($('stage').clientWidth || 600) / (VIEW.zoom === 'fit' ? 1 : VIEW.zoom))), scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg;
+    const z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom; $('page').style.width = Math.round(svgW * z) + 'px'; addStaffBar();
     overlays(); syncTools(); setStatus(); setTitle(); fitCheck(); scheduleDraft(); cursorHint();
   }
   // "+" (new staff) and "x" (delete active staff, asks first) under the lowest staff
@@ -2582,7 +2582,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     const ic = d => '<svg viewBox="0 0 20 20"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="butt"/></svg>';
     const mk = (cls, svg, tip, id) => { const b = h('button', { class: cls, type: 'button', title: tip }); b.innerHTML = svg; b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.stopPropagation(); run(id); }); return b; };
     ['mousedown', 'pointerdown', 'touchstart'].forEach(t => sb.addEventListener(t, e => e.stopPropagation()));
-    sb.append(mk('sb-del', ic('M5 5L15 15M15 5L5 15'), 'Delete the active staff (asks first)', 218), mk('sb-add', ic('M10 4V16M4 10H16'), 'New Staff', 217)); $('page').append(sb);
+    sb.append(mk('sb-del', ic('M5 5L15 15M15 5L5 15'), 'Delete the active staff (asks first)', 218), mk('sb-add', ic('M10 4V16M4 10H16'), 'New Staff', 217)); $('page').append(sb); try { const sv = $('page').querySelector('svg'), k = sv.getBoundingClientRect().width / svgW; sb.style.paddingLeft = Math.round(layout.systems[0].x0 * k - 1) + 'px'; } catch (e) {}
   }
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
