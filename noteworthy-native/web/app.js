@@ -82,9 +82,15 @@
   function refresh() {
     if (!doc) { $('page').innerHTML = ''; setStatus(); setTitle(); syncTools(); return; }
     warmSound();
-    const r = NWCRender.render(ed.score, { width: Math.max(600, Math.ceil(($('stage').clientWidth || 600) / (VIEW.zoom === 'fit' ? 1 : VIEW.zoom))), scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg;
+    const r = NWCRender.render(ed.score, { width: Math.max(600, Math.ceil(($('stage').clientWidth || 600) / (VIEW.zoom === 'fit' ? 1 : VIEW.zoom))), scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg; addStaffBar();
     const z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom; $('page').style.width = Math.round(svgW * z) + 'px';
     overlays(); syncTools(); setStatus(); setTitle(); fitCheck(); scheduleDraft(); cursorHint();
+  }
+  // "+" (new staff) and "x" (delete active staff, asks first) under the lowest staff
+  function addStaffBar() {
+    if (VIEW.viewer) return; const sb = h('div', { class: 'staffbar' });
+    const mk = (cls, txt, tip, id) => { const b = h('button', { class: cls, type: 'button', title: tip }, txt); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.stopPropagation(); run(id); }); return b; };
+    ['mousedown', 'pointerdown', 'touchstart'].forEach(t => sb.addEventListener(t, e => e.stopPropagation())); sb.append(mk('sb-add', '+', 'New Staff', 217), mk('sb-del', '×', 'Delete the active staff (asks first)', 218)); $('page').append(sb);
   }
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
