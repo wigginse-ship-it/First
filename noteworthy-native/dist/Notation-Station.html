@@ -1350,7 +1350,12 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   function play(ctx, bank, o) { // o: {midi, vel(0..1), when, until, dest, perc}
     if (!bank) return false;
     const vv = Math.max(1, Math.min(127, Math.round(o.vel * 127))); let hit = false;
-    for (const z of bank.zones) {
+    let zones = bank.zones;
+    if (o.perc) {   // a drum hit is ONE sample: several zones on a key are stacked layers a pitch apart (heard as a flam/echo), so keep only the best-fitting one
+      const c = zones.filter(z => o.midi >= z.k[0] && o.midi <= z.k[1] && vv >= z.v[0] && vv <= z.v[1] && z.buf);
+      if (c.length > 1) { const ok = c.filter(z => z.a <= 0.5), pool = ok.length ? ok : c; pool.sort((x, y) => Math.abs(x.root - o.midi) - Math.abs(y.root - o.midi) || y.n - x.n); zones = [pool[0]]; }
+    }
+    for (const z of zones) {
       if (o.midi < z.k[0] || o.midi > z.k[1] || vv < z.v[0] || vv > z.v[1] || !z.buf) continue; hit = true;
       const src = ctx.createBufferSource(); src.buffer = z.buf;
       src.playbackRate.value = Math.pow(2, ((o.midi - z.root) * z.sc + z.tune) / 1200);
