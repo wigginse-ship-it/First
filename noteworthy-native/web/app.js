@@ -62,7 +62,7 @@
     const a = h('a', { href: URL.createObjectURL(new Blob([bytesOrText], { type: mime || 'application/octet-stream' })), download: name }); document.body.append(a); a.click(); a.remove();
   }
   function svgExport() {
-    const c = $('page').cloneNode(true); c.querySelectorAll('.sel,#caret,#ghost,.actstaff,.actband,.cross,.edges,.ruler,.rl,.rn,.mutebtn').forEach(n => n.remove());
+    const c = $('page').cloneNode(true); c.querySelectorAll('.sel,#caret,#ghost,.actstaff,.actband,.cross,.edges,.ruler,.rl,.rn').forEach(n => n.remove());
     const sv = c.querySelector('svg'); let css = '';
     try { for (const sh of document.styleSheets) for (const r of sh.cssRules) {
       if (r.type === CSSRule.FONT_FACE_RULE && /NWC2STDA/.test(r.cssText)) css += r.cssText + '\n';
@@ -133,11 +133,6 @@
         svg.insertBefore(el('rect', { class: 'actband', x: 0, y: st.top - 30, width: svgW, height: 94 }), svg.firstChild);
         svg.appendChild(el('rect', { class: 'actstaff', x: 0, y: st.top - 30, width: 5, height: 94 }));
         if (VIEW.edges) { const p = ed.getStaffProps(ed.staff); const bt = +p.BoundaryTop || 12, bb = +p.BoundaryBottom || 12; svg.appendChild(el('rect', { class: 'edges', x: S.x0, y: st.top - bt * 4 + 16 - 16 + 0, width: S.x1 - S.x0, height: 32 + bt * 4 + bb * 4 - 0 })); }
-      }
-      for (const S of layout.systems) for (const st of S.staffs) {   // per-staff mute button (works during playback)
-        const muted = ed.score.staves[st.s] && ed.score.staves[st.s].props.Muted === 'Y', g = el('g', { class: 'mutebtn' + (muted ? ' on' : ''), 'data-s': st.s });
-        g.append(el('rect', { class: 'mbh', x: 1, y: st.top + 4, width: 22, height: 24 }), el('rect', { class: 'mbb', x: 6, y: st.top + 9, width: 13, height: 14, rx: 3 }));
-        const t = el('text', { x: 12.5, y: st.top + 19.5, 'text-anchor': 'middle' }); t.textContent = 'M'; const ti = el('title', {}); ti.textContent = muted ? 'Un-mute this staff' : 'Mute this staff'; g.append(t, ti); svg.appendChild(g);
       }
       const c = ed.caretXY(layout);
       if (c) {
@@ -539,9 +534,6 @@
   // ================= mouse =================
   function svgPoint(ev) { const svg = $('page').querySelector('svg'); if (!svg) return null; const r = svg.getBoundingClientRect(), k = svgW / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }
   function lastMidi() { const st = ed.score.staves[ed.staff], el2 = NWC.analyzeStaff(st).els[ed.caret - 1]; return el2 && el2.kind === 'chord' && el2.notes.length ? el2.notes[el2.notes.length - 1].midi : null; }
-  { const pg = $('page'); const mb = ev => ev.target.closest && ev.target.closest('.mutebtn');
-    pg.addEventListener('pointerdown', ev => { const b = mb(ev); if (!b || ev.button > 0) return; ev.stopPropagation(); ev.preventDefault(); ed.toggleMuteStaff(+b.dataset.s); }, true);
-    ['mousedown', 'touchstart', 'click', 'contextmenu', 'mouseup', 'pointerup'].forEach(t => pg.addEventListener(t, ev => { if (mb(ev)) { ev.stopPropagation(); if (t !== 'touchstart') ev.preventDefault(); } }, true)); }
   $('page').addEventListener('mousedown', ev => {
     try { window.focus(); } catch (e) {}   // an embedding frame must hold focus or Enter/arrow keys never arrive
     if (lastPtr === 'touch' || !doc || !layout || ev.button === 2) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (!hit) { ed.clearSel(); refresh(); return; }
