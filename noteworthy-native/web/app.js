@@ -497,7 +497,7 @@
   def(71, () => { ed.auditAccidentals(); }); def(70, () => { if (!ed.auditBars()) D.message('Audit Bar Lines', 'A bar line would fall inside a note; the audit stopped. Split that note manually and run it again.'); });
   def(73, () => ed.transposeStaff(0)); def(72, () => ed.auditStems());
   def(213, () => { D.message('Record', 'Real-time MIDI recording needs a MIDI input device. Turn on MIDI Input Active (Tools > Play) to enter notes from a keyboard step by step.'); });
-  def(222, () => startPlay(true)); def(80, () => startPlay(false));
+  def(222, () => startPlay(true)); def(80, () => startPlay(false)); def(301, () => startPlay(false, 0));
   def(82, () => { if (player.playing) { pausedAt = (performance.now() - playStart) / 1000; player.stop(); if (nativeAudio) post({ type: 'audio', op: 'stop' }); } else if (pausedAt !== null) { const f = pausedAt; pausedAt = null; startPlay(playingStaff !== null, f); } });
   def(81, () => stopPlay()); def(215, () => toggleMidiIn());
   def([12], () => mixer());
@@ -744,7 +744,7 @@
     // top bar
     act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
     { const tt = h('span', { class: 'ttl', title: 'Rename' }, 'Notation Station'); tt.addEventListener('click', () => { if (doc) run(20410); }); top.append(tt); }
-    [[40, 'Undo'], [41, 'Redo'], [80, 'Play'], [81, 'Stop'], [49, 'Zoom out'], [48, 'Zoom in']].forEach(([id, tip]) => { const b = mk(top, NWCUI.icon(id), tip, { c: id }); act(b, () => run(id)); });
+    [[40, 'Undo'], [41, 'Redo'], [301, 'Play from start'], [80, 'Play (from the cursor)'], [81, 'Stop'], [49, 'Zoom out'], [48, 'Zoom in']].forEach(([id, tip]) => { const b = mk(top, NWCUI.icon(id), tip, { c: id }); act(b, () => run(id)); });
     const TB = ['File / Edit / Play', 'Insert', 'Note entry'];
     const tb = mk(top, '', 'Cycle the toolbars: File / Edit / Play, Insert, Note entry'); tb.classList.add('tl');
     const lab = () => { tb.innerHTML = 'Tools' + (toolRow ? '<small>(' + TB[toolRow - 1] + ')</small>' : ''); };
