@@ -582,7 +582,7 @@
     wk.concat(bk).forEach(d => keys.append(d));
     if (IS_TOUCH) { const mc = (60 - first) , px = Math.round((mc - (mc % 12 ? 0 : 0)) / 12 * 7 * W); $('piano').scrollLeft = Math.max(0, px - 8); }
   }
-  { const b = $('pkrest'); b.innerHTML = NWCUI.icon(129); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => { if (!b.disabled) run(129); }); }
+  { const b = $('pkrest'); b.innerHTML = '<svg viewBox="0 0 22 34"><path d="M6 3 L15 11 L9 16 L16 23 C11 22 8 25 10 30 C5 27 5 22 10 20 L3 12 L9 7 Z" fill="#111"/></svg>'; b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => { if (!b.disabled) run(129); }); }
   $('keys').addEventListener('mousedown', ev => { if (IS_TOUCH && lastPtr === 'touch') return; const t = ev.target.closest('[data-m]'); if (!t) return; ev.preventDefault(); const m = +t.dataset.m; previewNote(m); if (doc && !VIEW.free) ed.addMidi(m); });
   { let moved = null; const pk = $('piano');
     $('keys').addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse') return; const t = ev.target.closest('[data-m]'); if (!t) return; moved = { x: ev.clientX, y: ev.clientY, m: +t.dataset.m, sl: pk.scrollLeft, id: ev.pointerId }; previewNote(moved.m); });

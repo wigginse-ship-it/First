@@ -28,10 +28,10 @@ button.t:disabled{cursor:default}button.t:disabled img,button.t:disabled .g,butt
 #piano{position:fixed;left:40px;right:0;bottom:26px;height:66px;background:#e8e8e8;border-top:1px solid #9a9a9a;overflow:hidden}
 #keys{position:absolute;left:4px;top:3px;height:60px}
 #pkrest{position:fixed;left:0;bottom:26px;width:40px;height:66px;z-index:4;border:0;border-top:1px solid #9a9a9a;border-right:1px solid #9a9a9a;background:#e8e8e8;display:flex;align-items:center;justify-content:center;padding:0}
-#pkrest:active:not(:disabled){background:#cfdcff}#pkrest:disabled{opacity:.4}#pkrest img{width:26px;height:22px;object-fit:contain}
+#pkrest:active:not(:disabled){background:#cfdcff}#pkrest:disabled{opacity:.4}#pkrest svg{width:22px;height:34px}
 /* middle C marker (dash) and the live pitch hint (diamond + tint) */
-.wk[data-m="60"]::after{content:'';position:absolute;bottom:4px;left:50%;width:8px;height:3px;margin-left:-4px;background:#222;pointer-events:none}
-.wk.hint{background:#dbe7ff}.wk.hint::before{content:'';position:absolute;bottom:12px;left:50%;width:7px;height:7px;margin-left:-3.5px;background:#2f6df6;transform:rotate(45deg);pointer-events:none}
+.wk[data-m="60"]::after{content:'';position:absolute;bottom:4px;left:50%;width:5px;height:2px;margin-left:-2.5px;background:#222;pointer-events:none}
+.wk.hint{background:#dbe7ff}.wk.hint::before{content:'';position:absolute;bottom:12px;left:50%;width:5px;height:5px;margin-left:-2.5px;background:#2f6df6;transform:rotate(45deg);pointer-events:none}
 .bk.hint{background:#4a6fd8}
 html.dark .wk[data-m="60"]::after{background:#ddd}html.dark .wk.hint{background:#46608f}html.dark .bk.hint{background:#7f9be0}
 .wk,.bk{position:absolute;cursor:pointer}
