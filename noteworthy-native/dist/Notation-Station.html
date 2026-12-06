@@ -2623,12 +2623,12 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       }
       const c = ed.caretXY(layout);
       if (c) {
-        svg.appendChild(el('line', { id: 'caret', x1: c.x, x2: c.x, y1: 1, y2: 25 }));   // position marker lives in the bar-number ruler row
+        const prevIt = layout.items.find(e => e.s === ed.staff && e.i === ed.caret - 1), cxp = prevIt ? prevIt.x + (prevIt.bar ? 5 : 14) : c.x + 4; svg.appendChild(el('line', { id: 'caret', x1: cxp, x2: cxp, y1: 1, y2: 25 }));   // position marker lives in the bar-number ruler row
         if (VIEW.cross) { svg.appendChild(el('line', { class: 'cross', x1: c.x, x2: c.x, y1: 0, y2: 99999 })); svg.appendChild(el('line', { class: 'cross', x1: 0, x2: svgW, y1: c.top + 16 - ed.curPos * 4, y2: c.top + 16 - ed.curPos * 4 })); }
         { const stg = $('stage'), z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom, px = c.x * z; if (px > stg.scrollLeft + stg.clientWidth - 60) stg.scrollLeft = px - stg.clientWidth + 160; else if (px < stg.scrollLeft + 40) stg.scrollLeft = Math.max(0, px - 160); }
         ghost = { x: c.x + 8, y: c.top + 16 - ed.curPos * 4, top: c.top };
         if (IS_TOUCH || VIEW.clickPlace) svg.appendChild(el('ellipse', { id: 'ghost', cx: ghost.x, cy: ghost.y, rx: 5.2, ry: 3.7, transform: `rotate(-20 ${ghost.x} ${ghost.y})` }));
-        else { const prev = layout.items.find(e => e.s === ed.staff && e.i === ed.caret - 1), cxp = prev ? prev.x + (prev.bar ? 5 : 14) : c.x + 4; svg.appendChild(el('rect', { id: 'ghost', class: 'blink', x: cxp - 1.6, y: ghost.y - 4, width: 3.2, height: 8 })); }   // blinking edit cursor: sits on the line/space the next note will use
+        else { svg.appendChild(el('rect', { id: 'ghost', class: 'blink', x: cxp - 1.6, y: ghost.y - 4, width: 3.2, height: 8 })); }   // blinking edit cursor: sits on the line/space the next note will use
       }
     }
     if (delHi !== null) setDelHi(delHi);
