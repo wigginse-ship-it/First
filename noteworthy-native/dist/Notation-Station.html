@@ -2907,7 +2907,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     ed.setStaffProps(v); const want = { Bracket: r.br, Brace: r.bc, ConnectBars: r.cb, Layer: r.ly }; for (const k of Object.keys(want)) if (want[k] !== ed.staffHasWithNext(k)) ed.toggleStaffWithNext(k); });
 
   // ----- Insert
-  def(128, () => ed.addNote(ed.curPos)); def(129, () => { const w = ed.rest; ed.rest = true; ed.addNote(0); ed.rest = w; }); def(130, () => { const c = ed.items()[ed.caret - 1]; if (c && (c.type === 'Note' || c.type === 'Chord')) { const lastTop = Math.max(...NWC.list(c.f.Pos).map(t => NWC.parsePos(t).pos)); ed.addToChord(ed.curPos === lastTop ? lastTop + 2 : ed.curPos); } else ed.addNote(ed.curPos); });
+  def(128, () => { ed.addNote(ed.curPos); const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m); }); def(129, () => { const w = ed.rest; ed.rest = true; ed.addNote(0); ed.rest = w; }); def(130, () => { const c = ed.items()[ed.caret - 1]; if (c && (c.type === 'Note' || c.type === 'Chord')) { const lastTop = Math.max(...NWC.list(c.f.Pos).map(t => NWC.parsePos(t).pos)); ed.addToChord(ed.curPos === lastTop ? lastTop + 2 : ed.curPos); } else ed.addNote(ed.curPos); });
   def(131, () => ed.addBar());
   def(161, () => objDialog('RestMultiBar')); def(132, () => objDialog('Spacer')); def(133, () => objDialog('Boundary'));
   def(144, () => objDialog('Bar')); def(145, () => objDialog('Clef')); def(149, () => objDialog('Dynamic')); def(155, () => objDialog('DynamicVariance')); def(152, () => objDialog('Flow')); def(146, () => objDialog('Key')); def(154, () => objDialog('PerformanceStyle'));
