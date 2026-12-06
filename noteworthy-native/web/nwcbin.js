@@ -80,7 +80,11 @@
         lines.push('|Key|Signature:' + keyName(fl, sh) + (tonic ? '|Tonic:' + tonic : '') + visTxt); break; }
       case 2: { const s = r.u8(), rep = r.u8(); lines.push('|Bar|Style:' + (BARS[s & 0x7F] || 'Single') + (rep > 1 ? '|Repeat:' + rep : '') + ((s & 0x80) ? '|SysBreak:Y' : '') + visTxt); break; }
       case 3: { const s = r.u8(); r.skip(1); if (ver >= V.V205) r.skip(3); const ends = []; for (let i = 0; i < 7; i++) if (s & (1 << i)) ends.push(i + 1); lines.push('|Ending|Endings:' + (ends.join(',') || '1') + visTxt); break; }
-      case 4: { if (ver < V.V170) r.skip(6); else if (ver < V.V200) r.skip(8); else { r.skip(8); r.str(); r.skip(9); } break; }
+      case 4: {   // mid-staff instrument change
+        if (ver < V.V170) r.skip(6); else if (ver < V.V200) r.skip(8);
+        else { const h = r.bytes(8), nm = r.str(), tr = r.i8(), dv = Array.from(r.bytes(8)); const patch = Math.max(0, h[6] - 1);   // binary patch numbers are 1-based (61 = French Horn)
+          lines.push('|Instrument|Name:' + q(nm) + '|Patch:' + patch + '|Trans:' + tr + '|DynVel:' + dv.join(',') + visTxt); }
+        break; }
       case 5: { const n = r.i16(), bt = r.i16(), style = r.i16(); lines.push('|TimeSig|Signature:' + (style === 1 ? 'Common' : style === 2 ? 'AllaBreve' : n + '/' + (1 << bt)) + visTxt); break; }
       case 6: { const pos = r.i8(), pl = r.u8(), val = r.i16(), base = r.u8(); if (ver < V.V170) r.skip(2); const txt = r.str();
         lines.push('|Tempo|Tempo:' + val + '|Base:' + (TBASE[base] || 'Quarter') + (txt ? '|Text:' + q(txt) : '') + '|Pos:' + (-pos) + visTxt); break; }
@@ -150,7 +154,8 @@
 
     for (let s = 0; s < nStaves; s++) {
       const name = r.str(); let label = '';
-      if (ver >= V.V200) { label = r.str(); r.str(); if (ver >= V.V205) r.str(); }
+      let instName = '';
+      if (ver >= V.V200) { label = r.str(); r.str(); if (ver >= V.V205) instName = r.str(); }   // label, abbreviation, instrument name
       const group = r.str();
       const base = r.p;
       const endBar = r.u8() & 7, muted = r.u8() & 1; r.skip(1); const channel = r.u8();
@@ -181,8 +186,8 @@
       const visible = ver > V.V130 ? !!(bitmap[s >> 3] & (1 << (s & 7))) : true;
       out.push('|AddStaff|Name:' + q(name) + (label ? '|Label:' + q(label) : '') + '|Group:' + q(group || 'Standard'));
       out.push('|StaffProperties|EndingBar:' + (ENDBAR[endBar] || 'Section Close') + '|Visible:' + (visible ? 'Y' : 'N') + '|BoundaryTop:' + (-top) + '|BoundaryBottom:' + bottom + '|Lines:' + lines + (withNextTxt.length ? '|WithNextStaff:' + withNextTxt.join(',') : '') + '|Color:Default');
-      out.push('|StaffProperties|Muted:' + (muted ? 'Y' : 'N') + '|Volume:' + vol + '|StereoPan:' + pan + '|Device:0|Channel:' + (channel || 1));
-      out.push('|StaffInstrument|Patch:' + patch + '|Trans:' + trans + '|DynVel:' + dyn);
+      out.push('|StaffProperties|Muted:' + (muted ? 'Y' : 'N') + '|Volume:' + vol + '|StereoPan:' + pan + '|Device:0|Channel:' + Math.min(16, channel + 1));   // stored 0-based (9 = channel 10 = drums)
+      out.push('|StaffInstrument|' + (instName ? 'Name:' + q(instName) + '|' : '') + 'Patch:' + Math.max(0, patch - 1) + '|Trans:' + trans + '|DynVel:' + dyn);
       lyr.forEach((t, i) => out.push('|Lyric' + (i + 1) + '|Text:' + q(t)));
       const objs = [];
       if (ver >= V.V205) { // count is unreliable in 2.05 files; objects continue while the next record header looks valid
@@ -191,6 +196,7 @@
       } else {
         for (let i = 0; i < count + (ver > V.V150 ? 2 : 0) && !r.eof(); i++) readObject(r, ver, objs, s);
       }
+      if (channel === 9) for (let k = 0; k < objs.length; k++) if (/^\|Clef\|Type:(Bass|Treble)/.test(objs[k])) objs[k] = objs[k].replace(/Type:(Bass|Treble)/, 'Type:Percussion'); // channel 10 = drums
       out.push(...objs);
     }
     out.push('!NoteWorthyComposer-End');
