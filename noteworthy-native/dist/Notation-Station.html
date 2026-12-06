@@ -3007,7 +3007,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     const st = $('stage'), pts = new Map(); let timer = null, sx = 0, sy = 0, d0 = 0, z0 = 1, raf = 0;
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     st.addEventListener('pointerdown', e => {
-      if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (e.pointerType !== 'touch') return; if (e.isPrimary) { pts.clear(); clearTimeout(timer); suppressClick = false; } pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 1) { sx = e.clientX; sy = e.clientY; clearTimeout(timer); timer = setTimeout(() => { if (pts.size === 1) { suppressClick = true; showContext(sx, sy); if (navigator.vibrate) try { navigator.vibrate(12); } catch (x) {} } }, 520); }
       else if (pts.size === 2) { clearTimeout(timer); d0 = dist(); z0 = curZoom(); suppressClick = true; }
     });
@@ -3017,7 +3017,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       if (pts.size === 2 && d0 > 0 && !raf) raf = requestAnimationFrame(() => { raf = 0; if (pts.size === 2) setZoom(z0 * dist() / d0); });
     });
     let t0 = 0, multi = false;
-    st.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; if (pts.size === 0) { t0 = performance.now(); multi = false; } else multi = true; }, true);
+    st.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; if (pts.size === 0 || e.isPrimary) { t0 = performance.now(); multi = false; } else multi = true; }, true);
     const up = e => {
       // quick vertical swipe on the staff = bar line at that spot
       if (e.type === 'pointerup' && e.pointerType === 'touch' && pts.size === 1 && !multi && !selMode && !drag && doc && layout && performance.now() - t0 < 450) {
@@ -3028,6 +3028,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       }
       pts.delete(e.pointerId); clearTimeout(timer); if (pts.size === 0) setTimeout(() => { suppressClick = false; }, 60); };
     st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    window.addEventListener('pointerup', e => { if (pts.has(e.pointerId)) up(e); }, true); window.addEventListener('pointercancel', e => { if (pts.has(e.pointerId)) up(e); }, true);
   })();
 
   // ================= keyboard =================
