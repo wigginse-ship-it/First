@@ -6,10 +6,10 @@
   const post = m => native && native.postMessage(m);
   const player = new NWCPlayer(highlight), editor = new NWCEditor(refresh), ed = editor;
   let svgW = 1000, doc = null, songCounter = 0, layout = null, lastOn = new Set(), ghost = null, playingStaff = null, pausedAt = null, playStart = 0;
-  const VIEW = Object.assign({ zoom: 1.1, edges: false, cross: false, labels: false, stafflabels: false, barnums: false, layering: true, viewer: false, status: true, r1: true, r2: true, r3: true, piano: true, playOnEntry: true }, (() => { try { return JSON.parse(localStorage.getItem('nwc.view') || '{}'); } catch (e) { return {}; } })());
+  const VIEW = Object.assign({ zoom: 1.1, edges: false, cross: false, labels: false, stafflabels: false, barnums: false, layering: true, viewer: false, status: true, r1: true, r2: true, r3: true, piano: true, playOnEntry: true, clickPlace: false }, (() => { try { return JSON.parse(localStorage.getItem('nwc.view') || '{}'); } catch (e) { return {}; } })());
   const saveView = () => { try { localStorage.setItem('nwc.view', JSON.stringify(VIEW)); } catch (e) {} };
   const CMD = {}; const CMDN = {};
-  const NODOC = new Set([2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040, 20400, 20401, 20411]);
+  const NODOC = new Set([2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040, 20400, 20401, 20402, 20411]);
   const DUR = { 101: 'Whole', 102: 'Half', 103: '4th', 104: '8th', 105: '16th', 106: '32nd', 107: '64th' };
   const ACC = { 96: 'n', 98: 'b', 97: '#', 99: 'x', 100: 'v' };
   const HEAD = { 241: '', 242: 'x', 244: 'z' };
@@ -153,7 +153,7 @@
     if (id === 118) return ed.flags.has('Tenuto'); if (id === 116) return ed.flags.has('Accent'); if (id === 124) return ed.flags.has('Marcato'); if (id === 121) return ed.tie;
     if (id === 111) return ed.stem === 'Up'; if (id === 112) return ed.stem === 'Down';
     if (HEAD[id] !== undefined) return ed.head === HEAD[id];
-    return { 20401: VIEW.free, 20400: VIEW.dark, 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
+    return { 20402: VIEW.clickPlace, 20401: VIEW.free, 20400: VIEW.dark, 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
   }
   const RESTCH = { Whole: 0x6C, Half: 0x6D, '4th': 0x6E, '8th': 0x6F, '16th': 0x70, '32nd': 0x71, '64th': 0x72 };
   if (document.fonts && document.fonts.load) document.fonts.load('30px NWC2STDA').then(() => setTimeout(() => { try { syncTools(); } catch (e) {} }, 0));
@@ -377,6 +377,7 @@
   const curZoom = () => VIEW.zoom === 'fit' ? 1 : VIEW.zoom;
   def(48, () => setZoom(curZoom() * 1.15)); def(49, () => setZoom(curZoom() / 1.15));
   def(50, async () => { const r = await D.form('Editor Zoom', [{ key: 'z', label: 'Zoom (%)', type: 'number', min: 25, max: 400, value: Math.round(curZoom() * 100) }, { key: 'fit', label: 'Fit to window width', type: 'check', value: VIEW.zoom === 'fit' }], {}); if (!r) return; if (r.fit) { VIEW.zoom = 'fit'; saveView(); applyAll(); } else setZoom(+r.z / 100); });
+  def(20402, () => { VIEW.clickPlace = !VIEW.clickPlace; saveView(); toast(VIEW.clickPlace ? 'Click-to-place on: clicking the staff enters a note' : 'Click-to-place off: clicking sets the cursor, Enter places the note'); syncTools(); });
   def(20401, () => { VIEW.free = !VIEW.free; saveView(); document.body.classList.toggle('free', !!VIEW.free); toast(VIEW.free ? 'Free play: keys make sound but add no notes' : 'Free play off: keys enter notes'); syncTools(); });
   def(20400, () => { VIEW.dark = !VIEW.dark; saveView(); applyAll(); });
   def(20304, async () => { const r = await D.form('Toolbars', [{ key: 'r1', label: 'File / Edit / Play', type: 'check', value: VIEW.r1 }, { key: 'r2', label: 'Insert', type: 'check', value: VIEW.r2 }, { key: 'r3', label: 'Note entry', type: 'check', value: VIEW.r3 }, { key: 'piano', label: 'Piano keyboard', type: 'check', value: VIEW.piano }]); if (!r) return; Object.assign(VIEW, r); saveView(); applyAll(); });
@@ -483,11 +484,12 @@
     if (VIEW.viewer) return;
     { const hc = ed.headerCaretAt(layout, hit); if (hc !== null) { ed.staff = hit.staff; ed.sel = null; ed.caret = hc; ed.onChange(); return; } }
     ed.staff = hit.staff; ed.sel = null; ed.caret = ed.insertIndexAt(layout, hit);
+    if (!VIEW.clickPlace) { ed.curPos = hit.pos; ed.onChange(); const m0 = ed.midiAt(hit.staff, hit.pos); if (m0 && VIEW.playOnEntry) previewNote(m0); return; }
     if (ev.shiftKey) ed.addToChord(hit.pos); else ed.addNote(hit.pos);
     const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m);
   });
   $('page').addEventListener('mouseleave', () => { cursorHint(); });
-  $('page').addEventListener('mousemove', ev => { if (doc && layout && lastPtr !== 'touch') { const p0 = svgPoint(ev), h0 = p0 && ed.hit(layout, p0.x, p0.y); if (h0) keyHint(ed.midiAt(h0.staff, h0.pos)); } const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); ed.curPos = hit.pos; } });
+  $('page').addEventListener('mousemove', ev => { if (doc && layout && lastPtr !== 'touch') { const p0 = svgPoint(ev), h0 = p0 && ed.hit(layout, p0.x, p0.y); if (h0) keyHint(ed.midiAt(h0.staff, h0.pos)); } const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); if (VIEW.clickPlace) ed.curPos = hit.pos; } });
   function showContext(cx, cy) {
     if (!doc || !layout) return; const p = svgPoint({ clientX: cx, clientY: cy }); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
     if (hit) { const ex = ed.itemAt(layout, hit, lastPtr === 'touch' ? 16 : 7); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }
@@ -669,7 +671,7 @@
 
   // ================= start =================
   { const fm = window.NWC_MENU.find(m => m.l === 'File'); if (fm && !fm.sub.some(x => x.id === 20410)) { const k = fm.sub.findIndex(x => x.id === 5); fm.sub.splice(k + 1, 0, { l: 'Rename…', id: 20410 }); fm.sub.splice(1, 0, { l: 'Library…', id: 20411 }); } }
-  { const vm = window.NWC_MENU.find(m => m.l === 'View'); if (vm && !vm.sub.some(x => x.id === 20400)) vm.sub.push({ sep: true }, { l: 'Dark Mode', id: 20400 }, { l: 'Free-Play Keyboard', id: 20401 }); }
+  { const vm = window.NWC_MENU.find(m => m.l === 'View'); if (vm && !vm.sub.some(x => x.id === 20400)) vm.sub.push({ sep: true }, { l: 'Dark Mode', id: 20400 }, { l: 'Free-Play Keyboard', id: 20401 }, { l: 'Click Staff to Place Notes', id: 20402 }); }
   NWCUI.menubar($('mbar'), run, S); { const b = h('button', { type: 'button', class: 'dkb', title: 'Dark mode on / off' }, '☾'); b.onclick = () => run(20400); $('mbar').append(b); } NWCUI.toolbars($('tbs'), run); buildTouchUI();
   applyAll(); post({ type: 'ready', menu: window.NWC_MENU });
   const qs = new URLSearchParams(location.search);

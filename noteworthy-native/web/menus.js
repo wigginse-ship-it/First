@@ -64,7 +64,7 @@
   const B = (cmd, tip, html, o) => Object.assign({ cmd, tip, html }, o || {});
   const SEP = { sep: true };
   const TOOLBARS = [
-    { id: 'r1', items: [2, 3, 4, SEP, 208, 53, 52, 48, 49, 50, 211, 210, SEP, 32, 33, 34, 113, 115, 40, 41, SEP, 11, 37, SEP, 213, 80, 82, 81, 12, 69, SEP, 217, 218, 220, 215] },
+    { id: 'r1', items: [2, 3, 4, SEP, 208, 53, 52, B(20402, 'Click staff to place notes (off: click only positions the cursor, then press Enter)', '<svg class="cpi" viewBox="0 0 20 20" width="18" height="18"><path d="M4 2 L4 15 L7.5 11.8 L10 17 L12.2 16 L9.8 10.8 L14.5 10.8 Z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg>'), 48, 49, 50, 211, 210, SEP, 32, 33, 34, 113, 115, 40, 41, SEP, 11, 37, SEP, 213, 80, 82, 81, 12, 69, SEP, 217, 218, 220, 215] },
     { id: 'r2', items: [B('pal:clef:Treble', 'Treble clef', gly(0x61)), B('pal:clef:Bass', 'Bass clef', gly(0x62)), B('pal:clef:Percussion', 'Percussion clef', gly(0x5D)), B('pop:clef', 'Clef selector (C)', I(145)), SEP,
       B('pop:key', 'Key signature selector (K)', I(146)), B(148, 'Tempo (T)', I(148)), B(151, 'Special ending (S)', I(151)), SEP,
       B('pal:time:3/4', '3/4', ts(3, 4)), B('pal:time:4/4', '4/4', ts(4, 4)), B('pal:time:6/8', '6/8', ts(6, 8)), B('pal:time:Common', 'Common time', gly(0x44, '')), B('pal:time:AllaBreve', 'Alla breve', gly(0x45, '')), SEP,
