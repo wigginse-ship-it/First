@@ -241,7 +241,9 @@
           // prefix items
           let px = mx + 2;
           for (const e of M.prefixItems || []) {
-            layout.items.push({ s: st.i, i: e.idx, x: px, top, sys: si });
+            { const nk = e.type === 'Key' ? keyPositions(e.key, M.clef).length : 0, hd = m === S.from;   // header clef/key sit left of the time signature: give each its real spot so it can be clicked and highlighted
+              const li = e.type === 'Clef' ? { x: hd ? x0 + 6 : px, w: 26 } : e.type === 'Key' ? { x: hd ? x0 + 42 : px, w: Math.max(10, nk * 8) } : { x: px, w: 14 };
+              layout.items.push({ s: st.i, i: e.idx, x: li.x, w: li.w, top, sys: si }); }
             if (e.type === 'Clef') { if (m === S.from) continue; const ct = e.clef; out.push(glyph(ct === 'Treble' ? 0x61 : ct === 'Bass' ? 0x62 : 0x63, px, yOf(top, ct === 'Treble' ? -2 : -4), 'sm')); px += 34; }
             else if (e.type === 'Key') { if (m === S.from) continue; for (const p of keyPositions(e.key, M.clef)) { out.push(glyph(p.sharp ? 0x64 : 0x66, px, yOf(top, p.pos))); px += 8; } px += 8; }
             else if (e.type === 'TimeSig') {
@@ -258,7 +260,7 @@
           for (const e of M.els) {
             if (e.hidden) continue;
             const tl = e.t - M.startT, sl = slotAt(tl);
-            if (e.kind !== 'chord' && e.type !== 'Clef' && e.type !== 'Key' && e.type !== 'TimeSig') layout.items.push({ s: st.i, i: e.idx, x: sl.x + 2, top, sys: si });
+            if (e.kind !== 'chord' && e.type !== 'Clef' && e.type !== 'Key' && e.type !== 'TimeSig') { const li = { s: st.i, i: e.idx, x: sl.x + 2, top, sys: si }; const pp = e.item && e.item.f && e.item.f.Pos; if (e.type === 'Instrument') li.pos = 9.5; else if (pp !== undefined && pp !== '' && !isNaN(+pp)) li.pos = +pp; layout.items.push(li); }
             if (e.kind === 'chord') {
               let x;
               if (e.dur.grace) { x = sl.x + 2 + graceN * 11; graceN++; } else { x = sl.noteX; graceN = 0; }
