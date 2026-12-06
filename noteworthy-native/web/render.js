@@ -70,6 +70,9 @@
       }
     }
     const nMeas = Math.max(0, ...staves.map(s => s.ms.length));
+    const hasChord = st => st.ms.some(m => m.els.some(e => e.kind === 'chord'));
+    const anyMusic = staves.some(hasChord);
+    for (const st of staves) st.short = anyMusic && !hasChord(st) && st.ms.length <= 1 && !(st.ms[0] && st.ms[0].bar); // brand-new empty staff: stays short until it has content
 
     const LEAD = 12; // breathing room after a bar line / header before the first note
     // ----- measure widths -----
@@ -186,7 +189,8 @@
 
       vis.forEach((st, k) => {
         const top = tops[k];
-        for (let l = 0; l < 5; l++) out.push(line(x0, top + l * SP, x1, top + l * SP, 1, 'sl'));
+        if (S.from > 0 && S.from >= st.ms.length) { st.ends = st.ends || {}; st.ends[si] = -1; return; } // staff already ended in an earlier system
+        st.endX = null; const lineSlot = out.length; out.push(''); st.lineSlot = lineSlot; st.lineTop = top; st.lineX0 = x0; st.lineX1 = x1;
         const M0 = st.ms[S.from];
         // header: clef + key
         const clefT = M0 ? M0.clef : 'Treble';
@@ -300,18 +304,25 @@
           drawBeamsAndSlurs(placed, top, out, M, st, m === S.to - 1);
           // bar line
           const bx = mx + mw;
+          if (st.short) { st.endX = mx + (M.prefH || 0) + 20; drawBar('SectionClose', st.endX, top, out); return; }
           let style = M.bar ? (M.bar.style || 'Single') : null;
           if (M.bar) layout.items.push({ s: st.i, i: M.bar.idx, x: bx, top, sys: si, bar: true });
           const hasMusic = M.els.some(e => e.kind === 'chord');
-          if (!M.bar && m === nMeas - 1 && hasMusic) { const eb = st.s.props.EndingBar || 'Section Close'; style = eb === 'Double' ? 'Double' : eb === 'Single' ? 'Single' : eb.startsWith('Open') ? null : 'SectionClose'; }
-          if (style && !(M.bar && M.bar.hidden)) drawBar(style, bx, top, out);
+          if (!M.bar && m === st.ms.length - 1 && hasMusic) { const eb = st.s.props.EndingBar || 'Section Close'; style = eb === 'Double' ? 'Double' : eb === 'Single' ? 'Single' : eb.startsWith('Open') ? null : 'SectionClose'; }
+          if (style && !(M.bar && M.bar.hidden)) { drawBar(style, bx, top, out); st.endX = bx; } else st.endX = null;
           // connect bars across joined staves
-          if (k < vis.length - 1 && joinsNext(k) && (joinsNext(k).includes('ConnectBars') || joinsNext(k).includes('Brace') || joinsNext(k).includes('Bracket')) && style)
+          if (k < vis.length - 1 && joinsNext(k) && (joinsNext(k).includes('ConnectBars') || joinsNext(k).includes('Brace') || joinsNext(k).includes('Bracket')) && style && vis[k + 1].ms[m] && !vis[k + 1].short)
             out.push(line(bx, top + 32, bx, tops[k + 1], 1, 'sl'));
         });
         barXs[m] = { a: mx, b: mx + mw };
         mx += mw;
       }
+      vis.forEach(st => {
+        if (st.lineSlot === undefined) return;
+        let xe = st.lineX1; if (st.short) xe = st.endX; else if (st.endX != null && S.to >= st.ms.length) xe = st.endX;
+        let ls = ''; for (let l = 0; l < 5; l++) ls += line(st.lineX0, st.lineTop + l * SP, xe, st.lineTop + l * SP, 1, 'sl');
+        out[st.lineSlot] = ls; st.lineSlot = undefined;
+      });
       y = bottomY + 20;
     }
     if (SC) {

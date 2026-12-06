@@ -104,11 +104,12 @@
     bd.addEventListener('click', () => { delTarget = lastIdx(); }, true);
     sb.append(bd, mk('sb-add', ic('M10 4V16M4 10H16'), 'New Staff', 217));
     try {
-      const sys = layout.systems[0], k = sv.getBoundingClientRect().width / svgW, x0 = sys.x0 * k, w = Math.max(60, (sys.x1 - sys.x0) * k), sp = 8 * k;
+      const sys = layout.systems[0], k = sv.getBoundingClientRect().width / svgW, x0 = sys.x0 * k, w = Math.round(52 * k), sp = 8 * k;
       const ghost = h('div', { class: 'ghoststaff' }); ghost.style.marginLeft = Math.round(x0) + 'px';
       let g = '<svg width="' + Math.round(w) + '" height="' + Math.round(sp * 4 + 2) + '" viewBox="0 0 ' + Math.round(w) + ' ' + Math.round(sp * 4 + 2) + '">';
       for (let l = 0; l < 5; l++) g += '<line x1="0" x2="' + Math.round(w) + '" y1="' + (l * sp + 1) + '" y2="' + (l * sp + 1) + '" stroke="#000" stroke-width="1"/>';
-      g += '<line x1="0.7" x2="0.7" y1="0" y2="' + (sp * 4 + 2) + '" stroke="#000" stroke-width="1.4"/></svg>'; ghost.innerHTML = g;
+      g += '<line x1="0.7" x2="0.7" y1="0" y2="' + (sp * 4 + 2) + '" stroke="#000" stroke-width="1.4"/>';
+      g += '<line x1="' + (w - 4 * k) + '" x2="' + (w - 4 * k) + '" y1="1" y2="' + (sp * 4 + 1) + '" stroke="#000" stroke-width="1"/><line x1="' + (w - 1.2 * k) + '" x2="' + (w - 1.2 * k) + '" y1="1" y2="' + (sp * 4 + 1) + '" stroke="#000" stroke-width="' + (3.2 * k) + '"/></svg>'; ghost.innerHTML = g;
       sb.style.paddingLeft = Math.round(x0 - 1) + 'px'; tail.append(ghost);
     } catch (e) {}
     tail.append(sb); $('page').append(tail);
