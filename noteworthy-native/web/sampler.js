@@ -31,7 +31,7 @@
       const src = ctx.createBufferSource(); src.buffer = z.buf;
       src.playbackRate.value = Math.pow(2, ((o.midi - z.root) * z.sc + z.tune) / 1200);
       if (z.loop && !o.perc) { src.loop = true; src.loopStart = z.loop[0] / z.sr; src.loopEnd = z.loop[1] / z.sr; }
-      const g = ctx.createGain(), when = o.when, peak = z.g * (0.25 + 0.75 * (vv / 127)) * (o.gain || 1);
+      const g = ctx.createGain(), when = o.when, peak = z.g * (0.07 + 0.93 * Math.pow(vv / 127, 1.7)) * (o.gain || 1);   // steeper than linear so ppp..fff is a clearly audible range
       const a = Math.max(0.004, z.a), hold = z.h, dec = Math.max(0.001, z.d), sus = Math.max(0.0005, z.s);
       g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(peak, when + a);
       const t1 = when + a + hold; g.gain.setValueAtTime(peak, t1); g.gain.setTargetAtTime(peak * sus, t1, dec / 3.2);

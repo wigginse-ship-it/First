@@ -1343,7 +1343,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       const src = ctx.createBufferSource(); src.buffer = z.buf;
       src.playbackRate.value = Math.pow(2, ((o.midi - z.root) * z.sc + z.tune) / 1200);
       if (z.loop && !o.perc) { src.loop = true; src.loopStart = z.loop[0] / z.sr; src.loopEnd = z.loop[1] / z.sr; }
-      const g = ctx.createGain(), when = o.when, peak = z.g * (0.25 + 0.75 * (vv / 127)) * (o.gain || 1);
+      const g = ctx.createGain(), when = o.when, peak = z.g * (0.07 + 0.93 * Math.pow(vv / 127, 1.7)) * (o.gain || 1);   // steeper than linear so ppp..fff is a clearly audible range
       const a = Math.max(0.004, z.a), hold = z.h, dec = Math.max(0.001, z.d), sus = Math.max(0.0005, z.s);
       g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(peak, when + a);
       const t1 = when + a + hold; g.gain.setValueAtTime(peak, t1); g.gain.setTargetAtTime(peak * sus, t1, dec / 3.2);
@@ -2769,7 +2769,11 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     window.NWC_PAL.time = window.NWC_PAL.time.filter(e => !/^\.+$/.test(e.l)).map(e => { const m = /Signature:(\S+)/.exec(e.lines[0] || ''); return m ? { ...e, sig: m[1], l: NICE[m[1]] || m[1] } : e; });
   })();
   const palEntry = (kind, label) => (window.NWC_PAL[kind] || []).find(e => e.l === label || (kind === 'time' && e.sig === label));
-  function insertPal(kind, label) { const e = palEntry(kind, label); if (!e || !doc) return; ed.insertLines(e.lines.map(l => { const r = NWC.rawFields(l); if (r.vals.Pos === '0' && /^(Dynamic|DynamicVariance|TempoVariance|SustainPedal|PerformanceStyle)$/.test(r.type)) { r.vals.Pos = { Dynamic: '-8', DynamicVariance: '-8', TempoVariance: '6', SustainPedal: '-14', PerformanceStyle: '-8' }[r.type]; } return NWC.buildLine(r); })); }
+  function insertPal(kind, label) { const e = palEntry(kind, label); if (!e || !doc) return; const lines = e.lines.map(l => { const r = NWC.rawFields(l); if (r.vals.Pos === '0' && /^(Dynamic|DynamicVariance|TempoVariance|SustainPedal|PerformanceStyle)$/.test(r.type)) { r.vals.Pos = { Dynamic: '-8', DynamicVariance: '-8', TempoVariance: '6', SustainPedal: '-14', PerformanceStyle: '-8' }[r.type]; } return NWC.buildLine(r); });
+    // one selected object of the same kind (a dynamic, clef, key...) is replaced in place instead of getting a second one written on top of it
+    const si = ed.selIdx(), its = ed.items();
+    if (si && si.length === 1 && lines.length === 1 && its[si[0]]) { const old = its[si[0]], nr = NWC.rawFields(lines[0]); if (old.type === nr.type && /^(Dynamic|DynamicVariance|TempoVariance|PerformanceStyle|Clef|Key|TimeSig|Tempo|Flow|SustainPedal|Text|Instrument)$/.test(nr.type)) { const or = NWC.rawFields(old.line); if (or.vals.Pos !== undefined && 'Pos' in nr.vals) nr.vals.Pos = or.vals.Pos; if (!nr.keys.includes('Pos') && or.vals.Pos !== undefined && /^(Dynamic|DynamicVariance|TempoVariance|PerformanceStyle|Tempo|SustainPedal|Text)$/.test(nr.type)) { nr.keys.push('Pos'); nr.vals.Pos = or.vals.Pos; } ed.commit(() => { its[si[0]] = NWC.makeItem(NWC.buildLine(nr)); }); return; } }
+    ed.insertLines(lines); }
   async function objDialog(type, preset) { if (!doc) return;
     if (type === 'Instrument' && !preset) { const p = activeSound().patch, hit = ((window.NWC_ITREES || {})['General Midi'] || []).flatMap(g => g.i).find(x => String(x[1]) === String(p)); preset = { Patch: String(p), Name: hit ? hit[0] : '' }; }   // start from the sound the staff has at the caret
     const line = await NWCObj.dialog(type, null, preset); if (line) ed.insertLines([line]); }
