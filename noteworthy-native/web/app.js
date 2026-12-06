@@ -744,7 +744,7 @@
     // top bar
     act(mk(top, '☰', 'Menu'), () => NWCUI.sheet(run, S));
     { const tt = h('span', { class: 'ttl', title: 'Rename' }, 'Notation Station'); tt.addEventListener('click', () => { if (doc) run(20410); }); top.append(tt); }
-    [[40, 'Undo'], [41, 'Redo'], [301, 'Play from Start'], [80, 'Play (from the cursor)'], [81, 'Stop'], [49, 'Zoom out'], [48, 'Zoom in']].forEach(([id, tip]) => { const b = mk(top, (id === 301 ? '<span class="tbl">Start</span>' : '') + NWCUI.icon(id), tip, { c: id }); act(b, () => run(id)); });
+    [[40, 'Undo'], [41, 'Redo'], [301, 'Play from Start'], [80, 'Play (from the cursor)'], [81, 'Stop'], [49, 'Zoom out'], [48, 'Zoom in']].forEach(([id, tip]) => { const b = mk(top, NWCUI.icon(id), tip, { c: id }); act(b, () => run(id)); });
     const TB = ['File / Edit / Play', 'Insert', 'Note entry'];
     const tb = mk(top, '', 'Cycle the toolbars: File / Edit / Play, Insert, Note entry'); tb.classList.add('tl');
     const lab = () => { tb.innerHTML = 'Tools' + (toolRow ? '<small>(' + TB[toolRow - 1] + ')</small>' : ''); };
