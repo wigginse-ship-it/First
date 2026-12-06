@@ -195,13 +195,16 @@
         // header: clef + key
         const clefT = M0 ? M0.clef : 'Treble';
         const cx = x0 + 6;
+        const h0 = out.length;
         if (clefT === 'Treble') out.push(glyph(0x61, cx, yOf(top, -2)));
         else if (clefT === 'Bass') out.push(glyph(0x62, cx, yOf(top, -4)));
         else if (clefT === 'Alto' || clefT === 'Tenor') out.push(glyph(0x63, cx, yOf(top, -4)));
         else out.push(glyph(0x5D, cx, yOf(top, -4)));
+        { const ce = M0 && M0.els.filter(e => e.type === 'Clef').pop(); if (ce && out.length > h0) { const seg = out.splice(h0).join(''); out.push(`<g class="e${ce.sid}">${seg}</g>`); } }
         if (M0 && M0.key) {
-          let kx = cx + 36;
+          let kx = cx + 36; const k0 = out.length;
           for (const p of keyPositions(M0.key, M0.clef)) { out.push(glyph(p.sharp ? 0x64 : 0x66, kx, yOf(top, p.pos))); kx += 8; }
+          const ke = M0.els.filter(e => e.type === 'Key').pop(); if (ke && out.length > k0) { const seg = out.splice(k0).join(''); out.push(`<g class="e${ke.sid}">${seg}</g>`); }
         }
         if (st.s.label && si === 0 && opts.staffLabels !== false && !SC) { const lb = st.s.label.length > 10 ? (st.s.abbr || st.s.label.slice(0, 9) + '.') : st.s.label; out.push(`<text x="${x0 - 20}" y="${top + 36}" class="lbl" text-anchor="end">${esc(lb)}</text>`); }
       });
@@ -244,6 +247,7 @@
             { const nk = e.type === 'Key' ? keyPositions(e.key, M.clef).length : 0, hd = m === S.from;   // header clef/key sit left of the time signature: give each its real spot so it can be clicked and highlighted
               const li = e.type === 'Clef' ? { x: hd ? x0 + 6 : px, w: 26 } : e.type === 'Key' ? { x: hd ? x0 + 42 : px, w: Math.max(10, nk * 8) } : { x: px, w: 14 };
               layout.items.push({ s: st.i, i: e.idx, x: li.x, w: li.w, top, sys: si }); }
+            const p0 = out.length;
             if (e.type === 'Clef') { if (m === S.from) continue; const ct = e.clef; out.push(glyph(ct === 'Treble' ? 0x61 : ct === 'Bass' ? 0x62 : 0x63, px, yOf(top, ct === 'Treble' ? -2 : -4), 'sm')); px += 34; }
             else if (e.type === 'Key') { if (m === S.from) continue; for (const p of keyPositions(e.key, M.clef)) { out.push(glyph(p.sharp ? 0x64 : 0x66, px, yOf(top, p.pos))); px += 8; } px += 8; }
             else if (e.type === 'TimeSig') {
@@ -253,12 +257,13 @@
                 out.push(`<text x="${num(px + 2)}" y="${num(yOf(top, 0))}" class="m">${dg(a)}</text><text x="${num(px + 2)}" y="${num(yOf(top, -4))}" class="m">${dg(b)}</text>`); }
               px += timeWidth(e.sig);
             }
+            if (out.length > p0) { const seg = out.splice(p0).join(''); out.push(`<g class="e${e.sid}">${seg}</g>`); }
           }
           // collect placed chords
           const placed = [];
           let graceN = 0;
           for (const e of M.els) {
-            if (e.hidden) continue;
+            if (e.hidden) continue; const o0 = out.length;
             const tl = e.t - M.startT, sl = slotAt(tl);
             if (e.kind !== 'chord' && e.type !== 'Clef' && e.type !== 'Key' && e.type !== 'TimeSig') { const li = { s: st.i, i: e.idx, x: sl.x + 2, top, sys: si }; const pp = e.item && e.item.f && e.item.f.Pos; if (e.type === 'Instrument') li.pos = 9.5; else if (pp !== undefined && pp !== '' && !isNaN(+pp)) li.pos = +pp; layout.items.push(li); }
             if (e.kind === 'chord') {
@@ -304,6 +309,7 @@
             } else if (e.type === 'Ending' && k === 0) {
               out.push(`<path d="M${num(mx + 2)},${num(top - 22)} v-9 h${num(mw - 6)}" class="ending"/><text x="${num(mx + 6)}" y="${num(top - 24)}" class="endn">${esc((e.item.f.Endings || '').split(',').join(', '))}.</text>`);
             }
+            if (e.kind !== 'chord' && out.length > o0) { const seg = out.splice(o0).join(''); out.push(`<g class="e${e.sid}">${seg}</g>`); }   // wrapped so a selection recolours the object itself
           }
           drawBeamsAndSlurs(placed, top, out, M, st, m === S.to - 1);
           // bar line
@@ -313,7 +319,7 @@
           if (M.bar) layout.items.push({ s: st.i, i: M.bar.idx, x: bx, top, sys: si, bar: true });
           const hasMusic = M.els.some(e => e.kind === 'chord');
           if (!M.bar && m === st.ms.length - 1 && hasMusic) { const eb = st.s.props.EndingBar || 'Section Close'; style = eb === 'Double' ? 'Double' : eb === 'Single' ? 'Single' : eb.startsWith('Open') ? null : 'SectionClose'; }
-          if (style && !(M.bar && M.bar.hidden)) { drawBar(style, bx, top, out); st.endX = bx; } else st.endX = null;
+          if (style && !(M.bar && M.bar.hidden)) { const o1 = out.length; drawBar(style, bx, top, out); st.endX = bx; if (M.bar) { const seg = out.splice(o1).join(''); out.push(`<g class="e${M.bar.sid}">${seg}</g>`); } } else st.endX = null;
           // connect bars across joined staves
           if (k < vis.length - 1 && joinsNext(k) && (joinsNext(k).includes('ConnectBars') || joinsNext(k).includes('Brace') || joinsNext(k).includes('Bracket')) && style && vis[k + 1].ms[m] && !vis[k + 1].short)
             out.push(line(bx, top + 32, bx, tops[k + 1], 1, 'sl'));

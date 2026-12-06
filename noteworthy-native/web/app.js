@@ -128,7 +128,7 @@
     if (!VIEW.viewer) {
       const si = ed.selIdx(); if (si) si.forEach(i => svg.querySelectorAll('.e' + ed.staff + '_' + i).forEach(n => n.classList.add('sel')));
       if (si) { const want = new Set(si), by = new Map(); for (const it of layout.items) if (it.s === ed.staff && !it.chord && want.has(it.i) && !by.has(it.i)) by.set(it.i, it);   // bar lines, clefs, dynamics...: no glyph class to colour, so mark them
-        by.forEach(it => svg.appendChild(el('rect', { class: 'selmark', x: it.bar ? it.x - 4 : it.x - 2, y: it.top - (it.bar ? 3 : 6), width: it.bar ? 8 : (it.w || 16) + 4, height: it.bar ? 38 : 44, rx: 2 }))); }
+        by.forEach(it => { if (svg.querySelector('.e' + ed.staff + '_' + it.i)) return; svg.appendChild(el('rect', { class: 'selmark', x: it.bar ? it.x - 4 : it.x - 2, y: it.top - (it.bar ? 3 : 6), width: it.bar ? 8 : (it.w || 16) + 4, height: it.bar ? 38 : 44, rx: 2 })); }); }
       for (const S of layout.systems) for (const st of S.staffs) if (st.s === ed.staff) {
         svg.insertBefore(el('rect', { class: 'actband', x: 0, y: st.top - 30, width: svgW, height: 94 }), svg.firstChild);
         svg.appendChild(el('rect', { class: 'actstaff', x: 0, y: st.top - 30, width: 5, height: 94 }));
