@@ -133,8 +133,9 @@
     return { 20401: VIEW.free, 20400: VIEW.dark, 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
   }
   const RESTCH = { Whole: 0x6C, Half: 0x6D, '4th': 0x6E, '8th': 0x6F, '16th': 0x70, '32nd': 0x71, '64th': 0x72 };
+  if (document.fonts && document.fonts.load) document.fonts.load('30px NWC2STDA').then(() => setTimeout(() => { try { syncTools(); } catch (e) {} }, 0));
   function syncTools() {
-    { const g = document.querySelector('#pkrest .rg'); if (g) g.textContent = String.fromCharCode(0xF000 + (RESTCH[ed.dur] || 0x6E)); }
+    { const g = document.querySelector('#pkrest .rg'); if (g) { const c = String.fromCharCode(0xF000 + (RESTCH[ed.dur] || 0x6E)); g.textContent = c; try { const x = document.createElement('canvas').getContext('2d'); x.font = '30px NWC2STDA'; const m = x.measureText(c); const inkC = (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2, boxC = (m.fontBoundingBoxDescent - m.fontBoundingBoxAscent) / 2; g.style.transform = 'translateY(' + (boxC - inkC).toFixed(1) + 'px)'; } catch (e) {} } }
     document.querySelectorAll('#tbs button, #topbar button[data-c], #dock button[data-c], #pkrest').forEach(b => {
       const c = b.dataset.c; const id = /^\d+$/.test(c) ? +c : c; const noDoc = !doc;
       let en = true; if (typeof id === 'number') en = enabledId(id); else en = !(noDoc);

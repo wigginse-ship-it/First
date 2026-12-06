@@ -25,9 +25,9 @@ button.t:disabled{cursor:default}button.t:disabled img,button.t:disabled .g,butt
 #page{margin:0;background:#fff}
 #page svg{display:block;width:100%;height:auto;cursor:crosshair}
 #ver{position:fixed;right:10px;bottom:98px;color:#fff;font-weight:700;font-size:12px;pointer-events:none}
-#piano{position:fixed;left:40px;right:0;bottom:26px;height:66px;background:#e8e8e8;border-top:1px solid #9a9a9a;overflow:hidden}
+#piano{position:fixed;left:28px;right:0;bottom:26px;height:66px;background:#e8e8e8;border-top:1px solid #9a9a9a;overflow:hidden}
 #keys{position:absolute;left:4px;top:3px;height:60px}
-#pkrest{position:fixed;left:0;bottom:26px;width:40px;height:66px;z-index:4;border:0;border-top:1px solid #9a9a9a;border-right:1px solid #9a9a9a;background:#e8e8e8;display:flex;align-items:center;justify-content:center;padding:0}
+#pkrest{position:fixed;left:0;bottom:26px;width:28px;height:66px;z-index:4;border:0;border-top:1px solid #9a9a9a;border-right:1px solid #9a9a9a;background:#e8e8e8;display:flex;align-items:center;justify-content:center;padding:0}
 #pkrest:active:not(:disabled){background:#cfdcff}#pkrest:disabled{opacity:.4}#pkrest .rg{font-family:'NWC2STDA';font-size:30px;line-height:1;color:#000;display:block}
 /* middle C marker (dash) and the live pitch hint (diamond + tint) */
 .wk[data-m="60"]::after{content:'';position:absolute;bottom:4px;left:50%;width:5px;height:2px;margin-left:-2.5px;background:#222;pointer-events:none}
@@ -2621,8 +2621,9 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     return { 20401: VIEW.free, 20400: VIEW.dark, 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
   }
   const RESTCH = { Whole: 0x6C, Half: 0x6D, '4th': 0x6E, '8th': 0x6F, '16th': 0x70, '32nd': 0x71, '64th': 0x72 };
+  if (document.fonts && document.fonts.load) document.fonts.load('30px NWC2STDA').then(() => setTimeout(() => { try { syncTools(); } catch (e) {} }, 0));
   function syncTools() {
-    { const g = document.querySelector('#pkrest .rg'); if (g) g.textContent = String.fromCharCode(0xF000 + (RESTCH[ed.dur] || 0x6E)); }
+    { const g = document.querySelector('#pkrest .rg'); if (g) { const c = String.fromCharCode(0xF000 + (RESTCH[ed.dur] || 0x6E)); g.textContent = c; try { const x = document.createElement('canvas').getContext('2d'); x.font = '30px NWC2STDA'; const m = x.measureText(c); const inkC = (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2, boxC = (m.fontBoundingBoxDescent - m.fontBoundingBoxAscent) / 2; g.style.transform = 'translateY(' + (boxC - inkC).toFixed(1) + 'px)'; } catch (e) {} } }
     document.querySelectorAll('#tbs button, #topbar button[data-c], #dock button[data-c], #pkrest').forEach(b => {
       const c = b.dataset.c; const id = /^\d+$/.test(c) ? +c : c; const noDoc = !doc;
       let en = true; if (typeof id === 'number') en = enabledId(id); else en = !(noDoc);
