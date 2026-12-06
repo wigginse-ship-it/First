@@ -137,7 +137,7 @@
     // ----- systems -----
     const headerFor = (m) => {
       let w = 0;
-      for (const st of vis) { const M = st.ms[m]; if (!M) { w = Math.max(w, 26); continue; } const nk = M.key ? keyPositions(M.key, M.clef).length : 0; w = Math.max(w, nk ? 32 + nk * 8 : 26); }
+      for (const st of vis) { const M = st.ms[m]; if (!M) { w = Math.max(w, 26); continue; } const nk = M.key ? keyPositions(M.key, M.clef).length : 0; w = Math.max(w, nk ? 30 + nk * 8 : 26); }
       return w + 10;
     };
     const systems = [];
@@ -196,7 +196,7 @@
         else if (clefT === 'Alto' || clefT === 'Tenor') out.push(glyph(0x63, cx, yOf(top, -4)));
         else out.push(glyph(0x5D, cx, yOf(top, -4)));
         if (M0 && M0.key) {
-          let kx = cx + 30;
+          let kx = cx + 36;
           for (const p of keyPositions(M0.key, M0.clef)) { out.push(glyph(p.sharp ? 0x64 : 0x66, kx, yOf(top, p.pos))); kx += 8; }
         }
         if (st.s.label && si === 0 && opts.staffLabels !== false && !SC) { const lb = st.s.label.length > 10 ? (st.s.abbr || st.s.label.slice(0, 9) + '.') : st.s.label; out.push(`<text x="${x0 - 20}" y="${top + 36}" class="lbl" text-anchor="end">${esc(lb)}</text>`); }
