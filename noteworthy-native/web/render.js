@@ -201,7 +201,8 @@
         }
         if (st.s.label && si === 0 && opts.staffLabels !== false && !SC) { const lb = st.s.label.length > 10 ? (st.s.abbr || st.s.label.slice(0, 9) + '.') : st.s.label; out.push(`<text x="${x0 - 20}" y="${top + 36}" class="lbl" text-anchor="end">${esc(lb)}</text>`); }
       });
-      // left system line, braces, brackets
+      // left system line, braces, brackets (NWC joins every staff of a system with one line)
+      if (vis.length > 1) out.push(line(x0, tops[0], x0, tops[vis.length - 1] + 32, 1.4, 'sl'));
       let k = 0;
       while (k < vis.length) {
         let j = k; while (j < vis.length - 1 && joinsNext(j)) j++;
