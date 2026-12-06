@@ -127,7 +127,8 @@
         if (VIEW.cross) { svg.appendChild(el('line', { class: 'cross', x1: c.x, x2: c.x, y1: 0, y2: 99999 })); svg.appendChild(el('line', { class: 'cross', x1: 0, x2: svgW, y1: c.top + 16 - ed.curPos * 4, y2: c.top + 16 - ed.curPos * 4 })); }
         { const stg = $('stage'), z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom, px = c.x * z; if (px > stg.scrollLeft + stg.clientWidth - 60) stg.scrollLeft = px - stg.clientWidth + 160; else if (px < stg.scrollLeft + 40) stg.scrollLeft = Math.max(0, px - 160); }
         ghost = { x: c.x + 8, y: c.top + 16 - ed.curPos * 4, top: c.top };
-        svg.appendChild(el('ellipse', { id: 'ghost', cx: ghost.x, cy: ghost.y, rx: 5.2, ry: 3.7, transform: `rotate(-20 ${ghost.x} ${ghost.y})` }));
+        if (IS_TOUCH || VIEW.clickPlace) svg.appendChild(el('ellipse', { id: 'ghost', cx: ghost.x, cy: ghost.y, rx: 5.2, ry: 3.7, transform: `rotate(-20 ${ghost.x} ${ghost.y})` }));
+        else svg.appendChild(el('rect', { id: 'ghost', class: 'blink', x: ghost.x - 4, y: ghost.y - 4, width: 8, height: 8 }));   // blinking edit cursor: sits on the line/space the next note will use
       }
     }
     if (VIEW.stafflabels || VIEW.labels) { for (const S of layout.systems) S.staffs.forEach(st => { const s = ed.score.staves[st.s]; const t = el('text', { class: 'plabel', x: 4, y: st.top + 20 }); t.textContent = (s.label || s.name || '').slice(0, 9); svg.appendChild(t); }); }
@@ -478,6 +479,7 @@
   function svgPoint(ev) { const svg = $('page').querySelector('svg'); if (!svg) return null; const r = svg.getBoundingClientRect(), k = svgW / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }
   function lastMidi() { const st = ed.score.staves[ed.staff], el2 = NWC.analyzeStaff(st).els[ed.caret - 1]; return el2 && el2.kind === 'chord' && el2.notes.length ? el2.notes[el2.notes.length - 1].midi : null; }
   $('page').addEventListener('mousedown', ev => {
+    try { window.focus(); } catch (e) {}   // an embedding frame must hold focus or Enter/arrow keys never arrive
     if (lastPtr === 'touch' || !doc || !layout || ev.button === 2) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (!hit) { ed.clearSel(); refresh(); return; }
     ev.preventDefault(); const existing = ed.itemAt(layout, hit);
     if (existing) { if (ev.shiftKey && ed.sel && ed.sel.staff === hit.staff) { ed.setSel(hit.staff, ed.sel.a, existing.i); ed.staff = hit.staff; ed.caret = existing.i + 1; ed.onChange(); } else { ed.staff = hit.staff; ed.setSel(hit.staff, existing.i, existing.i); ed.selAnchor = existing.i; ed.caret = existing.i + 1; ed.onChange(); dragStart(ev, existing.i, hit.staff, p.y); } return; }
@@ -489,7 +491,7 @@
     const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m);
   });
   $('page').addEventListener('mouseleave', () => { cursorHint(); });
-  $('page').addEventListener('mousemove', ev => { if (doc && layout && lastPtr !== 'touch') { const p0 = svgPoint(ev), h0 = p0 && ed.hit(layout, p0.x, p0.y); if (h0) keyHint(ed.midiAt(h0.staff, h0.pos)); } const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); if (VIEW.clickPlace) ed.curPos = hit.pos; } });
+  $('page').addEventListener('mousemove', ev => { if (doc && layout && lastPtr !== 'touch') { const p0 = svgPoint(ev), h0 = p0 && ed.hit(layout, p0.x, p0.y); if (h0) keyHint(ed.midiAt(h0.staff, h0.pos)); } const g = $('ghost'); if (!g || !layout || !(IS_TOUCH || VIEW.clickPlace)) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); if (VIEW.clickPlace) ed.curPos = hit.pos; } });
   function showContext(cx, cy) {
     if (!doc || !layout) return; const p = svgPoint({ clientX: cx, clientY: cy }); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
     if (hit) { const ex = ed.itemAt(layout, hit, lastPtr === 'touch' ? 16 : 7); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }

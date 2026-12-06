@@ -23,7 +23,7 @@ button.t:disabled{cursor:default}button.t:disabled img,button.t:disabled .g,butt
 #stage{position:absolute;top:80px;bottom:92px;left:0;right:0;overflow:auto;background:#808080}
 #stage.doc{background:#fff}
 #page{margin:0;background:#fff}
-#page .stafftail{padding-top:6px}#page .ghoststaff{opacity:.16;transition:opacity .25s;pointer-events:none}#page .stafftail:has(.sb-add:hover) .ghoststaff,#page .stafftail:has(.sb-add:focus-visible) .ghoststaff{opacity:.45}#page .ghoststaff svg{display:block}#page .staffbar{display:flex;gap:8px;padding:10px 0 16px 14px}svg .mat{animation:mat .55s ease-out both}@keyframes mat{from{opacity:0}to{opacity:1}}#page .staffbar button{width:26px;height:26px;border:1px solid #666;border-radius:0;background:#fff;color:#444;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}#page .staffbar button svg{width:18px;height:18px}#page .staffbar button:hover{background:#444;border-color:#444;color:#fff}body.touch #page .staffbar button{width:34px;height:34px}@media print{#page .stafftail{display:none}}
+#page .stafftail{padding-top:6px}#page .ghoststaff{opacity:.16;transition:opacity .25s;pointer-events:none}#page .stafftail:has(.sb-add:hover) .ghoststaff,#page .stafftail:has(.sb-add:focus-visible) .ghoststaff{opacity:.45}#page .ghoststaff svg{display:block}#page .staffbar{display:flex;gap:8px;padding:10px 0 16px 14px}svg .mat{animation:mat .55s ease-out both}@keyframes mat{from{opacity:0}to{opacity:1}}#page .staffbar button{width:26px;height:26px;border:1px solid #d6d6d6;border-radius:0;background:#fff;color:#d6d6d6;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}#page .staffbar button svg{width:18px;height:18px}#page .staffbar button:hover{background:#444;border-color:#444;color:#fff}body.touch #page .staffbar button{width:34px;height:34px}@media print{#page .stafftail{display:none}}
 #page > svg{display:block;width:100%;height:auto;cursor:crosshair}
 #ver{position:fixed;right:10px;bottom:98px;color:#fff;font-weight:700;font-size:12px;pointer-events:none}
 #piano{position:fixed;left:28px;right:0;bottom:26px;height:66px;background:#e8e8e8;border-top:1px solid #9a9a9a;overflow:hidden}
@@ -53,7 +53,7 @@ svg .n.on *{fill:#d6230a !important;stroke:#d6230a !important}
 svg .sel *{fill:#2f6df6 !important;stroke:#2f6df6 !important}
 svg .ruler{fill:#fff;stroke:#999;stroke-width:1}svg .rl{stroke:#c9b24a;stroke-width:1.5}svg .rn{font:700 13px 'Times New Roman',serif;fill:#1a2fb0}svg .actband{fill:#efefef}
 svg #caret{stroke:#2a3fbf;stroke-width:1.6}svg .actstaff{fill:#2a3fbf}
-svg #ghost{fill:#2a3fbf;opacity:.35;pointer-events:none}
+svg #ghost{fill:#2a3fbf;opacity:.35;pointer-events:none}svg #ghost.blink{fill:#000;opacity:1;animation:blink 1.06s steps(1) infinite}@keyframes blink{50%{opacity:0}}
 svg .cross{stroke:#c0c0ff;stroke-width:.8;stroke-dasharray:3 3}svg .edges{fill:rgba(80,120,255,.07);stroke:#8aa0ff;stroke-width:.6}
 svg .plabel{font:11px 'Helvetica Neue',sans-serif;fill:#555}svg .bnum{font:italic 10px 'Times New Roman',serif;fill:#333}
 .pm{position:fixed;z-index:50;background:#f6f6f6;border:1px solid #a8a8a8;border-radius:5px;box-shadow:0 6px 22px rgba(0,0,0,.3);padding:3px 0;min-width:170px;max-height:90vh;overflow:auto}
@@ -2617,7 +2617,8 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
         if (VIEW.cross) { svg.appendChild(el('line', { class: 'cross', x1: c.x, x2: c.x, y1: 0, y2: 99999 })); svg.appendChild(el('line', { class: 'cross', x1: 0, x2: svgW, y1: c.top + 16 - ed.curPos * 4, y2: c.top + 16 - ed.curPos * 4 })); }
         { const stg = $('stage'), z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom, px = c.x * z; if (px > stg.scrollLeft + stg.clientWidth - 60) stg.scrollLeft = px - stg.clientWidth + 160; else if (px < stg.scrollLeft + 40) stg.scrollLeft = Math.max(0, px - 160); }
         ghost = { x: c.x + 8, y: c.top + 16 - ed.curPos * 4, top: c.top };
-        svg.appendChild(el('ellipse', { id: 'ghost', cx: ghost.x, cy: ghost.y, rx: 5.2, ry: 3.7, transform: `rotate(-20 ${ghost.x} ${ghost.y})` }));
+        if (IS_TOUCH || VIEW.clickPlace) svg.appendChild(el('ellipse', { id: 'ghost', cx: ghost.x, cy: ghost.y, rx: 5.2, ry: 3.7, transform: `rotate(-20 ${ghost.x} ${ghost.y})` }));
+        else svg.appendChild(el('rect', { id: 'ghost', class: 'blink', x: ghost.x - 4, y: ghost.y - 4, width: 8, height: 8 }));   // blinking edit cursor: sits on the line/space the next note will use
       }
     }
     if (VIEW.stafflabels || VIEW.labels) { for (const S of layout.systems) S.staffs.forEach(st => { const s = ed.score.staves[st.s]; const t = el('text', { class: 'plabel', x: 4, y: st.top + 20 }); t.textContent = (s.label || s.name || '').slice(0, 9); svg.appendChild(t); }); }
@@ -2968,6 +2969,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   function svgPoint(ev) { const svg = $('page').querySelector('svg'); if (!svg) return null; const r = svg.getBoundingClientRect(), k = svgW / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }
   function lastMidi() { const st = ed.score.staves[ed.staff], el2 = NWC.analyzeStaff(st).els[ed.caret - 1]; return el2 && el2.kind === 'chord' && el2.notes.length ? el2.notes[el2.notes.length - 1].midi : null; }
   $('page').addEventListener('mousedown', ev => {
+    try { window.focus(); } catch (e) {}   // an embedding frame must hold focus or Enter/arrow keys never arrive
     if (lastPtr === 'touch' || !doc || !layout || ev.button === 2) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (!hit) { ed.clearSel(); refresh(); return; }
     ev.preventDefault(); const existing = ed.itemAt(layout, hit);
     if (existing) { if (ev.shiftKey && ed.sel && ed.sel.staff === hit.staff) { ed.setSel(hit.staff, ed.sel.a, existing.i); ed.staff = hit.staff; ed.caret = existing.i + 1; ed.onChange(); } else { ed.staff = hit.staff; ed.setSel(hit.staff, existing.i, existing.i); ed.selAnchor = existing.i; ed.caret = existing.i + 1; ed.onChange(); dragStart(ev, existing.i, hit.staff, p.y); } return; }
@@ -2979,7 +2981,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m);
   });
   $('page').addEventListener('mouseleave', () => { cursorHint(); });
-  $('page').addEventListener('mousemove', ev => { if (doc && layout && lastPtr !== 'touch') { const p0 = svgPoint(ev), h0 = p0 && ed.hit(layout, p0.x, p0.y); if (h0) keyHint(ed.midiAt(h0.staff, h0.pos)); } const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); if (VIEW.clickPlace) ed.curPos = hit.pos; } });
+  $('page').addEventListener('mousemove', ev => { if (doc && layout && lastPtr !== 'touch') { const p0 = svgPoint(ev), h0 = p0 && ed.hit(layout, p0.x, p0.y); if (h0) keyHint(ed.midiAt(h0.staff, h0.pos)); } const g = $('ghost'); if (!g || !layout || !(IS_TOUCH || VIEW.clickPlace)) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); if (VIEW.clickPlace) ed.curPos = hit.pos; } });
   function showContext(cx, cy) {
     if (!doc || !layout) return; const p = svgPoint({ clientX: cx, clientY: cy }); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
     if (hit) { const ex = ed.itemAt(layout, hit, lastPtr === 'touch' ? 16 : 7); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }
