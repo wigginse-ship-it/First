@@ -87,12 +87,27 @@
     overlays(); syncTools(); setStatus(); setTitle(); fitCheck(); scheduleDraft(); cursorHint();
   }
   // "+" (new staff) and "x" (delete active staff, asks first) under the lowest staff
+  let materialize = 0;
   function addStaffBar() {
-    if (VIEW.viewer) return; const sb = h('div', { class: 'staffbar' });
+    const sv = $('page').querySelector('svg');
+    if (materialize && sv && layout && layout.systems[0]) {   // fade the freshly added staff in
+      const sys = layout.systems[0], top = sys.staffs[sys.staffs.length - 1].top, k = sv.getBoundingClientRect().width / svgW, y0 = sv.getBoundingClientRect().top + (top - 24) * k;
+      materialize = 0; sv.querySelectorAll('line,text,path,rect,circle,g').forEach(n => { if (n.closest('g') && n.parentNode !== sv && n.parentNode.tagName === 'g' && n.parentNode !== sv.firstElementChild) return; const r = n.getBoundingClientRect(); if (r.top >= y0 - 1) { n.classList.add('mat'); setTimeout(() => n.classList.remove('mat'), 700); } });
+    }
+    if (VIEW.viewer) return; const tail = h('div', { class: 'stafftail' }), sb = h('div', { class: 'staffbar' });
     const ic = d => '<svg viewBox="0 0 20 20"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="butt"/></svg>';
-    const mk = (cls, svg, tip, id) => { const b = h('button', { class: cls, type: 'button', title: tip }); b.innerHTML = svg; b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.stopPropagation(); run(id); }); return b; };
-    ['mousedown', 'pointerdown', 'touchstart'].forEach(t => sb.addEventListener(t, e => e.stopPropagation()));
-    sb.append(mk('sb-del', ic('M5 5L15 15M15 5L5 15'), 'Delete the active staff (asks first)', 218), mk('sb-add', ic('M10 4V16M4 10H16'), 'New Staff', 217)); $('page').append(sb); try { const sv = $('page').querySelector('svg'), k = sv.getBoundingClientRect().width / svgW; sb.style.paddingLeft = Math.round(layout.systems[0].x0 * k - 1) + 'px'; } catch (e) {}
+    const mk = (cls, svg, tip, id) => { const b = h('button', { class: cls, type: 'button', title: tip }); b.innerHTML = svg; b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.stopPropagation(); if (id === 217) materialize = 1; run(id); }); return b; };
+    ['mousedown', 'pointerdown', 'touchstart'].forEach(t => tail.addEventListener(t, e => e.stopPropagation()));
+    sb.append(mk('sb-del', ic('M5 5L15 15M15 5L5 15'), 'Delete the active staff (asks first)', 218), mk('sb-add', ic('M10 4V16M4 10H16'), 'New Staff', 217));
+    try {
+      const sys = layout.systems[0], k = sv.getBoundingClientRect().width / svgW, x0 = sys.x0 * k, w = Math.max(60, (sys.x1 - sys.x0) * k), sp = 8 * k;
+      const ghost = h('div', { class: 'ghoststaff' }); ghost.style.marginLeft = Math.round(x0) + 'px';
+      let g = '<svg width="' + Math.round(w) + '" height="' + Math.round(sp * 4 + 2) + '" viewBox="0 0 ' + Math.round(w) + ' ' + Math.round(sp * 4 + 2) + '">';
+      for (let l = 0; l < 5; l++) g += '<line x1="0" x2="' + Math.round(w) + '" y1="' + (l * sp + 1) + '" y2="' + (l * sp + 1) + '" stroke="#000" stroke-width="1"/>';
+      g += '<text x="' + Math.round(6 * k) + '" y="' + Math.round(sp * 3 + 1) + '" style="font-family:NWC2STDA;font-size:' + Math.round(40 * k) + 'px;fill:#000">\uF061</text><line x1="0.7" x2="0.7" y1="0" y2="' + (sp * 4 + 2) + '" stroke="#000" stroke-width="1.4"/></svg>'; ghost.innerHTML = g;
+      sb.style.paddingLeft = Math.round(x0 - 1) + 'px'; tail.append(ghost);
+    } catch (e) {}
+    tail.append(sb); $('page').append(tail);
   }
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };

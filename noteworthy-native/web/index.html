@@ -23,8 +23,8 @@ button.t:disabled{cursor:default}button.t:disabled img,button.t:disabled .g,butt
 #stage{position:absolute;top:80px;bottom:92px;left:0;right:0;overflow:auto;background:#808080}
 #stage.doc{background:#fff}
 #page{margin:0;background:#fff}
-#page .staffbar{display:flex;gap:8px;padding:2px 0 16px 14px}#page .staffbar button{width:26px;height:26px;border:1.5px solid #000;border-radius:0;background:#fff;color:#000;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}#page .staffbar button svg{width:18px;height:18px}#page .staffbar button:hover{background:#000;color:#fff}body.touch #page .staffbar button{width:34px;height:34px}@media print{#page .staffbar{display:none}}
-#page svg{display:block;width:100%;height:auto;cursor:crosshair}
+#page .stafftail{padding-top:6px}#page .ghoststaff{opacity:.16;transition:opacity .25s;pointer-events:none}#page .stafftail:has(.sb-add:hover) .ghoststaff,#page .stafftail:has(.sb-add:focus-visible) .ghoststaff{opacity:.45}#page .ghoststaff svg{display:block}#page .staffbar{display:flex;gap:8px;padding:10px 0 16px 14px}svg .mat{animation:mat .55s ease-out both}@keyframes mat{from{opacity:0}to{opacity:1}}#page .staffbar button{width:26px;height:26px;border:1.5px solid #000;border-radius:0;background:#fff;color:#000;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}#page .staffbar button svg{width:18px;height:18px}#page .staffbar button:hover{background:#000;color:#fff}body.touch #page .staffbar button{width:34px;height:34px}@media print{#page .stafftail{display:none}}
+#page > svg{display:block;width:100%;height:auto;cursor:crosshair}
 #ver{position:fixed;right:10px;bottom:98px;color:#fff;font-weight:700;font-size:12px;pointer-events:none}
 #piano{position:fixed;left:28px;right:0;bottom:26px;height:66px;background:#e8e8e8;border-top:1px solid #9a9a9a;overflow:hidden}
 #keys{position:absolute;left:4px;top:3px;height:60px}
