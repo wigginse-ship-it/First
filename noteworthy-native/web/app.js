@@ -372,12 +372,34 @@
   def(38, async () => { const r = await D.form('Goto Measure', [{ key: 'n', label: 'Measure', type: 'number', value: ed.context().bar }, { key: 'sel', label: 'Selection (extend selection to there)', type: 'check', value: false }], { ok: 'Go' }); if (r && !ed.gotoBar(+r.n, r.sel)) D.message('Goto Measure', 'That measure does not exist in this staff.'); });
   def(37, async () => { const st = ed.score.staves[ed.staff]; const r = await D.form('Staff Lyrics – ' + (st.label || st.name), [{ type: 'info', text: 'Separate syllables with spaces; use "-" within a word and new lines for verses breaks. Notes receive syllables in order.' }, { key: 't', label: '', type: 'textarea', rows: 12, value: ed.getLyrics() }], { width: 520 }); if (r) ed.setLyrics(r.t); });
   def([51, 224], () => properties(false)); def(160, () => properties(true));
-  async function properties(filter) {
+  const propGroup = t => /^(Note|Chord|Rest|RestChord)$/.test(t) ? 'Notes' : t;
+  const propLabel = g => g === 'Notes' ? 'Notes & Rests' : ((NWCObj.OBJ[g] && NWCObj.OBJ[g].title) || g);
+  // Selection context menu: "Properties" becomes a submenu with one entry per kind of object in the selection (notes, bar lines, clefs...)
+  function ctxItems() {
+    const si = ed.selIdx(); if (!si) return window.NWC_POPUPS[1].sub;
+    const items = ed.items(), cnt = new Map(); si.forEach(i => { const g = propGroup(items[i].type); cnt.set(g, (cnt.get(g) || 0) + 1); });
+    return window.NWC_POPUPS[2].sub.map(x => x.id === 224 && cnt.size > 1 ? { l: 'Properties', sub: [...cnt].map(([g, n]) => ({ l: propLabel(g) + (n > 1 ? ' (' + n + ')' : '') + '…', id: 'prop:' + g })) } : x);
+  }
+  async function properties(filter, only) {
     const items = ed.items(); let idx = ed.selIdx() || (items[ed.caret - 1] ? [ed.caret - 1] : []); if (!idx.length) { D.message('Properties', 'Select one or more items first.'); return; }
+    if (only) idx = idx.filter(i => propGroup(items[i].type) === only);
+    else if (new Set(idx.map(i => propGroup(items[i].type))).size > 1) { const cnt = new Map(); idx.forEach(i => { const g = propGroup(items[i].type); cnt.set(g, (cnt.get(g) || 0) + 1); }); selectorPop([...cnt].map(([g, n]) => ({ l: propLabel(g) + (n > 1 ? ' (' + n + ')' : '') + '…', id: 'prop:' + g })), 220, 160, it => run(it.id)); return; }
+    if (!idx.length) return;
     const sel = idx.map(i => items[i]);
     if (sel.every(it => /^(Note|Chord|Rest|RestChord)$/.test(it.type))) { const lines = await NWCObj.noteDialog(sel.map(i => i.line)); if (lines) ed.commit(() => { idx.forEach((i, n) => { items[i] = NWC.makeItem(lines[n]); }); }); return; }
     const it = sel.find(i => NWCObj.hasSchema(i.type)); const i0 = idx[sel.indexOf(it)];
-    if (it) { const line = await NWCObj.dialog(it.type, it.line); if (line) ed.commit(() => { items[i0] = NWC.makeItem(line); }); return; }
+    if (it) {
+      const line = await NWCObj.dialog(it.type, it.line);
+      if (line) ed.commit(() => {
+        const r0 = NWC.rawFields(it.line), r1 = NWC.rawFields(line);
+        idx.forEach(i => {   // every selected object of this kind receives the fields that were changed in the dialog
+          if (i === i0) { items[i] = NWC.makeItem(line); return; } if (items[i].type !== it.type) return;
+          const r = NWC.rawFields(items[i].line); for (const k of r1.keys) if (r1.vals[k] !== r0.vals[k] || !(k in r0.vals)) { if (!(k in r.vals)) r.keys.push(k); r.vals[k] = r1.vals[k]; }
+          items[i] = NWC.makeItem(NWC.buildLine(r));
+        });
+      });
+      return;
+    }
     const r0 = NWC.rawFields(sel[0].line); const r = await D.form(sel[0].type + ' Properties', r0.keys.map(k => ({ key: k, label: k, value: r0.vals[k] })).concat([{ type: 'info', text: 'Raw nwctxt fields.' }]), { width: 460 });
     if (r) { for (const k of r0.keys) r0.vals[k] = r[k]; ed.commit(() => { items[i0] = NWC.makeItem(NWC.buildLine(r0)); }); }
   }
@@ -490,9 +512,10 @@
     if (typeof c === 'string') {
       if (c.startsWith('pal:')) { const [, k, ...rest] = c.split(':'); insertPal(k, rest.join(':')); syncTools(); return; }
       if (c.startsWith('pop:')) { popupAt(c.slice(4), x, y); return; }
+      if (c.startsWith('prop:')) { NWCUI.closePopups(); properties(false, c.slice(5)); return; }
     }
   }
-  const S = { enabled: it => { if (it.pal) return !!doc; if (it.id === undefined) return false; return enabledId(it.id); }, checked: it => it.id !== undefined && isChecked(it.id),
+  const S = { enabled: it => { if (it.pal) return !!doc; if (typeof it.id === 'string' && it.id.startsWith('prop:')) return true; if (it.id === undefined) return false; return enabledId(it.id); }, checked: it => it.id !== undefined && isChecked(it.id),
     menuItems: m => m.sub };
 
   // ================= mouse =================
@@ -515,7 +538,7 @@
   function showContext(cx, cy) {
     if (!doc || !layout) return; const p = svgPoint({ clientX: cx, clientY: cy }); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
     if (hit) { const ex = ed.itemAt(layout, hit, lastPtr === 'touch' ? 16 : 7); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }
-    NWCUI.popup(ed.selIdx() ? window.NWC_POPUPS[2].sub : window.NWC_POPUPS[1].sub, cx, cy, run, S);
+    NWCUI.popup(ctxItems(), cx, cy, run, S);
   }
   $('page').addEventListener('contextmenu', ev => { ev.preventDefault(); if (lastPtr === 'touch') return; showContext(ev.clientX, ev.clientY); });
   // ----- touch: a tap only moves the cursor (and picks the pitch line); notes are added with the dock or piano
@@ -616,7 +639,7 @@
     else if (k === 'PageUp' && ctrl && ev.shiftKey) run(226); else if (k === 'PageDown' && ctrl && ev.shiftKey) run(227);
     else if (k === 'PageUp') ed.moveStaff(-1); else if (k === 'PageDown') ed.moveStaff(1);
     else if (k === 'Backspace' && !ctrl && !ev.altKey) ed.deleteBefore(); else if (k === 'Delete' && !ctrl && !ev.shiftKey) ed.deleteAt();
-    else if (k === 'ContextMenu') { const [x, y] = caretPoint(); NWCUI.popup(ed.selIdx() ? window.NWC_POPUPS[2].sub : window.NWC_POPUPS[1].sub, x, y, run, S); }
+    else if (k === 'ContextMenu') { const [x, y] = caretPoint(); NWCUI.popup(ctxItems(), x, y, run, S); }
     else if (k === ' ' && !ctrl && !ev.altKey) run(129);
     else { const id = keyId(ev); if (id && CMD[id]) { run(id); } else used = false; }
     if (used) ev.preventDefault();
