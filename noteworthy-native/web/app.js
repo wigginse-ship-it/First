@@ -138,7 +138,7 @@
       if (c) {
         const prevIt = layout.items.find(e => e.s === ed.staff && e.i === ed.caret - 1), cxp = prevIt ? prevIt.x + (prevIt.bar ? 5 : 14) : c.x + 4; svg.appendChild(el('line', { id: 'caret', x1: cxp, x2: cxp, y1: 1, y2: 25 }));   // position marker lives in the bar-number ruler row
         if (VIEW.cross) { svg.appendChild(el('line', { class: 'cross', x1: c.x, x2: c.x, y1: 0, y2: 99999 })); svg.appendChild(el('line', { class: 'cross', x1: 0, x2: svgW, y1: c.top + 16 - ed.curPos * 4, y2: c.top + 16 - ed.curPos * 4 })); }
-        { const stg = $('stage'), z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom, px = c.x * z; if (px > stg.scrollLeft + stg.clientWidth - 60) stg.scrollTo({ left: px - stg.clientWidth + 160, behavior: 'smooth' }); else if (px < stg.scrollLeft + 40) stg.scrollTo({ left: Math.max(0, px - 160), behavior: 'smooth' }); }
+        { const stg = $('stage'), z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom, px = c.x * z; if (px > stg.scrollLeft + stg.clientWidth - 60) stg.scrollLeft = px - stg.clientWidth + 160; else if (px < stg.scrollLeft + 40) stg.scrollLeft = Math.max(0, px - 160); }
         ghost = { x: c.x + 8, y: c.top + 16 - ed.curPos * 4, top: c.top };
         if (IS_TOUCH || VIEW.clickPlace) svg.appendChild(el('ellipse', { id: 'ghost', cx: ghost.x, cy: ghost.y, rx: 5.2, ry: 3.7, transform: `rotate(-20 ${ghost.x} ${ghost.y})` }));
         else { svg.appendChild(el('rect', { id: 'ghost', class: 'blink', x: cxp - 1.6, y: ghost.y - 4, width: 3.2, height: 8 })); }   // blinking edit cursor: sits on the line/space the next note will use
@@ -689,10 +689,11 @@
       if (e.ctrlKey || e.defaultPrevented) return;
       const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey, canV = el.scrollHeight > el.clientHeight + 4;
       const d = (horiz ? (e.deltaX || e.deltaY) : e.deltaY) * (e.deltaMode === 1 ? 40 : 1);
+      // only a real mouse-wheel notch (line mode, or a multiple of 120) is eased; trackpad gestures are left completely to the browser
+      const notch = e.deltaMode === 1 || (e.deltaX === 0 && e.wheelDeltaY !== undefined && e.wheelDeltaY !== 0 && e.wheelDeltaY % 120 === 0);
+      if (!notch) { if (!horiz && !canV && el.scrollWidth > el.clientWidth) { e.preventDefault(); el.scrollLeft += d; } return; }
       if (!horiz && canV) return;   // plain vertical scrolling stays native
-      const discrete = e.deltaMode === 1 || (Math.abs(d) >= 50 && Number.isInteger(d));   // a mouse-wheel notch; trackpads send small continuous deltas
       e.preventDefault();
-      if (!discrete) { el.scrollLeft += d; return; }
       if (target === null) target = el.scrollLeft;
       target = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, target + d)); if (!raf) raf = requestAnimationFrame(step);
     }, { passive: false });
