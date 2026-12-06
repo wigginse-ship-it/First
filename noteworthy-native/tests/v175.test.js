@@ -16,3 +16,9 @@ const cut = new Uint8Array(bin.subarray(0, 1000));
 const part = NWCBin.binaryToText(cut);
 if (!NWCBin.warning && part.split('\r\n').filter(l => l.startsWith('|AddStaff|')).length < 1) throw new Error('truncated file should open partially');
 console.log('truncated ok:', (NWCBin.warning || 'no warning').slice(0, 70));
+// whole rests alone in a bar fill the measure (6 beats in 12/8), so every staff's bars line up in time
+const NWC = require('../web/nwc.js'); global.NWCBin = NWCBin;
+const sc = NWC.parse(t);
+const starts = sc.staves.map(st => NWC.analyzeStaff(st).els.filter(e => e.type === 'Bar').slice(0, 6).map(e => e.t).join(','));
+if (new Set(starts).size !== 1) throw new Error('bars drift between staves: ' + starts.join(' | '));
+console.log('bars aligned:', starts[0]);

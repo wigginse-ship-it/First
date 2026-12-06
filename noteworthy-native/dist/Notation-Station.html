@@ -357,7 +357,11 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       let midi = midiOf(d, semi) + (clef.shift || 0) + (+instr.Trans || 0);
       return { midi, letter, d, acc: pp.acc };
     }
-    for (const it of staff.items) {
+    const titems = staff.items, barLen = () => { const m = /^(\d+)\/(\d+)$/.exec(time); return m ? (+m[1] * 4) / (+m[2]) : 4; };
+    // NoteWorthy treats a Whole rest that is alone in its bar as a whole-measure rest: it lasts the full measure whatever the time signature (6 beats in 12/8, 3 in 3/4)
+    const aloneInBar = k => { const isN = x => x && /^(Note|Chord|Rest|RestChord)$/.test(x.type); let n = 0; for (let j = k; j >= 0 && titems[j].type !== 'Bar'; j--) if (isN(titems[j])) n++; for (let j = k + 1; j < titems.length && titems[j].type !== 'Bar'; j++) if (isN(titems[j])) n++; return n === 1; };
+    for (let ix = 0; ix < titems.length; ix++) {
+      const it = titems[ix];
       const base = { item: it, type: it.type, t, bar, clef: clef.type, hidden: it.f.Visibility === 'Never' };
       switch (it.type) {
         case 'Clef': {
@@ -371,6 +375,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
         case 'Note': case 'Chord': case 'Rest': case 'RestChord': {
           const o = opts(it);
           const dur = parseDur(it.f.Dur);
+          if (it.type === 'Rest' && dur.base === 'Whole' && !dur.dots && !dur.triplet && !dur.grace && aloneInBar(ix)) dur.len = barLen();
           const dur2 = it.f.Dur2 ? parseDur(it.f.Dur2) : null;
           const notes = [];
           const add = (str, d, voice) => {
