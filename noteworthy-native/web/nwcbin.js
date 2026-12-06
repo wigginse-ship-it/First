@@ -129,7 +129,7 @@
     r.p = 45;
     const ver = r.u16();
     if (![0x011E, 0x0132, 0x0137, 0x0146, 0x014B, 0x0200, 0x0201, 0x0202, 0x0205].includes(ver)) throw new Error('Unsupported NoteWorthy file version 0x' + ver.toString(16));
-    r.skip(1); while (r.peek() === 0) r.p++;
+    r.skip(1); if (ver < V.V200) { while (r.p < buf.length && r.peek() < 0x20) r.p++; } else while (r.peek() === 0) r.p++;   // 1.x files carry a few small flag bytes here (02 00 08 00); the user name starts at the first printable byte
     r.str();                       // user
     while (r.peek() === 0 && ver < V.V200) r.p++;
     r.str();                       // registration
@@ -194,7 +194,7 @@
         while (!r.eof() && r.peek() <= 23 && r.peek(1) === 0) readObject(r, ver, objs, s);
         if (!r.eof() && api.debug) api.debug.push({ staff: s, at: r.p, name, next: Array.from(r.b.subarray(r.p, r.p + 24)).map(x => x.toString(16).padStart(2, '0')).join(' '), prev: Array.from(r.b.subarray(r.p - 24, r.p)).map(x => x.toString(16).padStart(2, '0')).join(' ') });
       } else {
-        for (let i = 0; i < count + (ver > V.V150 ? 2 : 0) && !r.eof(); i++) readObject(r, ver, objs, s);
+        for (let i = 0; i < count + (ver > V.V150 ? 2 : 0) && !r.eof() && r.peek() <= 23 && r.peek(1) === 0; i++) readObject(r, ver, objs, s);   // stop early if the stored count overshoots into the next staff header
       }
       out.push(...objs);
     }
