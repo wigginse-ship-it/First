@@ -41,7 +41,7 @@
       for (const ch of Object.keys(byCh).map(Number)) {
         const ns = byCh[ch].map(n => ({ on: Math.round(n.on / q), off: Math.max(Math.round(n.on / q) + 1, Math.round(n.off / q)), midi: n.midi, vel: n.vel })).sort((a, b) => a.on - b.on || a.midi - b.midi);
         if (!ns.length) continue; const perc = ch === 9;
-        const med = ns.map(n => n.midi).sort((a, b) => a - b)[ns.length >> 1]; const clef = perc ? 'Percussion' : med < 57 ? 'Bass' : 'Treble';
+        const med = ns.map(n => n.midi).sort((a, b) => a - b)[ns.length >> 1]; const clef = perc || med < 57 ? 'Bass' : 'Treble';   // drums sit on a bass clef: the written pitch picks the drum sound; Percussion clef only when the user chooses it
         const name = (tr.name || 'Track ' + (ti + 1)) + (Object.keys(byCh).length > 1 ? ' ch' + (ch + 1) : '');
         const head = ['|AddStaff|Name:"' + name.replace(/"/g, '') + '"|Group:"Standard"', '|StaffProperties|EndingBar:Section Close|Visible:Y|BoundaryTop:12|BoundaryBottom:12|Lines:5|Color:Default', '|StaffProperties|Muted:N|Volume:127|StereoPan:64|Device:0|Channel:' + (ch + 1), '|StaffInstrument|Patch:' + (tr.programs[ch] || 0) + '|Trans:0|DynVel:10,30,45,60,75,92,108,127'];
         const items = ['|Clef|Type:' + clef, '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:' + ts.n + '/' + ts.d]; if (staves.length === 0) items.push('|Tempo|Tempo:' + bpm + '|Pos:8');

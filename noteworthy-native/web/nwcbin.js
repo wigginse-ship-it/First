@@ -196,7 +196,6 @@
       } else {
         for (let i = 0; i < count + (ver > V.V150 ? 2 : 0) && !r.eof(); i++) readObject(r, ver, objs, s);
       }
-      if (channel === 9) for (let k = 0; k < objs.length; k++) if (/^\|Clef\|Type:(Bass|Treble)/.test(objs[k])) objs[k] = objs[k].replace(/Type:(Bass|Treble)/, 'Type:Percussion'); // channel 10 = drums
       out.push(...objs);
     }
     out.push('!NoteWorthyComposer-End');
