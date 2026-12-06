@@ -11,7 +11,7 @@
     const d = b.getChannelData(0), sr = b.sampleRate, win = Math.max(1, Math.floor(sr * 0.004)), n = d.length, env = [];
     for (let i = 0; i < n; i += win) { let m = 0; for (let j = i; j < Math.min(n, i + win); j++) { const v = Math.abs(d[j]); if (v > m) m = v; } env.push(m); }
     const pk = Math.max(...env); let cut = -1;
-    for (let i = 4; i < env.length; i++) if (env[i] >= 0.4 * pk && env[i - 2] <= 0.06 * pk && env[i - 3] <= 0.06 * pk && (n - i * win) / sr <= 0.045) { cut = (i - 1) * win - (win >> 1); break; }
+    for (let i = 4; i < env.length; i++) if (env[i] >= 0.15 * pk && env[i] >= 4 * Math.max(env[i - 1], env[i - 2], env[i - 3]) && (n - i * win) / sr <= 0.09) { cut = (i - 1) * win - (win >> 1); break; }
     if (cut < win) return b;
     const out = ctx.createBuffer(b.numberOfChannels, cut, sr), f = Math.min(cut, Math.floor(sr * 0.003));
     for (let c = 0; c < b.numberOfChannels; c++) { const o = out.getChannelData(c); o.set(b.getChannelData(c).subarray(0, cut)); for (let i = 0; i < f; i++) o[cut - 1 - i] *= i / f; }
@@ -48,7 +48,7 @@
       const src = ctx.createBufferSource(); src.buffer = z.buf;
       src.playbackRate.value = Math.pow(2, ((o.midi - z.root) * z.sc + z.tune) / 1200);
       if (z.loop && !o.perc) { src.loop = true; src.loopStart = z.loop[0] / z.sr; src.loopEnd = z.loop[1] / z.sr; }
-      const g = ctx.createGain(), when = o.when, peak = z.g * (0.07 + 0.93 * Math.pow(vv / 127, 1.7)) * (o.gain || 1);   // steeper than linear so ppp..fff is a clearly audible range
+      const g = ctx.createGain(), when = o.when, peak = z.g * (0.12 + 0.88 * Math.pow(vv / 127, 1.7)) * (o.gain || 1);   // steeper than linear so ppp..fff is a clearly audible range
       const a = Math.max(0.004, z.a), hold = z.h, dec = Math.max(0.001, z.d), sus = Math.max(0.0005, z.s);
       g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(peak, when + a);
       const t1 = when + a + hold; g.gain.setValueAtTime(peak, t1); g.gain.setTargetAtTime(peak * sus, t1, dec / 3.2);
