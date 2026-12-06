@@ -4,7 +4,7 @@
   function Player(onHighlight) {
     this.ctx = null; this.onHighlight = onHighlight; this.playing = false; this.timers = []; this.nodes = []; this.pb = null; this.tempoScale = 1;
   }
-  Player.prototype.load = function (score) { this.stop(); this.score = score; this.pb = NWC.buildPlayback(score); };
+  Player.prototype.load = function (score) { this.stop(); this.score = score; this.pb = NWC.buildPlayback(score, { keepMuted: true }); };
   // quarter-note time -> seconds using tempo map
   Player.prototype.toSec = function (q) {
     const tm = this.pb.tempos; let sec = 0, last = tm[0];
@@ -53,8 +53,13 @@
     }
     this.bus = m; return m;
   };
+  // live mute/unmute while playing: every staff has its own gain node, so the change is heard immediately (no notes are rescheduled)
+  Player.prototype.syncMutes = function (score) {
+    if (!this.chan || !this.ctx) return; const t = this.ctx.currentTime;
+    for (const si in this.chan) { const st = score.staves[si]; if (!st) continue; this.chan[si].gain.cancelScheduledValues(t); this.chan[si].gain.setTargetAtTime(st.props.Muted === 'Y' ? 0 : Math.min(1, (+st.props.Volume || 127) / 127) * 0.9, t, 0.015); }
+  };
   Player.prototype.dest = function (si, st) {
-    if (this.chan[si]) return this.chan[si]; const ctx = this.ctx, g = ctx.createGain(), drum = +st.props.Channel === 10 && this.dry; g.gain.value = Math.min(1, (+st.props.Volume || 127) / 127) * 0.9;
+    if (this.chan[si]) return this.chan[si]; const ctx = this.ctx, g = ctx.createGain(), drum = +st.props.Channel === 10 && this.dry; g.gain.value = st.props.Muted === 'Y' ? 0 : Math.min(1, (+st.props.Volume || 127) / 127) * 0.9;
     if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = ((+st.props.StereoPan || 64) - 64) / 64; g.connect(p); p.connect(drum ? this.dry : this.master); } else g.connect(drum ? this.dry : this.master);
     return (this.chan[si] = g);
   };

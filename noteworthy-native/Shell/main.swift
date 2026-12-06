@@ -44,6 +44,17 @@ final class GMAudio {
         do { try seq.start() } catch { NSLog("seq: \(error)") }
         sequencer = seq
     }
+    // live mute/un-mute: tracks follow the staves in order (a leading conductor track may or may not be listed, so align from the end)
+    func setMutes(_ m: [Bool], channels: [Int]) {
+        guard let seq = sequencer, let s = synth else { return }
+        let off = max(0, seq.tracks.count - m.count)
+        for (i, muted) in m.enumerated() where i + off < seq.tracks.count {
+            if seq.tracks[i + off].isMuted != muted {
+                seq.tracks[i + off].isMuted = muted
+                if muted, i < channels.count { s.sendController(123, withValue: 0, onChannel: UInt8(truncatingIfNeeded: channels[i])) }   // release notes already sounding
+            }
+        }
+    }
     func stop() {
         sequencer?.stop(); sequencer = nil
         guard let s = synth else { return }
@@ -140,6 +151,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             case "play":
                 if let b = body["midi"] as? String, let d = Data(base64Encoded: b) { audio.play(smf: d, from: (body["from"] as? Double) ?? 0) }
             case "stop": audio.stop()
+            case "mute":
+                let m = (body["m"] as? [Any])?.map { ($0 as? Bool) ?? (($0 as? Int) ?? 0 != 0) } ?? []
+                let ch = (body["ch"] as? [Any])?.map { ($0 as? Int) ?? 0 } ?? []
+                audio.setMutes(m, channels: ch)
             case "note":
                 audio.note(UInt8(truncatingIfNeeded: (body["midi"] as? Int) ?? 60), patch: UInt8(truncatingIfNeeded: (body["patch"] as? Int) ?? 0), ch: UInt8(truncatingIfNeeded: (body["ch"] as? Int) ?? 0))
             default: break

@@ -14,7 +14,7 @@
   }
   function exportMidi(score, type, opts) {
     const only = opts && opts.only !== undefined && opts.only !== null ? opts.only : null;
-    const pb = NWC.buildPlayback(score), tracks = [];
+    const pb = NWC.buildPlayback(score, { keepMuted: !!(opts && opts.keepMuted) }), tracks = [];
     const tick = q => Math.round(q * PPQ);
     const conductor = [{ tick: 0, bytes: [0xFF, 0x58, 4, 4, 2, 24, 8] }];
     for (const t of pb.tempos) { const us = Math.round(60000000 / Math.max(1, t.bpm)); conductor.push({ tick: tick(t.t), bytes: [0xFF, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255] }); }

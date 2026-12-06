@@ -238,12 +238,12 @@
 
   // Builds playback events: [{t (quarter notes), len, midi, vel, staff, perc}] and tempo changes,
   // following repeat bars and numbered endings.
-  NWC.buildPlayback = function (score) {
+  NWC.buildPlayback = function (score, popts) {
     const events = [], tempos = [], out = { events, tempos, total: 0, patches: [], ctls: [] };
     const analyses = score.staves.map(NWC.analyzeStaff);
     analyses.forEach((a, si) => {
       const st = score.staves[si];
-      if (st.props.Muted === 'Y') return;
+      const mutedStaff = st.props.Muted === 'Y'; if (mutedStaff && !(popts && popts.keepMuted)) return;   // keepMuted: live playback keeps muted staves so they can be un-muted mid-song
       const els = a.els;
       // measure ranges
       const bars = []; let from = 0;
@@ -296,7 +296,7 @@
             const nl = n.voice === 2 && e.dur2 ? e.dur2.len : len;
             const key = n.midi;
             if (open[key] && open[key].tied) { open[key].len += nl; open[key].tied = n.tie || e.tieNext; continue; }
-            const ev = { t: clock + e.t - baseT, len: nl, midi: n.midi, vel: e.velocity, staff: si, perc: e.perc, patch: e.patch, stac: e.dur.flags.has('Staccato'), acc: e.dur.flags.has('Accent'), src: e };
+            const ev = { t: clock + e.t - baseT, len: nl, staffMuted: mutedStaff, midi: n.midi, vel: e.velocity, staff: si, perc: e.perc, patch: e.patch, stac: e.dur.flags.has('Staccato'), acc: e.dur.flags.has('Accent'), src: e };
             ev.tied = n.tie || e.tieNext; events.push(ev); open[key] = ev;
           }
         }
