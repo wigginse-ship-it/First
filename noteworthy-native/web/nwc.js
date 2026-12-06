@@ -239,7 +239,7 @@
   // Builds playback events: [{t (quarter notes), len, midi, vel, staff, perc}] and tempo changes,
   // following repeat bars and numbered endings.
   NWC.buildPlayback = function (score, popts) {
-    const events = [], tempos = [], out = { events, tempos, total: 0, patches: [], ctls: [] };
+    const events = [], tempos = [], out = { events, tempos, total: 0, patches: [], ctls: [], pos: [] };
     const analyses = score.staves.map(NWC.analyzeStaff);
     analyses.forEach((a, si) => {
       const st = score.staves[si];
@@ -279,7 +279,7 @@
         const baseT = els[lo] ? els[lo].t : 0;
         // measure start time in source = t of first element in the bar
         for (let k = lo; k < hi; k++) {
-          const e = els[k];
+          const e = els[k]; (out.pos[si] = out.pos[si] || [])[k] === undefined && (out.pos[si][k] = clock + e.t - baseT);   // first-pass play time of every item, for 'play from the cursor'
           if (e.type === 'Tempo' && si === 0) tempos.push({ t: clock + e.t - baseT, bpm: e.tempo * ({ Half: 2, 'Half Dotted': 3, Quarter: 1, 'Quarter Dotted': 1.5, Eighth: 0.5, '8th': 0.5, 'Eighth Dotted': 0.75 }[e.tbase] || 1) });
           if (e.instrument) out.patches.push({ t: clock + e.t - baseT, staff: si, patch: e.patch, bank: e.bank });
           if (e.mpc) {

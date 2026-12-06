@@ -403,7 +403,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   // Builds playback events: [{t (quarter notes), len, midi, vel, staff, perc}] and tempo changes,
   // following repeat bars and numbered endings.
   NWC.buildPlayback = function (score, popts) {
-    const events = [], tempos = [], out = { events, tempos, total: 0, patches: [], ctls: [] };
+    const events = [], tempos = [], out = { events, tempos, total: 0, patches: [], ctls: [], pos: [] };
     const analyses = score.staves.map(NWC.analyzeStaff);
     analyses.forEach((a, si) => {
       const st = score.staves[si];
@@ -443,7 +443,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
         const baseT = els[lo] ? els[lo].t : 0;
         // measure start time in source = t of first element in the bar
         for (let k = lo; k < hi; k++) {
-          const e = els[k];
+          const e = els[k]; (out.pos[si] = out.pos[si] || [])[k] === undefined && (out.pos[si][k] = clock + e.t - baseT);   // first-pass play time of every item, for 'play from the cursor'
           if (e.type === 'Tempo' && si === 0) tempos.push({ t: clock + e.t - baseT, bpm: e.tempo * ({ Half: 2, 'Half Dotted': 3, Quarter: 1, 'Quarter Dotted': 1.5, Eighth: 0.5, '8th': 0.5, 'Eighth Dotted': 0.75 }[e.tbase] || 1) });
           if (e.instrument) out.patches.push({ t: clock + e.t - baseT, staff: si, patch: e.patch, bank: e.bank });
           if (e.mpc) {
@@ -2795,7 +2795,9 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     if (nativeAudio) post({ type: 'audio', op: 'mute', m: ed.score.staves.map(s => s.props.Muted === 'Y'), ch: ed.score.staves.map(s => Math.max(0, (+s.props.Channel || 1) - 1)) });
   }
   async function startPlay(staffOnly, from) {
-    if (!doc) return; player.load(ed.score); player.tempoScale = 1; const prev = player.silent; player.silent = nativeAudio;
+    if (!doc) return; player.load(ed.score); player.tempoScale = 1;
+    if (from === undefined) { const ps = player.pb.pos[ed.staff] || []; let q = 0; for (let k = ed.caret; k < ps.length; k++) if (ps[k] !== undefined && ps[k] !== null) { q = ps[k]; break; } from = q ? player.toSec(q) : 0; }   // start at the cursor
+    const prev = player.silent; player.silent = nativeAudio;
     if (nativeAudio) { const only = staffOnly ? ed.staff : null; const smf = NWCMidi.exportMidi(ed.score, 1, { only, keepMuted: true }); let s = ''; for (let i = 0; i < smf.length; i += 8192) s += String.fromCharCode(...smf.subarray(i, i + 8192)); post({ type: 'audio', op: 'play', midi: btoa(s), from: from || 0 }); }
     playStart = performance.now() - (from || 0) * 1000; playingStaff = staffOnly ? ed.staff : null;
     await player.start(from || 0); player.silent = prev; if (nativeAudio) setTimeout(syncMutes, 60);

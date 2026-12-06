@@ -222,7 +222,9 @@
     if (nativeAudio) post({ type: 'audio', op: 'mute', m: ed.score.staves.map(s => s.props.Muted === 'Y'), ch: ed.score.staves.map(s => Math.max(0, (+s.props.Channel || 1) - 1)) });
   }
   async function startPlay(staffOnly, from) {
-    if (!doc) return; player.load(ed.score); player.tempoScale = 1; const prev = player.silent; player.silent = nativeAudio;
+    if (!doc) return; player.load(ed.score); player.tempoScale = 1;
+    if (from === undefined) { const ps = player.pb.pos[ed.staff] || []; let q = 0; for (let k = ed.caret; k < ps.length; k++) if (ps[k] !== undefined && ps[k] !== null) { q = ps[k]; break; } from = q ? player.toSec(q) : 0; }   // start at the cursor
+    const prev = player.silent; player.silent = nativeAudio;
     if (nativeAudio) { const only = staffOnly ? ed.staff : null; const smf = NWCMidi.exportMidi(ed.score, 1, { only, keepMuted: true }); let s = ''; for (let i = 0; i < smf.length; i += 8192) s += String.fromCharCode(...smf.subarray(i, i + 8192)); post({ type: 'audio', op: 'play', midi: btoa(s), from: from || 0 }); }
     playStart = performance.now() - (from || 0) * 1000; playingStaff = staffOnly ? ed.staff : null;
     await player.start(from || 0); player.silent = prev; if (nativeAudio) setTimeout(syncMutes, 60);
