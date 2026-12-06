@@ -652,7 +652,7 @@
     else if (k === 'PageUp' && ctrl && ev.shiftKey) run(226); else if (k === 'PageDown' && ctrl && ev.shiftKey) run(227);
     else if (k === 'PageUp') ed.moveStaff(-1); else if (k === 'PageDown') ed.moveStaff(1);
     else if (ctrl && !ev.altKey && (k === 'Backspace' || k === 'Delete')) ed.removeFromChord(ed.curPos);
-    else if (ctrl && k === 'Enter') { ed.addToChord(ed.curPos); const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m); }
+    else if (ctrl && k === 'Enter') { if (ed.addToChord(ed.curPos) === false && ed.lastChordLimit) { ed.lastChordLimit = false; toast('A chord can hold only two different note lengths'); } const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m); }
     else if (k === 'Backspace' && !ctrl && !ev.altKey) ed.deleteBefore(); else if (k === 'Delete' && !ctrl && !ev.shiftKey) ed.deleteAt();
     else if (k === 'ContextMenu') { const [x, y] = caretPoint(); NWCUI.popup(ctxItems(), x, y, run, S); }
     else if (k === ' ' && !ctrl && !ev.altKey) run(129);

@@ -77,33 +77,45 @@
     this.onChange();
   };
   // shift-click: add a note to the chord just before the caret
+  // A chord holds up to two note lengths: Pos/Dur (voice 1) and Pos2/Dur2 (voice 2); playback and rendering already honour both.
+  const chordLine = (f, v1, v2) => {
+    if (!v1.length) { v1 = v2; v2 = []; f = Object.assign({}, f, { Dur: f.Dur2 || f.Dur }); }
+    f = Object.assign({}, f, { Pos: v1.join(',') });
+    if (v2.length) { f.Pos2 = v2.join(','); if (!f.Dur2) f.Dur2 = f.Dur; } else { delete f.Pos2; delete f.Dur2; }
+    return '|' + (v1.length + v2.length > 1 ? 'Chord' : 'Note') + '|' + Object.keys(f).map(k => k + ':' + f[k]).join('|');
+  };
+  const sortPos = l => l.sort((a, b) => NWC.parsePos(a).pos - NWC.parsePos(b).pos);
   // Cmd+Delete: remove only the chord note sitting on the cursor's line; nothing happens if there is none
   P.removeFromChord = function (pos) {
     const items = this.items(), prev = items[this.caret - 1];
     if (!prev || (prev.type !== 'Note' && prev.type !== 'Chord')) return false;
-    const list = NWC.list(prev.f.Pos);
-    if (!list.some(t => NWC.parsePos(t).pos === pos)) return false;
+    const v1 = NWC.list(prev.f.Pos), v2 = prev.f.Pos2 ? NWC.list(prev.f.Pos2) : [];
+    const keep = l => l.filter(t => NWC.parsePos(t).pos !== pos);
+    if (keep(v1).length + keep(v2).length === v1.length + v2.length) return false;
     this.commit(() => {
-      const rest = list.filter(t => NWC.parsePos(t).pos !== pos);
-      if (!rest.length) { items.splice(this.caret - 1, 1); this.caret--; return; }
-      const f = Object.assign({}, prev.f, { Pos: rest.join(',') });
-      items[this.caret - 1] = NWC.makeItem('|' + (rest.length > 1 ? 'Chord' : 'Note') + '|' + Object.keys(f).map(k => k + ':' + f[k]).join('|'));
+      const a = keep(v1), b = keep(v2);
+      if (!a.length && !b.length) { items.splice(this.caret - 1, 1); this.caret--; return; }
+      items[this.caret - 1] = NWC.makeItem(chordLine(prev.f, a, b));
     });
     return true;
   };
+  // add a note at `pos` to the chord before the caret, using the length selected in the tool row
   P.addToChord = function (pos) {
     const items = this.items(), prev = items[this.caret - 1];
     if (!prev || (prev.type !== 'Note' && prev.type !== 'Chord')) return this.addNote(pos);
-    this.commit(() => {
-      const list = NWC.list(prev.f.Pos); const tok = this.acc + pos;
-      if (!list.some(t => NWC.parsePos(t).pos === pos)) list.push(tok);
-      list.sort((a, b) => NWC.parsePos(a).pos - NWC.parsePos(b).pos);
-      const f = Object.assign({}, prev.f, { Pos: list.join(',') });
-      const line = '|' + (list.length > 1 ? 'Chord' : 'Note') + '|' + Object.keys(f).map(k => k + ':' + f[k]).join('|');
-      items[this.caret - 1] = NWC.makeItem(line);
-    });
-    this.acc = '';
+    const v1 = NWC.list(prev.f.Pos), v2 = prev.f.Pos2 ? NWC.list(prev.f.Pos2) : [];
+    if ([...v1, ...v2].some(t => NWC.parsePos(t).pos === pos)) return false;
+    const want = this.durString(), tok = this.acc + pos + this.head + (this.courtesy ? ')' : '') + (this.tie ? '^' : '');
+    const d1 = prev.f.Dur, d2 = v2.length ? (prev.f.Dur2 || d1) : null;
+    let f = prev.f, a = v1, b = v2;
+    if (want === d1) a = sortPos(v1.concat(tok));
+    else if (d2 === null || want === d2) { b = sortPos(v2.concat(tok)); f = Object.assign({}, f, { Dur2: want }); }
+    else { this.lastChordLimit = true; return false; }   // a chord can carry only two different lengths
+    this.commit(() => { items[this.caret - 1] = NWC.makeItem(chordLine(f, a, b)); });
+    this.afterEntry();
+    return true;
   };
+
   // pos for a note letter nearest the previous note
   P.posForLetter = function (letter) {
     const c = this.context(), M = NWC.CLEF_MIDDLE[c.clef] || 34, near = M + (c.lastPos === null ? 0 : c.lastPos), li = LETTERS.indexOf(letter);
