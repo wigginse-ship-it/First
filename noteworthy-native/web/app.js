@@ -132,7 +132,9 @@
     if (HEAD[id] !== undefined) return ed.head === HEAD[id];
     return { 20401: VIEW.free, 20400: VIEW.dark, 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
   }
+  const RESTCH = { Whole: 0x6C, Half: 0x6D, '4th': 0x6E, '8th': 0x6F, '16th': 0x70, '32nd': 0x71, '64th': 0x72 };
   function syncTools() {
+    { const g = document.querySelector('#pkrest .rg'); if (g) g.textContent = String.fromCharCode(0xF000 + (RESTCH[ed.dur] || 0x6E)); }
     document.querySelectorAll('#tbs button, #topbar button[data-c], #dock button[data-c], #pkrest').forEach(b => {
       const c = b.dataset.c; const id = /^\d+$/.test(c) ? +c : c; const noDoc = !doc;
       let en = true; if (typeof id === 'number') en = enabledId(id); else en = !(noDoc);
@@ -582,7 +584,7 @@
     wk.concat(bk).forEach(d => keys.append(d));
     if (IS_TOUCH) { const mc = (60 - first) , px = Math.round((mc - (mc % 12 ? 0 : 0)) / 12 * 7 * W); $('piano').scrollLeft = Math.max(0, px - 8); }
   }
-  { const b = $('pkrest'); b.innerHTML = '<svg viewBox="0 0 22 34"><path d="M6 3 L15 11 L9 16 L16 23 C11 22 8 25 10 30 C5 27 5 22 10 20 L3 12 L9 7 Z" fill="#111"/></svg>'; b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => { if (!b.disabled) run(129); }); }
+  { const b = $('pkrest'); b.innerHTML = '<span class="rg"></span>'; b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => { if (!b.disabled) run(129); }); }
   $('keys').addEventListener('mousedown', ev => { if (IS_TOUCH && lastPtr === 'touch') return; const t = ev.target.closest('[data-m]'); if (!t) return; ev.preventDefault(); const m = +t.dataset.m; previewNote(m); if (doc && !VIEW.free) ed.addMidi(m); });
   { let moved = null; const pk = $('piano');
     $('keys').addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse') return; const t = ev.target.closest('[data-m]'); if (!t) return; moved = { x: ev.clientX, y: ev.clientY, m: +t.dataset.m, sl: pk.scrollLeft, id: ev.pointerId }; previewNote(moved.m); });
