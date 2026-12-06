@@ -98,7 +98,11 @@
     const ic = d => '<svg viewBox="0 0 20 20"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="butt"/></svg>';
     const mk = (cls, svg, tip, id) => { const b = h('button', { class: cls, type: 'button', title: tip }); b.innerHTML = svg; b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.stopPropagation(); if (id === 217) materialize = 1; run(id); }); return b; };
     ['mousedown', 'pointerdown', 'touchstart'].forEach(t => tail.addEventListener(t, e => e.stopPropagation()));
-    sb.append(mk('sb-del', ic('M5 5L15 15M15 5L5 15'), 'Delete the active staff (asks first)', 218), mk('sb-add', ic('M10 4V16M4 10H16'), 'New Staff', 217));
+    const bd = mk('sb-del', ic('M5 5L15 15M15 5L5 15'), 'Delete the staff above (asks first)', 218), lastIdx = () => ed.score.staves.length - 1;
+    bd.addEventListener('mouseenter', () => { if (ed.score.staves.length > 1) { tail.classList.add('deleting'); setDelHi(lastIdx()); } });
+    bd.addEventListener('mouseleave', () => { tail.classList.remove('deleting'); if (!(D.isOpen && D.isOpen())) setDelHi(null); });
+    bd.addEventListener('click', () => { delTarget = lastIdx(); }, true);
+    sb.append(bd, mk('sb-add', ic('M10 4V16M4 10H16'), 'New Staff', 217));
     try {
       const sys = layout.systems[0], k = sv.getBoundingClientRect().width / svgW, x0 = sys.x0 * k, w = Math.max(60, (sys.x1 - sys.x0) * k), sp = 8 * k;
       const ghost = h('div', { class: 'ghoststaff' }); ghost.style.marginLeft = Math.round(x0) + 'px';
@@ -108,6 +112,12 @@
       sb.style.paddingLeft = Math.round(x0 - 1) + 'px'; tail.append(ghost);
     } catch (e) {}
     tail.append(sb); $('page').append(tail);
+  }
+  let delHi = null, delTarget = null;
+  function setDelHi(i) {
+    delHi = i; const svg = $('page').querySelector('svg'); if (!svg) return; svg.querySelectorAll('.delhl').forEach(n => n.remove());
+    if (i === null || !layout) return;
+    for (const S of layout.systems) for (const st of S.staffs) if (st.s === i) svg.insertBefore(el('rect', { class: 'delhl', x: 0, y: st.top - 30, width: svgW, height: 94 }), svg.querySelector('.actband') ? svg.querySelector('.actband').nextSibling : svg.firstChild);
   }
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -123,14 +133,15 @@
       }
       const c = ed.caretXY(layout);
       if (c) {
-        svg.appendChild(el('line', { id: 'caret', x1: c.x, x2: c.x, y1: c.top - 14, y2: c.top + 46 }));
+        svg.appendChild(el('line', { id: 'caret', x1: c.x, x2: c.x, y1: 1, y2: 25 }));   // position marker lives in the bar-number ruler row
         if (VIEW.cross) { svg.appendChild(el('line', { class: 'cross', x1: c.x, x2: c.x, y1: 0, y2: 99999 })); svg.appendChild(el('line', { class: 'cross', x1: 0, x2: svgW, y1: c.top + 16 - ed.curPos * 4, y2: c.top + 16 - ed.curPos * 4 })); }
         { const stg = $('stage'), z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom, px = c.x * z; if (px > stg.scrollLeft + stg.clientWidth - 60) stg.scrollLeft = px - stg.clientWidth + 160; else if (px < stg.scrollLeft + 40) stg.scrollLeft = Math.max(0, px - 160); }
         ghost = { x: c.x + 8, y: c.top + 16 - ed.curPos * 4, top: c.top };
         if (IS_TOUCH || VIEW.clickPlace) svg.appendChild(el('ellipse', { id: 'ghost', cx: ghost.x, cy: ghost.y, rx: 5.2, ry: 3.7, transform: `rotate(-20 ${ghost.x} ${ghost.y})` }));
-        else svg.appendChild(el('rect', { id: 'ghost', class: 'blink', x: ghost.x - 4, y: ghost.y - 4, width: 8, height: 8 }));   // blinking edit cursor: sits on the line/space the next note will use
+        else { const prev = layout.items.find(e => e.s === ed.staff && e.i === ed.caret - 1), cxp = prev ? prev.x + (prev.bar ? 5 : 14) : c.x + 4; svg.appendChild(el('rect', { id: 'ghost', class: 'blink', x: cxp - 1.6, y: ghost.y - 4, width: 3.2, height: 8 })); }   // blinking edit cursor: sits on the line/space the next note will use
       }
     }
+    if (delHi !== null) setDelHi(delHi);
     if (VIEW.stafflabels || VIEW.labels) { for (const S of layout.systems) S.staffs.forEach(st => { const s = ed.score.staves[st.s]; const t = el('text', { class: 'plabel', x: 4, y: st.top + 20 }); t.textContent = (s.label || s.name || '').slice(0, 9); svg.appendChild(t); }); }
     if (VIEW.barnums) {
       const first = layout.systems[0] && layout.systems[0].staffs[0] && layout.systems[0].staffs[0].s; let n = +ed.getPage('StartingBar', 1) || 1;
@@ -383,7 +394,13 @@
   def(20400, () => { VIEW.dark = !VIEW.dark; saveView(); applyAll(); });
   def(20304, async () => { const r = await D.form('Toolbars', [{ key: 'r1', label: 'File / Edit / Play', type: 'check', value: VIEW.r1 }, { key: 'r2', label: 'Insert', type: 'check', value: VIEW.r2 }, { key: 'r3', label: 'Note entry', type: 'check', value: VIEW.r3 }, { key: 'piano', label: 'Piano keyboard', type: 'check', value: VIEW.piano }]); if (!r) return; Object.assign(VIEW, r); saveView(); applyAll(); });
 
-  def(217, () => ed.addStaff()); def(218, async () => { if (ed.score.staves.length < 2) { D.message('Delete Staff', 'A score must keep at least one staff.'); return; } if (await D.confirm('Delete Staff', 'Delete staff "' + ed.score.staves[ed.staff].name + '"?', 'Delete')) ed.deleteStaff(); });
+  def(217, () => ed.addStaff()); def(218, async () => {
+    const n = ed.score.staves.length; if (n < 2) { delTarget = null; D.message('Delete Staff', 'A score must keep at least one staff.'); return; }
+    const first = delTarget !== null ? delTarget : ed.staff; delTarget = null; setDelHi(first);
+    const r = await D.form('Delete Staff', [{ type: 'info', text: 'Choose the staff to delete. It is highlighted in red in the score.' }, { key: 'idx', label: 'Staff', type: 'select', value: first, options: ed.score.staves.map((st, i) => ({ v: i, l: (i + 1) + '. ' + (st.name || 'Staff') })), onchange: inp => setDelHi(+inp.value) }], { ok: 'Delete', width: 360 });
+    const pick = r ? +r.idx : null; setDelHi(null);
+    if (pick !== null && pick >= 0 && pick < ed.score.staves.length) { ed.staff = pick; ed.caret = 0; ed.sel = null; ed.deleteStaff(); }
+  });
   def(223, async () => { const n = ed.score.staves.length; const r = await D.form('Move Staff', [{ key: 'p', label: 'New position (1-' + n + ')', type: 'number', min: 1, max: n, value: ed.staff + 1 }]); if (r) ed.moveStaffTo(+r.p - 1); });
   def(226, () => ed.moveStaffOrder(-1)); def(227, () => ed.moveStaffOrder(1)); def(220, () => ed.toggleMuteStaff());
   def(162, () => ed.toggleStaffWithNext('Bracket')); def(163, () => ed.toggleStaffWithNext('Brace')); def(164, () => ed.toggleStaffWithNext('ConnectBars')); def(62, () => ed.toggleStaffWithNext('Layer'));
@@ -673,6 +690,7 @@
 
   // ================= start =================
   { const fm = window.NWC_MENU.find(m => m.l === 'File'); if (fm && !fm.sub.some(x => x.id === 20410)) { const k = fm.sub.findIndex(x => x.id === 5); fm.sub.splice(k + 1, 0, { l: 'Rename…', id: 20410 }); fm.sub.splice(1, 0, { l: 'Library…', id: 20411 }); } }
+  [1, 2].forEach(i => { const pp = window.NWC_POPUPS[i]; if (pp && !pp.sub.some(x => x.id === 218)) pp.sub.push({ sep: true }, { l: 'Delete Staff...', id: 218 }); });
   { const vm = window.NWC_MENU.find(m => m.l === 'View'); if (vm && !vm.sub.some(x => x.id === 20400)) vm.sub.push({ sep: true }, { l: 'Dark Mode', id: 20400 }, { l: 'Free-Play Keyboard', id: 20401 }, { l: 'Click Staff to Place Notes', id: 20402 }); }
   NWCUI.menubar($('mbar'), run, S); { const b = h('button', { type: 'button', class: 'dkb', title: 'Dark mode on / off' }, '☾'); b.onclick = () => run(20400); $('mbar').append(b); } NWCUI.toolbars($('tbs'), run); buildTouchUI();
   applyAll(); post({ type: 'ready', menu: window.NWC_MENU });
