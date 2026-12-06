@@ -28,9 +28,9 @@
   async function openBytes(name, u8) {
     try {
       if (u8[0] === 0x4D && u8[1] === 0x54 && u8[2] === 0x68 && u8[3] === 0x64) { const txt = NWCMidiImport.toText(u8, name.replace(/\.[^.]+$/, '')); const sc = NWC.parse(txt); openScore(sc, sc.info.Title || name, true); ed.dirty = true; setTitle(); return; }
-      const text = await NWC.bytesToText(u8); const score = NWC.parse(text);
+      if (window.NWCBin) NWCBin.warning = ''; const text = await NWC.bytesToText(u8); const score = NWC.parse(text);
       if (!score.staves.length) throw new Error('This file has no staves.');
-      openScore(score, score.info.Title || name.replace(/\.[^.]+$/, ''), true, { file: name, orig: u8 }); ed.dirty = false; setTitle();
+      openScore(score, score.info.Title || name.replace(/\.[^.]+$/, ''), true, { file: name, orig: u8 }); ed.dirty = false; setTitle(); if (window.NWCBin && NWCBin.warning) toast(NWCBin.warning);
     } catch (e) { console.error(e); D.message('Open', String(e.message || e)); }
   }
   window.openFileB64 = (name, b64) => { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return openBytes(name, u8); };

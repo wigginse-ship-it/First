@@ -11,3 +11,8 @@ if (staves !== 4) throw new Error('staves ' + staves);
 if (patches !== '40,24,0,0') throw new Error('patches ' + patches);
 if (notes < 100) throw new Error('notes ' + notes);
 console.log('v1.75 open ok', staves, 'staves', notes, 'notes');
+// a damaged / truncated file still opens what could be read, with a warning
+const cut = new Uint8Array(bin.subarray(0, 1000));
+const part = NWCBin.binaryToText(cut);
+if (!NWCBin.warning && part.split('\r\n').filter(l => l.startsWith('|AddStaff|')).length < 1) throw new Error('truncated file should open partially');
+console.log('truncated ok:', (NWCBin.warning || 'no warning').slice(0, 70));

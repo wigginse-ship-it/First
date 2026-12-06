@@ -127,8 +127,10 @@
     const SIG = '[NoteWorthy ArtWare]'; const head = new TextDecoder('latin1').decode(buf.subarray(0, 20));
     if (head !== SIG) throw new Error('Not a NoteWorthy Composer file.');
     r.p = 45;
-    const ver = r.u16();
-    if (![0x011E, 0x0132, 0x0137, 0x0146, 0x014B, 0x0200, 0x0201, 0x0202, 0x0205].includes(ver)) throw new Error('Unsupported NoteWorthy file version 0x' + ver.toString(16));
+    let ver = r.u16();
+    if (ver < 0x0100 || ver > 0x02FF) throw new Error('Unsupported NoteWorthy file version 0x' + ver.toString(16));   // anything 1.x..2.x is read with the layout of the nearest known version
+    api.warning = '';
+    if (ver > V.V205) ver = V.V205;   // later 2.x layouts are read as 2.05
     r.skip(1); if (ver < V.V200) { while (r.p < buf.length && r.peek() < 0x20) r.p++; } else while (r.peek() === 0) r.p++;   // 1.x files carry a few small flag bytes here (02 00 08 00); the user name starts at the first printable byte
     r.str();                       // user
     while (r.peek() === 0 && ver < V.V200) r.p++;
@@ -190,12 +192,14 @@
       out.push('|StaffInstrument|' + (instName ? 'Name:' + q(instName) + '|' : '') + 'Patch:' + Math.max(0, patch - 1) + '|Trans:' + trans + '|DynVel:' + dyn);
       lyr.forEach((t, i) => out.push('|Lyric' + (i + 1) + '|Text:' + q(t)));
       const objs = [];
+      try {
       if (ver >= V.V205) { // count is unreliable in 2.05 files; objects continue while the next record header looks valid
         while (!r.eof() && r.peek() <= 23 && r.peek(1) === 0) readObject(r, ver, objs, s);
         if (!r.eof() && api.debug) api.debug.push({ staff: s, at: r.p, name, next: Array.from(r.b.subarray(r.p, r.p + 24)).map(x => x.toString(16).padStart(2, '0')).join(' '), prev: Array.from(r.b.subarray(r.p - 24, r.p)).map(x => x.toString(16).padStart(2, '0')).join(' ') });
       } else {
         for (let i = 0; i < count + (ver > V.V150 ? 2 : 0) && !r.eof() && r.peek() <= 23 && r.peek(1) === 0; i++) readObject(r, ver, objs, s);   // stop early if the stored count overshoots into the next staff header
       }
+      } catch (e) { api.warning = 'Part of this file could not be read (' + String(e.message || e) + '); the rest was opened.'; out.push(...objs); break; }
       out.push(...objs);
     }
     out.push('!NoteWorthyComposer-End');
