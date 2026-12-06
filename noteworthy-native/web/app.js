@@ -73,6 +73,10 @@
   const fileBase = () => (doc ? doc.name : 'song').replace(/[<>:"/\\|?*]/g, '').replace(/\s+/g, '_') || 'song';
 
   // ================= drawing =================
+  // ----- keyboard hints: the key for the pitch under the pointer (desktop) or at the cursor line (touch)
+  let hintEl = null;
+  function keyHint(m) { if (hintEl) hintEl.classList.remove('hint'); hintEl = m != null && m >= 36 && m <= 95 ? $('keys').querySelector('[data-m="' + m + '"]') : null; if (hintEl) hintEl.classList.add('hint'); }
+  function cursorHint() { if (doc) keyHint(ed.midiAt(ed.staff, ed.curPos)); else keyHint(null); }
   let warmKey = '';
   function warmSound() { if (!ed.score) return; const s = activeSound(), k = s.patch + '/' + s.perc; if (k === warmKey) return; warmKey = k; player.warm(s.patch, s.perc); }
   function refresh() {
@@ -80,7 +84,7 @@
     warmSound();
     const r = NWCRender.render(ed.score, { width: Math.max(600, Math.ceil(($('stage').clientWidth || 600) / (VIEW.zoom === 'fit' ? 1 : VIEW.zoom))), scroll: true, startBar: +ed.getPage('StartingBar', 1) || 1 }); layout = r.layout; svgW = r.width; $('page').innerHTML = r.svg;
     const z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom; $('page').style.width = Math.round(svgW * z) + 'px';
-    overlays(); syncTools(); setStatus(); setTitle(); fitCheck(); scheduleDraft();
+    overlays(); syncTools(); setStatus(); setTitle(); fitCheck(); scheduleDraft(); cursorHint();
   }
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -129,7 +133,7 @@
     return { 20401: VIEW.free, 20400: VIEW.dark, 61: VIEW.edges, 60: VIEW.cross, 58: VIEW.labels, 165: VIEW.barnums, 52: VIEW.layering, 53: VIEW.viewer, 32040: VIEW.status, 215: midiInOn, 220: doc && ed.getStaffProps().Muted === 'Y', 162: doc && ed.staffHasWithNext('Bracket'), 163: doc && ed.staffHasWithNext('Brace'), 164: doc && ed.staffHasWithNext('ConnectBars'), 62: doc && ed.staffHasWithNext('Layer') }[id] || false;
   }
   function syncTools() {
-    document.querySelectorAll('#tbs button, #topbar button[data-c], #dock button[data-c]').forEach(b => {
+    document.querySelectorAll('#tbs button, #topbar button[data-c], #dock button[data-c], #pkrest').forEach(b => {
       const c = b.dataset.c; const id = /^\d+$/.test(c) ? +c : c; const noDoc = !doc;
       let en = true; if (typeof id === 'number') en = enabledId(id); else en = !(noDoc);
       b.disabled = !en; b.classList.toggle('on', typeof id === 'number' && isChecked(id));
@@ -162,6 +166,7 @@
     const tb = $('mbar').offsetHeight && getComputedStyle($('mbar')).display !== 'none' ? $('mbar').offsetHeight : 0, tp = hgt($('topbar'));
     $('tbs').style.top = (tb + tp) + 'px'; const top = tb + tp + hgt($('tbs'));
     const sH = IS_TOUCH ? 0 : hgt($('status')), pH = hgt($('piano')), dH = hgt($('dock'));
+    { const pr = $('pkrest'); pr.style.display = $('piano').style.display === 'none' ? 'none' : ''; pr.style.bottom = sH + 'px'; pr.style.height = pH + 'px'; }
     $('status').style.bottom = IS_TOUCH ? (pH + dH + 4) + 'px' : '0px'; $('piano').style.bottom = sH + 'px'; $('dock').style.bottom = (sH + pH) + 'px';
     fitCheck(); $('stage').style.top = top + 'px'; $('stage').style.bottom = (sH + pH + dH) + 'px'; $('ver').style.bottom = (sH + pH + dH + 6) + 'px';
   }
@@ -455,7 +460,8 @@
     if (ev.shiftKey) ed.addToChord(hit.pos); else ed.addNote(hit.pos);
     const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m);
   });
-  $('page').addEventListener('mousemove', ev => { const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); ed.curPos = hit.pos; } });
+  $('page').addEventListener('mouseleave', () => { cursorHint(); });
+  $('page').addEventListener('mousemove', ev => { if (doc && layout && lastPtr !== 'touch') { const p0 = svgPoint(ev), h0 = p0 && ed.hit(layout, p0.x, p0.y); if (h0) keyHint(ed.midiAt(h0.staff, h0.pos)); } const g = $('ghost'); if (!g || !layout) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); ed.curPos = hit.pos; } });
   function showContext(cx, cy) {
     if (!doc || !layout) return; const p = svgPoint({ clientX: cx, clientY: cy }); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
     if (hit) { const ex = ed.itemAt(layout, hit, lastPtr === 'touch' ? 16 : 7); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }
@@ -576,6 +582,7 @@
     wk.concat(bk).forEach(d => keys.append(d));
     if (IS_TOUCH) { const mc = (60 - first) , px = Math.round((mc - (mc % 12 ? 0 : 0)) / 12 * 7 * W); $('piano').scrollLeft = Math.max(0, px - 8); }
   }
+  { const b = $('pkrest'); b.innerHTML = NWCUI.icon(129); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => { if (!b.disabled) run(129); }); }
   $('keys').addEventListener('mousedown', ev => { if (IS_TOUCH && lastPtr === 'touch') return; const t = ev.target.closest('[data-m]'); if (!t) return; ev.preventDefault(); const m = +t.dataset.m; previewNote(m); if (doc && !VIEW.free) ed.addMidi(m); });
   { let moved = null; const pk = $('piano');
     $('keys').addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse') return; const t = ev.target.closest('[data-m]'); if (!t) return; moved = { x: ev.clientX, y: ev.clientY, m: +t.dataset.m, sl: pk.scrollLeft, id: ev.pointerId }; previewNote(moved.m); });

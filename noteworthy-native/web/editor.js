@@ -32,6 +32,16 @@
   P.doRedo = function () { if (!this.redo.length) return; this.undo.push(this.snapshot()); this.restore(this.redo.pop()); this.dirty = true; this.onChange(); };
 
   // ----- context at the caret -----
+  // MIDI number of a staff position (pos 0 = middle line) on the given staff, spelled with its clef and key signature
+  P.midiAt = function (si, pos) {
+    const st = this.score && this.score.staves[si]; if (!st) return null; const items = st.items, upto = si === this.staff ? this.caret : items.length;
+    let clef = 'Treble', key = '', shift = 0;
+    for (let i = 0; i < upto && i < items.length; i++) { const it = items[i]; if (it.type === 'Clef') { clef = it.f.Type || 'Treble'; shift = /Up/.test(it.f.OctaveShift || '') ? 12 : /Down/.test(it.f.OctaveShift || '') ? -12 : 0; } else if (it.type === 'Key') key = it.f.Signature || ''; }
+    if (clef === 'Percussion') return null;
+    const d = (NWC.CLEF_MIDDLE[clef] || 34) + pos, li = ((d % 7) + 7) % 7, oct = Math.floor(d / 7); let acc = 0;
+    for (const t of NWC.list(key)) if (t[0].toUpperCase() === LETTERS[li]) acc = t[1] === '#' ? 1 : t[1] === 'b' ? -1 : 0;
+    return 12 * (oct + 1) + SEMI[li] + acc + shift;
+  };
   P.context = function () {
     const items = this.items(); let clef = 'Treble', key = '', time = '4/4', bar = 1, lastPos = null;
     for (let i = 0; i < this.caret && i < items.length; i++) {
