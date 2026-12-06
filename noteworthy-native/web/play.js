@@ -46,6 +46,7 @@
     const ctx = this.ctx, m = ctx.createGain(); m.gain.value = 0.8;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
     m.connect(comp); comp.connect(ctx.destination);
+    const dry = ctx.createGain(); dry.gain.value = 0.8; dry.connect(comp); this.dry = dry;   // drums skip the room reverb: a noise-based tail on a kick sounds like a second, smeared hit
     if (ctx.createConvolver) {
       if (!this.ir) { const n = Math.floor(ctx.sampleRate * 1.5), ir = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); } this.ir = ir; }
       const cv = ctx.createConvolver(); cv.buffer = this.ir; const wet = ctx.createGain(); wet.gain.value = 0.16; m.connect(cv); cv.connect(wet); wet.connect(comp);
@@ -53,8 +54,8 @@
     this.bus = m; return m;
   };
   Player.prototype.dest = function (si, st) {
-    if (this.chan[si]) return this.chan[si]; const ctx = this.ctx, g = ctx.createGain(); g.gain.value = Math.min(1, (+st.props.Volume || 127) / 127) * 0.9;
-    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = ((+st.props.StereoPan || 64) - 64) / 64; g.connect(p); p.connect(this.master); } else g.connect(this.master);
+    if (this.chan[si]) return this.chan[si]; const ctx = this.ctx, g = ctx.createGain(), drum = +st.props.Channel === 10 && this.dry; g.gain.value = Math.min(1, (+st.props.Volume || 127) / 127) * 0.9;
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = ((+st.props.StereoPan || 64) - 64) / 64; g.connect(p); p.connect(drum ? this.dry : this.master); } else g.connect(drum ? this.dry : this.master);
     return (this.chan[si] = g);
   };
   // Load the instrument banks a score needs (all staves play at once, each with its own General MIDI program).

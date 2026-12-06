@@ -5,6 +5,18 @@
   const banks = new Map(); // key -> Promise<bank|null>
   let base = 'snd/';
   const key = (patch, perc) => perc ? 'drums' : 'p' + String(Math.max(0, Math.min(127, patch | 0))).padStart(3, '0');
+  // Many one-shot drum clips in the bank end with the first ~25 ms of a neighbouring sample (a second, stray attack after the sound has died away,
+  // which is heard as an extra kick/echo). Cut the clip where that re-attack starts; genuine multi-stroke sounds (guiro...) are far from the end and are kept.
+  function trimTail(ctx, b) {
+    const d = b.getChannelData(0), sr = b.sampleRate, win = Math.max(1, Math.floor(sr * 0.004)), n = d.length, env = [];
+    for (let i = 0; i < n; i += win) { let m = 0; for (let j = i; j < Math.min(n, i + win); j++) { const v = Math.abs(d[j]); if (v > m) m = v; } env.push(m); }
+    const pk = Math.max(...env); let cut = -1;
+    for (let i = 4; i < env.length; i++) if (env[i] >= 0.4 * pk && env[i - 2] <= 0.06 * pk && env[i - 3] <= 0.06 * pk && (n - i * win) / sr <= 0.045) { cut = (i - 1) * win - (win >> 1); break; }
+    if (cut < win) return b;
+    const out = ctx.createBuffer(b.numberOfChannels, cut, sr), f = Math.min(cut, Math.floor(sr * 0.003));
+    for (let c = 0; c < b.numberOfChannels; c++) { const o = out.getChannelData(c); o.set(b.getChannelData(c).subarray(0, cut)); for (let i = 0; i < f; i++) o[cut - 1 - i] *= i / f; }
+    return out;
+  }
   async function fetchBank(ctx, k) {
     const r = await fetch(base + k + '.txt'); if (!r.ok) throw new Error(k + ' ' + r.status);
     const b64 = (await r.text()).trim(), bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
@@ -12,7 +24,7 @@
     const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), off = 4 + hl;
     const cache = new Map();
     await Promise.all(head.zones.map(async z => {
-      const id = z.o; if (!cache.has(id)) cache.set(id, ctx.decodeAudioData(buf.slice(off + z.o, off + z.o + z.n)));
+      const id = z.o; if (!cache.has(id)) cache.set(id, ctx.decodeAudioData(buf.slice(off + z.o, off + z.o + z.n)).then(b => k === 'drums' ? trimTail(ctx, b) : b));
       z.buf = await cache.get(id);
     }));
     return head;
