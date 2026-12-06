@@ -81,7 +81,10 @@
       case 2: { const s = r.u8(), rep = r.u8(); lines.push('|Bar|Style:' + (BARS[s & 0x7F] || 'Single') + (rep > 1 ? '|Repeat:' + rep : '') + ((s & 0x80) ? '|SysBreak:Y' : '') + visTxt); break; }
       case 3: { const s = r.u8(); r.skip(1); if (ver >= V.V205) r.skip(3); const ends = []; for (let i = 0; i < 7; i++) if (s & (1 << i)) ends.push(i + 1); lines.push('|Ending|Endings:' + (ends.join(',') || '1') + visTxt); break; }
       case 4: {   // mid-staff instrument change
-        if (ver < V.V170) r.skip(6); else if (ver < V.V200) r.skip(8);
+        if (ver < V.V170) r.skip(6);
+        else if (ver < V.V200) { const h = r.bytes(8); const patch = Math.max(0, h[6] - 1);   // 1.7x: the same 8-byte block as 2.x, patch at byte 6, shown as "#050" in NoteWorthy (1-based)
+          let nm = ''; try { const g = (root.NWC_ITREES || {})['General Midi'] || []; for (const grp of g) for (const x of grp.i) if (+x[1] === patch) nm = x[0]; } catch (e) {}   // GM name when the menu data is loaded
+          lines.push('|Instrument|' + (nm ? 'Name:' + q(nm) + '|' : '') + 'Patch:' + patch + '|Trans:0|DynVel:10,30,45,60,75,92,108,127' + visTxt); }
         else { const h = r.bytes(8), nm = r.str(), tr = r.i8(), dv = Array.from(r.bytes(8)); const patch = Math.max(0, h[6] - 1);   // binary patch numbers are 1-based (61 = French Horn)
           lines.push('|Instrument|Name:' + q(nm) + '|Patch:' + patch + '|Trans:' + tr + '|DynVel:' + dv.join(',') + visTxt); }
         break; }

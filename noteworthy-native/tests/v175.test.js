@@ -8,7 +8,7 @@ const L = t.split('\r\n');
 const staves = L.filter(l => l.startsWith('|AddStaff|')).length, patches = L.filter(l => l.startsWith('|StaffInstrument|')).map(l => /Patch:(\d+)/.exec(l)[1]).join(',');
 const notes = L.filter(l => /^\|(Note|Chord)\|/.test(l)).length;
 if (staves !== 4) throw new Error('staves ' + staves);
-if (patches !== '40,24,0,0') throw new Error('patches ' + patches);
+if (patches !== '40,24,0,0' || (t.match(/\|Instrument\|Patch:49/g) || []).length !== 2) throw new Error('patches ' + patches);
 if (notes < 100) throw new Error('notes ' + notes);
 console.log('v1.75 open ok', staves, 'staves', notes, 'notes');
 // a damaged / truncated file still opens what could be read, with a warning
