@@ -397,7 +397,9 @@
   def(217, () => ed.addStaff()); def(218, async () => {
     const n = ed.score.staves.length; if (n < 2) { delTarget = null; D.message('Delete Staff', 'A score must keep at least one staff.'); return; }
     const first = delTarget !== null ? delTarget : ed.staff; delTarget = null; setDelHi(first);
-    const r = await D.form('Delete Staff', [{ type: 'info', text: 'Choose the staff to delete. It is highlighted in red in the score.' }, { key: 'idx', label: 'Staff', type: 'select', value: first, options: ed.score.staves.map((st, i) => ({ v: i, l: (i + 1) + '. ' + (st.name || 'Staff') })), onchange: inp => setDelHi(+inp.value) }], { ok: 'Delete', width: 360 });
+    const nm = i => (i + 1) + '. ' + (ed.score.staves[i].name || ed.score.staves[i].label || 'Staff ' + (i + 1));
+    const cur = D.h('div', { class: 'd-info', style: 'font-weight:600' }, 'Deleting: ' + nm(first));
+    const r = await D.form('Delete Staff', [{ type: 'info', text: 'Choose the staff to delete. It is highlighted in red in the score.' }, { type: 'html', node: cur }, { key: 'idx', label: 'Staff', type: 'select', value: first, options: ed.score.staves.map((st, i) => ({ v: String(i), l: nm(i) })), onchange: inp => { setDelHi(+inp.value); cur.textContent = 'Deleting: ' + nm(+inp.value); } }], { ok: 'Delete', width: 360 });
     const pick = r ? +r.idx : null; setDelHi(null);
     if (pick !== null && pick >= 0 && pick < ed.score.staves.length) { ed.staff = pick; ed.caret = 0; ed.sel = null; ed.deleteStaff(); }
   });

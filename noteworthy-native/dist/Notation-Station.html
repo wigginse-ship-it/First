@@ -53,7 +53,7 @@ svg .n.on *{fill:#d6230a !important;stroke:#d6230a !important}
 svg .sel *{fill:#2f6df6 !important;stroke:#2f6df6 !important}
 svg .ruler{fill:#fff;stroke:#999;stroke-width:1}svg .rl{stroke:#c9b24a;stroke-width:1.5}svg .rn{font:700 13px 'Times New Roman',serif;fill:#1a2fb0}svg .actband{fill:#efefef}
 svg #caret{stroke:#2a3fbf;stroke-width:1.6}svg .actstaff{fill:#2a3fbf}
-svg #ghost{fill:#2a3fbf;opacity:.35;pointer-events:none}svg #ghost.blink{fill:#fff;opacity:1;mix-blend-mode:difference;animation:blink 1.06s steps(1) infinite}svg .delhl{fill:#d33;opacity:.16;pointer-events:none}#page .stafftail.deleting .ghoststaff{opacity:0!important}@keyframes blink{50%{opacity:0}}
+svg #ghost{fill:#2a3fbf;opacity:.35;pointer-events:none}svg #ghost.blink{fill:#fff;opacity:1;mix-blend-mode:difference;animation:blink 1.06s steps(1) infinite}svg .delhl{fill:#ff9a9a;opacity:.22;pointer-events:none}.d-box select,.d-box input[type=text],.d-box input[type=number],.d-box textarea{color:#111;background:#fff;-webkit-text-fill-color:#111;font:inherit;border:1px solid #aaa;border-radius:4px;padding:3px 6px}#page .stafftail.deleting .ghoststaff{opacity:0!important}@keyframes blink{50%{opacity:0}}
 svg .cross{stroke:#c0c0ff;stroke-width:.8;stroke-dasharray:3 3}svg .edges{fill:rgba(80,120,255,.07);stroke:#8aa0ff;stroke-width:.6}
 svg .plabel{font:11px 'Helvetica Neue',sans-serif;fill:#555}svg .bnum{font:italic 10px 'Times New Roman',serif;fill:#333}
 .pm{position:fixed;z-index:50;background:#f6f6f6;border:1px solid #a8a8a8;border-radius:5px;box-shadow:0 6px 22px rgba(0,0,0,.3);padding:3px 0;min-width:170px;max-height:90vh;overflow:auto}
@@ -2887,7 +2887,9 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   def(217, () => ed.addStaff()); def(218, async () => {
     const n = ed.score.staves.length; if (n < 2) { delTarget = null; D.message('Delete Staff', 'A score must keep at least one staff.'); return; }
     const first = delTarget !== null ? delTarget : ed.staff; delTarget = null; setDelHi(first);
-    const r = await D.form('Delete Staff', [{ type: 'info', text: 'Choose the staff to delete. It is highlighted in red in the score.' }, { key: 'idx', label: 'Staff', type: 'select', value: first, options: ed.score.staves.map((st, i) => ({ v: i, l: (i + 1) + '. ' + (st.name || 'Staff') })), onchange: inp => setDelHi(+inp.value) }], { ok: 'Delete', width: 360 });
+    const nm = i => (i + 1) + '. ' + (ed.score.staves[i].name || ed.score.staves[i].label || 'Staff ' + (i + 1));
+    const cur = D.h('div', { class: 'd-info', style: 'font-weight:600' }, 'Deleting: ' + nm(first));
+    const r = await D.form('Delete Staff', [{ type: 'info', text: 'Choose the staff to delete. It is highlighted in red in the score.' }, { type: 'html', node: cur }, { key: 'idx', label: 'Staff', type: 'select', value: first, options: ed.score.staves.map((st, i) => ({ v: String(i), l: nm(i) })), onchange: inp => { setDelHi(+inp.value); cur.textContent = 'Deleting: ' + nm(+inp.value); } }], { ok: 'Delete', width: 360 });
     const pick = r ? +r.idx : null; setDelHi(null);
     if (pick !== null && pick >= 0 && pick < ed.score.staves.length) { ed.staff = pick; ed.caret = 0; ed.sel = null; ed.deleteStaff(); }
   });
