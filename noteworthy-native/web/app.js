@@ -505,7 +505,7 @@
     if (VIEW.viewer) return;
     { const hc = ed.headerCaretAt(layout, hit); if (hc !== null) { ed.staff = hit.staff; ed.sel = null; ed.caret = hc; ed.onChange(); return; } }
     ed.staff = hit.staff; ed.sel = null; ed.caret = ed.insertIndexAt(layout, hit);
-    if (!VIEW.clickPlace) { ed.curPos = hit.pos; ed.onChange(); return; }
+    if (!VIEW.clickPlace) { ed.curPos = hit.pos; ed.onChange(); const nx = ed.itemAt(layout, hit, 1e5); if (nx) dragStart(ev, nx.i, hit.staff, p.y); return; }   // press on empty staff space: sets the cursor, dragging from there highlights a range
     if (ev.shiftKey) ed.addToChord(hit.pos); else ed.addNote(hit.pos);
     const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m);
   });
