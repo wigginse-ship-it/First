@@ -505,7 +505,7 @@
     if (VIEW.viewer) return;
     { const hc = ed.headerCaretAt(layout, hit); if (hc !== null) { ed.staff = hit.staff; ed.sel = null; ed.caret = hc; ed.onChange(); return; } }
     ed.staff = hit.staff; ed.sel = null; ed.caret = ed.insertIndexAt(layout, hit);
-    if (!VIEW.clickPlace) { ed.curPos = hit.pos; ed.onChange(); const m0 = ed.midiAt(hit.staff, hit.pos); if (m0 && VIEW.playOnEntry) previewNote(m0); return; }
+    if (!VIEW.clickPlace) { ed.curPos = hit.pos; ed.onChange(); return; }
     if (ev.shiftKey) ed.addToChord(hit.pos); else ed.addNote(hit.pos);
     const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m);
   });
