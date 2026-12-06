@@ -22,7 +22,7 @@ button.t:disabled{cursor:default}button.t:disabled img,button.t:disabled .g,butt
 .g{font-family:'NWC2STDA';font-size:24px;line-height:1;height:26px;display:flex;align-items:center}.g.sm{font-size:19px}
 .ts{font:700 11px/10px 'Times New Roman',serif;text-align:center}.dynt{font:italic 700 14px 'Times New Roman',serif}.tbt{font-size:11px;font-weight:600}
 .fer,.brt,.misc{font-size:16px;font-weight:700}
-#stage{position:absolute;top:80px;bottom:92px;left:0;right:0;overflow:auto;background:#808080}
+#stage{position:absolute;top:80px;bottom:92px;left:0;right:0;overflow:auto;background:#808080;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}body.scrolling svg #ghost.blink{animation:none;opacity:0}#page svg{text-rendering:optimizeSpeed}
 #stage.doc{background:#fff}
 #page{margin:0;background:#fff}
 #page .stafftail{padding-top:6px}#page .ghoststaff{opacity:.16;transition:opacity .25s;pointer-events:none}#page .stafftail:has(.sb-add:hover) .ghoststaff,#page .stafftail:has(.sb-add:focus-visible) .ghoststaff{opacity:.45}#page .ghoststaff svg{display:block}#page .staffbar{display:flex;gap:8px;padding:10px 8px 16px 14px;width:max-content;position:sticky;left:0}svg .mat{animation:mat .55s ease-out both}@keyframes mat{from{opacity:0}to{opacity:1}}#page .staffbar button{width:26px;height:26px;border:1px solid #d6d6d6;border-radius:0;background:#fff;color:#d6d6d6;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}#page .staffbar button svg{width:18px;height:18px}#page .staffbar button:hover{background:#444;border-color:#444;color:#fff}body.touch #page .staffbar button{width:34px;height:34px}@media print{#page .stafftail{display:none}}

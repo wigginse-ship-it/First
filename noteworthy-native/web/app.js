@@ -138,7 +138,7 @@
       if (c) {
         const prevIt = layout.items.find(e => e.s === ed.staff && e.i === ed.caret - 1), cxp = prevIt ? prevIt.x + (prevIt.bar ? 5 : 14) : c.x + 4; svg.appendChild(el('line', { id: 'caret', x1: cxp, x2: cxp, y1: 1, y2: 25 }));   // position marker lives in the bar-number ruler row
         if (VIEW.cross) { svg.appendChild(el('line', { class: 'cross', x1: c.x, x2: c.x, y1: 0, y2: 99999 })); svg.appendChild(el('line', { class: 'cross', x1: 0, x2: svgW, y1: c.top + 16 - ed.curPos * 4, y2: c.top + 16 - ed.curPos * 4 })); }
-        { const stg = $('stage'), z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom, px = c.x * z; if (px > stg.scrollLeft + stg.clientWidth - 60) stg.scrollLeft = px - stg.clientWidth + 160; else if (px < stg.scrollLeft + 40) stg.scrollLeft = Math.max(0, px - 160); }
+        { const stg = $('stage'), z = VIEW.zoom === 'fit' ? 1 : VIEW.zoom, px = c.x * z; if (px > stg.scrollLeft + stg.clientWidth - 60) stg.scrollTo({ left: px - stg.clientWidth + 160, behavior: 'smooth' }); else if (px < stg.scrollLeft + 40) stg.scrollTo({ left: Math.max(0, px - 160), behavior: 'smooth' }); }
         ghost = { x: c.x + 8, y: c.top + 16 - ed.curPos * 4, top: c.top };
         if (IS_TOUCH || VIEW.clickPlace) svg.appendChild(el('ellipse', { id: 'ghost', cx: ghost.x, cy: ghost.y, rx: 5.2, ry: 3.7, transform: `rotate(-20 ${ghost.x} ${ghost.y})` }));
         else { svg.appendChild(el('rect', { id: 'ghost', class: 'blink', x: cxp - 1.6, y: ghost.y - 4, width: 3.2, height: 8 })); }   // blinking edit cursor: sits on the line/space the next note will use
@@ -681,6 +681,26 @@
   // ================= hooks for the native shell =================
   const NAME2ID = { new: 2, open: 3, save: 4, saveas: 5, close: 8, undo: 40, redo: 41, cut: 32, copy: 33, paste: 34, selectall: 39, play: 80, stop: 81, pause: 82, info: 11, staff: 217, print: 210, zoomin: 48, zoomout: 49, export: 10 };
   window.nwcApp = { cmd(name) { if (typeof name === 'number' || /^\d+$/.test(name)) return run(+name); if (NAME2ID[name]) run(NAME2ID[name]); }, saved() { ed.dirty = false; setTitle(); }, menu: () => window.NWC_MENU, hasDoc: () => !!doc };
+  // ---- smooth horizontal scrolling: eased wheel steps, eased caret-follow, and no hover/blink work while the view is moving
+  function smoothWheel(el) {
+    if (!el) return; let target = null, raf = 0;
+    const step = () => { const cur = el.scrollLeft, diff = target - cur; if (Math.abs(diff) < 0.5) { el.scrollLeft = target; target = null; raf = 0; return; } el.scrollLeft = cur + diff * 0.2; raf = requestAnimationFrame(step); };
+    el.addEventListener('wheel', e => {
+      if (e.ctrlKey || e.defaultPrevented) return;
+      const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey, canV = el.scrollHeight > el.clientHeight + 4;
+      const d = (horiz ? (e.deltaX || e.deltaY) : e.deltaY) * (e.deltaMode === 1 ? 40 : 1);
+      if (!horiz && canV) return;   // plain vertical scrolling stays native
+      const discrete = e.deltaMode === 1 || (Math.abs(d) >= 50 && Number.isInteger(d));   // a mouse-wheel notch; trackpads send small continuous deltas
+      e.preventDefault();
+      if (!discrete) { el.scrollLeft += d; return; }
+      if (target === null) target = el.scrollLeft;
+      target = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, target + d)); if (!raf) raf = requestAnimationFrame(step);
+    }, { passive: false });
+    el.addEventListener('scroll', () => { if (!raf) target = null; }, { passive: true });
+  }
+  ['stage', 'piano', 'tbs', 'r1', 'r2', 'r3'].forEach(id => smoothWheel($(id)));
+  { let t = 0; $('stage').addEventListener('scroll', () => { document.body.classList.add('scrolling'); clearTimeout(t); t = setTimeout(() => document.body.classList.remove('scrolling'), 140); }, { passive: true }); }
+
   window.__nwc = { openBytes, editor: ed, newScore: newBlank, player, run, VIEW, CMD };
 
   // ================= phone / touch controls =================
