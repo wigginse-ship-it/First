@@ -651,6 +651,8 @@
     else if (k === 'Home') { ctrl ? (ed.staff = 0, ed.onChange()) : (ed.caret = 0, ed.sel = null, ed.onChange()); } else if (k === 'End') { ctrl ? (ed.staff = ed.score.staves.length - 1, ed.onChange()) : (ed.caret = ed.items().length, ed.sel = null, ed.onChange()); }
     else if (k === 'PageUp' && ctrl && ev.shiftKey) run(226); else if (k === 'PageDown' && ctrl && ev.shiftKey) run(227);
     else if (k === 'PageUp') ed.moveStaff(-1); else if (k === 'PageDown') ed.moveStaff(1);
+    else if (ctrl && !ev.altKey && (k === 'Backspace' || k === 'Delete')) ed.removeFromChord(ed.curPos);
+    else if (ctrl && k === 'Enter') { ed.addToChord(ed.curPos); const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m); }
     else if (k === 'Backspace' && !ctrl && !ev.altKey) ed.deleteBefore(); else if (k === 'Delete' && !ctrl && !ev.shiftKey) ed.deleteAt();
     else if (k === 'ContextMenu') { const [x, y] = caretPoint(); NWCUI.popup(ctxItems(), x, y, run, S); }
     else if (k === ' ' && !ctrl && !ev.altKey) run(129);

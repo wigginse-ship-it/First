@@ -77,6 +77,20 @@
     this.onChange();
   };
   // shift-click: add a note to the chord just before the caret
+  // Cmd+Delete: remove only the chord note sitting on the cursor's line; nothing happens if there is none
+  P.removeFromChord = function (pos) {
+    const items = this.items(), prev = items[this.caret - 1];
+    if (!prev || (prev.type !== 'Note' && prev.type !== 'Chord')) return false;
+    const list = NWC.list(prev.f.Pos);
+    if (!list.some(t => NWC.parsePos(t).pos === pos)) return false;
+    this.commit(() => {
+      const rest = list.filter(t => NWC.parsePos(t).pos !== pos);
+      if (!rest.length) { items.splice(this.caret - 1, 1); this.caret--; return; }
+      const f = Object.assign({}, prev.f, { Pos: rest.join(',') });
+      items[this.caret - 1] = NWC.makeItem('|' + (rest.length > 1 ? 'Chord' : 'Note') + '|' + Object.keys(f).map(k => k + ':' + f[k]).join('|'));
+    });
+    return true;
+  };
   P.addToChord = function (pos) {
     const items = this.items(), prev = items[this.caret - 1];
     if (!prev || (prev.type !== 'Note' && prev.type !== 'Chord')) return this.addNote(pos);
