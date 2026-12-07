@@ -14,7 +14,7 @@ open "build/Notation Station.app"
 - Zoom in/out/dialog/fit, ⌘-wheel; show/hide toolbars, status bar, piano, edges, crosshair, labels, bar numbers, viewer mode.
 - Selections can include bar lines, clefs, keys and every other object. The selection context menu (right-click, or long-press on a selected item on touch screens) has a Properties submenu with one entry per kind of object selected (Notes & Rests, Bar Line, Clef...); the dialog's changed fields are applied to every selected object of that kind.
 - Object dialogs: Clef, Key, Time Sig, Bar, Tempo, Dynamic, Dynamic Variance, Tempo Variance, Flow, Performance Style, Ending, Sustain Pedal, Text, Instrument, MPC, Spacer, Boundary, Multi-bar rest; note properties; staff properties (General/Midi/Visual, GM patch list); page setup; song info; lyrics; find/goto; score review; mute list; layering; mixer; transpose; auto-beam; audits.
-- Open 2.7x text and old binary `.nwc`, MIDI import; save `.nwctxt`; export MIDI type 0/1; templates from the original installer.
+- Open 2.7x text and old binary `.nwc` (1.x and 2.x; in-line Instrument changes inside a staff are read in every version we know the layout of, e.g. `[#050]` = GM 50, shown above the staff and selectable), MIDI import; save `.nwctxt`; export MIDI type 0/1; templates from the original installer.
 - Sound: the Mac app plays through Apple's built-in General MIDI bank (MIDISynth + `gs_instruments.dls`), one channel per staff, with patch/volume/pan/transposition.
 
 ## Not implemented / unverified (honest list)

@@ -22,3 +22,10 @@ const sc = NWC.parse(t);
 const starts = sc.staves.map(st => NWC.analyzeStaff(st).els.filter(e => e.type === 'Bar').slice(0, 6).map(e => e.t).join(','));
 if (new Set(starts).size !== 1) throw new Error('bars drift between staves: ' + starts.join(' | '));
 console.log('bars aligned:', starts[0]);
+// the in-line instrument change reaches the MIDI export used for native playback (ch3 and ch4 switch to GM #50)
+global.NWC = NWC; global.NWCBin = NWCBin;
+const MIDI = require('../web/midi.js').NWCMidi || global.NWCMidi;
+const smf = Buffer.from((MIDI || require('../web/midi.js').NWCMidi).exportMidi(sc, 1, { keepMuted: true }));
+const pcs = []; for (let k = 14; k < smf.length - 1; k++) if (smf[k] >= 0xC0 && smf[k] <= 0xCF && smf[k + 1] < 128) pcs.push('ch' + ((smf[k] & 15) + 1) + '=#' + (smf[k + 1] + 1));
+if (!pcs.includes('ch3=#50') || !pcs.includes('ch4=#50')) throw new Error('in-line instrument change missing in MIDI: ' + pcs.join(' '));
+console.log('midi program changes ok');
