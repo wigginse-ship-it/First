@@ -9,3 +9,8 @@ sc.staves.forEach((st, si) => { const ev = pb.events.filter(e => e.staff === si)
   byCh[chs[si]].forEach(n => { tot++; const j = ev.findIndex((e, i) => !used.has(i) && e.midi === n.midi && Math.abs(e.t - n.on) < 1e-6); if (j < 0 || Math.abs(ev[j].len - (n.off - n.on)) > 1e-6) { bad++; } else used.add(j); }); });
 if (bad) throw new Error(bad + ' of ' + tot + ' MIDI notes are not reproduced in playback');
 console.log('ties ok:', tot, 'notes reproduced');
+// a tie follows the staff position: a sharp tied over a barline stays one long note, while an untied natural after the bar is a new pitch
+{ const ev = t => NWC.buildPlayback(NWC.parse(NWC.blankText('') + '\n' + t.join('\n')), {}).events.map(e => [e.midi, e.t, e.len]);
+  const a = ev(['|Note|Dur:4th|Pos:#3^', '|Bar', '|Note|Dur:Half|Pos:3']), b = ev(['|Note|Dur:4th|Pos:#3', '|Bar', '|Note|Dur:Half|Pos:3']);
+  if (a.length !== 1 || a[0][2] !== 3) throw new Error('accidental tie across a barline not merged: ' + JSON.stringify(a));
+  if (b.length !== 2) throw new Error('untied notes must stay separate: ' + JSON.stringify(b)); console.log('tie across barline with accidental ok'); }
