@@ -47,12 +47,12 @@
         const items = ['|Clef|Type:' + clef, '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:' + ts.n + '/' + ts.d]; if (staves.length === 0) items.push('|Tempo|Tempo:' + bpm + '|Pos:8');
         // Cut the time line wherever any note starts or stops. Each slice becomes one chord of every note sounding through it; a note that goes on into the next slice is
         // tied to it, so a held note under moving notes becomes a real tie (and a silent slice a rest), as in the original notation.
-        let t = 0, barPos = 0; const emit = (kind, units, notes) => {
+        let t = 0, barPos = 0, barAcc = {}; /* an accidental holds for the rest of the bar, so a later natural needs an explicit one */ const emit = (kind, units, notes) => {
           while (units > 0) { const room = unitsPerBar - barPos; const take = Math.min(units, room); const parts = splitUnits(take);
             parts.forEach((u, k) => { const last = k === parts.length - 1 && take === units; const d = durText(u);
               if (kind === 'rest') items.push('|Rest|Dur:' + d);
-              else { const pos = notes.map(nn => { const p = posOf(nn.midi, clef); return p.acc + p.pos + ((!last || nn.tie) ? '^' : ''); }); items.push('|' + (pos.length > 1 ? 'Chord' : 'Note') + '|Dur:' + d + '|Pos:' + pos.join(',')); } });
-            units -= take; barPos += take; if (barPos >= unitsPerBar) { items.push('|Bar'); barPos = 0; } }
+              else { const pos = notes.map(nn => { const p = posOf(nn.midi, clef); const st = barAcc[p.pos] || ''; let acc = p.acc; if (p.acc === '#') { if (st === '#') acc = ''; } else if (st === '#') acc = 'n'; barAcc[p.pos] = p.acc === '#' ? '#' : ''; return acc + p.pos + ((!last || nn.tie) ? '^' : ''); }); items.push('|' + (pos.length > 1 ? 'Chord' : 'Note') + '|Dur:' + d + '|Pos:' + pos.join(',')); } });
+            units -= take; barPos += take; if (barPos >= unitsPerBar) { items.push('|Bar'); barPos = 0; barAcc = {}; } }
         };
         const cuts = [...new Set(ns.flatMap(n => [n.on, n.off]))].sort((a, b) => a - b);
         for (let c = 0; c + 1 < cuts.length; c++) {

@@ -1,0 +1,11 @@
+// MIDI import -> notation -> playback must reproduce every MIDI note (pitch, start, length): held notes become ties, accidentals carry through the bar
+global.self = global; const fs = require('fs'), path = require('path');
+const NWC = require('../web/nwc.js'); global.NWC = NWC; require('../web/midiimport.js');
+const u8 = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'ice_castle_0.mid')));
+const m = NWCMidiImport.parse(u8), sc = NWC.parse(NWCMidiImport.toText(u8, 'ice')), pb = NWC.buildPlayback(sc, { keepMuted: true }), q = m.div / 4;
+const byCh = {}; m.tracks.forEach(tr => tr.notes.forEach(n => { (byCh[n.ch] = byCh[n.ch] || []).push({ on: Math.round(n.on / q) / 4, off: Math.max(Math.round(n.on / q) + 1, Math.round(n.off / q)) / 4, midi: n.midi }); }));
+const chs = Object.keys(byCh).map(Number); let tot = 0, bad = 0;
+sc.staves.forEach((st, si) => { const ev = pb.events.filter(e => e.staff === si), used = new Set();
+  byCh[chs[si]].forEach(n => { tot++; const j = ev.findIndex((e, i) => !used.has(i) && e.midi === n.midi && Math.abs(e.t - n.on) < 1e-6); if (j < 0 || Math.abs(ev[j].len - (n.off - n.on)) > 1e-6) { bad++; } else used.add(j); }); });
+if (bad) throw new Error(bad + ' of ' + tot + ' MIDI notes are not reproduced in playback');
+console.log('ties ok:', tot, 'notes reproduced');

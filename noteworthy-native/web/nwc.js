@@ -225,7 +225,7 @@
           if (it.type === 'Chord' || it.type === 'RestChord') add(it.f.Pos2, dur2 || dur, 2);
           const rest = it.type === 'Rest' || it.type === 'RestChord' && !it.f.Pos;
           els.push({ ...base, kind: 'chord', rest: it.type === 'Rest', dur, dur2, notes, opts: o, len: dur.len,
-            muted: !!o.Muted, perc: drums || clef.type === 'Percussion', velocity: o.Velocity ? +o.Velocity : curVel, patch: +instr.Patch || 0, tieNext: notes.some(n => n.tie) || o.Tie !== undefined });
+            muted: !!o.Muted, perc: drums || clef.type === 'Percussion', velocity: o.Velocity ? +o.Velocity : curVel, patch: +instr.Patch || 0, tieNext: notes.some(n => n.tie) || o.Tie !== undefined, optTie: o.Tie !== undefined });
           if (!dur.grace) t += dur.len;
           break;
         }
@@ -295,14 +295,15 @@
             const put = (t, v) => { if (ctl === 'tempo') { if (si === 0) tempos.push({ t, bpm: v }); } else out.ctls.push({ t, staff: si, ctl, cc: ccMap[ctl], v }); };
             pts.forEach((pt, n) => { put(base0 + pt.t * res, pt.v); if (sweep && pts[n + 1]) { const step = Math.max(1, +f.SweepRes || 1); for (let tt = pt.t + step; tt < pts[n + 1].t; tt += step) put(base0 + tt * res, pt.v + (pts[n + 1].v - pt.v) * (tt - pt.t) / (pts[n + 1].t - pt.t)); } });
           }
+          if (e.kind === 'chord' && (e.rest || (!e.dur.grace && !e.muted))) { for (const k of Object.keys(open)) if (e.rest || !e.notes.some(n => String(n.midi) === k)) delete open[k]; }   // a tie only reaches the very next chord: a rest, or a chord without that pitch, ends it
           if (e.kind !== 'chord' || e.rest || e.muted) continue;
           const len = e.len; if (e.dur.grace) continue;
           for (const n of e.notes) {
             const nl = n.voice === 2 && e.dur2 ? e.dur2.len : len;
             const key = n.midi;
-            if (open[key] && open[key].tied) { open[key].len += nl; open[key].tied = n.tie || e.tieNext; continue; }
+            if (open[key] && open[key].tied) { open[key].len += nl; open[key].tied = n.tie || e.optTie; continue; }
             const ev = { t: clock + e.t - baseT, len: nl, staffMuted: mutedStaff, midi: n.midi, vel: e.velocity, staff: si, perc: e.perc, patch: e.patch, stac: e.dur.flags.has('Staccato'), acc: e.dur.flags.has('Accent'), src: e };
-            ev.tied = n.tie || e.tieNext; events.push(ev); open[key] = ev;
+            ev.tied = n.tie || e.optTie; events.push(ev); open[key] = ev;
           }
         }
         const lastEl = els[hi - 1];
