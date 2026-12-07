@@ -613,14 +613,16 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     return type;
   }
 
-  function binaryToText(buf) {
+  function parseBinary(buf, opt) {
+    opt = opt || {};
     const r = new Reader(buf, 0);
     const SIG = '[NoteWorthy ArtWare]'; const head = new TextDecoder('latin1').decode(buf.subarray(0, 20));
     if (head !== SIG) throw new Error('Not a NoteWorthy Composer file.');
     r.p = 45;
     let ver = r.u16();
-    if (ver < 0x0100 || ver > 0x02FF) throw new Error('Unsupported NoteWorthy file version 0x' + ver.toString(16));   // anything 1.x..2.x is read with the layout of the nearest known version
+    if (ver < 0x0100 || ver > 0x03FF) throw new Error('Unsupported NoteWorthy file version 0x' + ver.toString(16));   // anything 1.x..3.x is read with the layout of the nearest known version
     api.warning = '';
+    if (opt.ver) ver = opt.ver;   // compatibility retry: read it with another known version's layout
     if (ver > V.V205) ver = V.V205;   // later 2.x layouts are read as 2.05
     r.skip(1); if (ver < V.V200) { while (r.p < buf.length && r.peek() < 0x20) r.p++; } else while (r.peek() === 0) r.p++;   // 1.x files carry a few small flag bytes here (02 00 08 00); the user name starts at the first printable byte
     r.str();                       // user
@@ -632,10 +634,10 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     r.skip(2 + 5 + 1 + 1); const measureStart = r.i16();
     if (ver >= V.V130) r.str();    // margins
     r.skip(1 + 2);
-    const bitmap = []; if (ver > V.V130) { for (let i = 0; i < 32; i++) bitmap.push(r.u8()); r.skip(1); }
+    const bitmap = []; if (ver > V.V130) { for (let i = 0; i < 32; i++) bitmap.push(r.u8()); if (opt.bitmapSkip !== 0) r.skip(1); }
     if (ver >= V.V200) { if (r.peek() >= 0x41) r.str(); else if (r.peek() === 0) r.p++; }
     const staffSize = r.i16();
-    const nFonts = ver <= V.V130 ? 0 : ver < V.V170 ? 10 : 12;   // a real 1.70 file carries all 12
+    const nFonts = opt.fonts !== undefined ? opt.fonts : ver <= V.V130 ? 0 : ver < V.V170 ? 10 : 12;   // a real 1.70 file carries all 12
     const fonts = [];
     for (let i = 0; i < nFonts; i++) { const name = r.str(), style = r.u8(), size = r.u8(); r.skip(2); fonts.push({ name, style, size }); }
     r.skip(1 + 1 + 2); if (ver >= V.V205) r.skip(14);
@@ -697,6 +699,28 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     return out.join('\r\n') + '\r\n';
   }
 
+  // Reads a binary file with the layout for its own version first. If that fails or gives an implausible result (version we haven't seen, a header quirk),
+  // it retries with the neighbouring known versions' layouts and the header variants seen so far (10 / 12 font records, with or without the extra byte after the
+  // staff-visibility bitmap), and keeps the first sane reading - or the best partial one - with a warning, so an unfamiliar file still brings in what it can.
+  function binaryToText(buf) {
+    const KNOWN = [V.V130, V.V150, V.V155, V.V170, V.V175, V.V200, V.V205];
+    let rv = 0; try { const r = new Reader(buf, 45); rv = r.u16(); } catch (e) {}
+    const lower = KNOWN.filter(k => k <= rv).pop(), higher = KNOWN.find(k => k > rv);
+    const vers = [undefined]; if (lower && lower !== rv) vers.push(lower); if (higher) vers.push(higher); for (const k of KNOWN.slice().sort((x, y) => Math.abs(x - rv) - Math.abs(y - rv))) if (!vers.includes(k)) vers.push(k);   // last resort: every known layout, nearest first
+    const cands = []; for (const v of vers) for (const f of [undefined, 12, 10]) for (const b of [undefined, 0]) cands.push({ ver: v, fonts: f, bitmapSkip: b });
+    const score = t => { const L = t.split('\r\n'), st = L.filter(l => l.startsWith('|AddStaff|')).length, objs = L.filter(l => /^\|(Note|Chord|Rest|RestChord|Bar|Clef|Key|TimeSig|Tempo|Dynamic)\|/.test(l)).length;
+      return { st, objs, ok: st >= 1 && st <= 64 && objs > 0 }; };
+    let best = null, bestScore = null, firstErr = null;
+    for (let i = 0; i < cands.length; i++) {
+      let t; try { t = parseBinary(buf, cands[i]); } catch (e) { if (!firstErr) firstErr = e; continue; }
+      const sc = score(t), warn = api.warning;
+      if (sc.ok && !warn) { if (i > 0) api.warning = 'This file was saved by a NoteWorthy version (0x' + rv.toString(16) + ') I have not seen before; it was read with a best-guess layout - please check the result.'; return t; }
+      const val = (sc.ok ? 1000 : 0) + sc.objs - (warn ? 500 : 0) - (sc.st > 64 ? 5000 : 0);
+      if (!bestScore || val > bestScore.val) { best = t; bestScore = { val, warn: warn, i }; }
+    }
+    if (best && bestScore.val > 0) { api.warning = (bestScore.warn || 'Parts of this file could not be read with certainty') + ' (older/unfamiliar NoteWorthy version 0x' + rv.toString(16) + ')'; return best; }
+    throw firstErr || new Error('Could not read this NoteWorthy file (version 0x' + rv.toString(16) + ').');
+  }
   const api = { binaryToText, debug: null };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NWCBin = api;
 })(typeof self !== 'undefined' ? self : this);

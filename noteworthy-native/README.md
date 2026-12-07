@@ -21,3 +21,11 @@ open "build/Notation Station.app"
 - Swift shell and native audio are **not compiled or run in the dev sandbox** (no Swift toolchain there); first Mac build may need small fixes.
 - Lua user tools / user objects, MIDI recording and MIDI-device input (WKWebView has no WebMIDI), Open Sample (samples not bundled), multiple windows (Cascade/Tile), Import Recording, Copy Special graphic fidelity, saving the old binary `.nwc` format (saves nwctxt), print layout fidelity, `window.print` in WKWebView may be limited.
 - Some noteheads (only standard/X/blank), Marcato/Staccatissimo flag names and `|Marker` fields are unverified against NWC itself.
+
+## Opening old / unfamiliar `.nwc` files
+
+`web/nwcbin.js` reads the binary formats we have real files for (1.70, 1.75, 2.05, plus the 2.x text format). For anything else it does not give up:
+it retries with the neighbouring known versions' layouts and the header variants seen so far (10 or 12 font records, with or without the extra byte after the staff-visibility bitmap), keeps the first sane reading
+(1-64 staves, some objects, no read errors) or else the best partial one, and shows a warning toast. A damaged staff opens as far as it could be read.
+When a new file still opens wrongly: add it to `tests/fixtures/`, find the byte where the layout diverges (compare against `tests/v175.test.js` fixtures), add the variant to `parseBinary`'s options and a case to the test.
+Things learned so far: patch numbers are stored 1-based (`#050` = GM 49); in-line `Instrument` objects (type 4) exist in 1.7x/2.x and set the sound from that point; 1.70 files store all 12 fonts; a lone Whole rest fills the whole measure.

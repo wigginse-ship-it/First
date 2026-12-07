@@ -38,3 +38,13 @@ console.log('midi program changes ok');
   if ((t2.match(/\|Instrument\|Patch:6\|/g) || []).length !== 3) throw new Error('1.70 in-line instruments missing');
   console.log('v1.70 open ok', st2, 'staves', n2, 'notes');
 }
+// unfamiliar versions: patch the version word of known files to values we have no layout for and expect a (warned) best-effort reading
+for (const [name, bytes, nst] of [['blindprince_1.nwc', null, 4], ['dragon2.nwc', null, 3]]) {
+  const rawf = fs.readFileSync(path.join(__dirname, 'fixtures', name)), b = Buffer.from(zlib.inflateSync(rawf.subarray(6)));
+  for (const v of [0x0150, 0x0160, 0x0148, 0x0300]) {
+    const c = Buffer.from(b); c.writeUInt16LE(v, 45);
+    const tt = NWCBin.binaryToText(new Uint8Array(c)), n = tt.split('\r\n').filter(l => l.startsWith('|AddStaff|')).length;
+    if (n !== nst) throw new Error(name + ' as 0x' + v.toString(16) + ': ' + n + ' staves (want ' + nst + ')');
+  }
+}
+console.log('unfamiliar versions open ok');
