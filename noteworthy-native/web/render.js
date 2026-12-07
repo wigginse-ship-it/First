@@ -306,7 +306,18 @@
               out.push(`<text x="${num(sl.x + 2)}" y="${num(yOf(top, +e.item.f.Pos || 8))}" class="lbl">${esc((e.item.f.Style || '').toLowerCase())}</text>`);
             } else if (e.type === 'Instrument') {   // in-line instrument change: always labelled (its name, else the General MIDI name of the patch)
               let inm = e.item.f.Name; if (!inm) { try { for (const g of ((typeof window !== 'undefined' && window.NWC_ITREES) || {})['General Midi'] || []) for (const x of g.i) if (+x[1] === +e.item.f.Patch) inm = x[0]; } catch (x) {} }
-              out.push(`<text x="${num(sl.x + 2)}" y="${num(top + 71)}" class="lbl" style="font-style:italic">${esc((inm || 'Patch') + ' [#' + String((+e.item.f.Patch || 0) + 1).padStart(3, '0') + ']')}</text>`);
+              const lab = (inm || 'Patch') + ' [#' + String((+e.item.f.Patch || 0) + 1).padStart(3, '0') + ']', tw = lab.length * 5.4;
+              // sits just under the staff; steps right past any low notes / dynamics that would collide with it
+              const obs = []; for (const q of M.els) { if (q.hidden) continue; const qs = slotAt(q.t - M.startT);
+                if (q.kind === 'chord' && !q.rest && q.notes.length && Math.min(...q.notes.map(n => n.pos)) <= -3) obs.push([qs.noteX - 4, qs.noteX + 16]);
+                else if (q.type === 'Dynamic' && q.pos <= -5) obs.push([qs.x, qs.x + 26]); }
+              const clear = (a, b) => !obs.some(o => a < o[1] && b > o[0]);
+              let lx = sl.x + 2, anchor = 'start';
+              if (!(clear(lx, lx + tw) && lx + tw <= mx + mw - 2)) {   // not enough clear room starting here: end the label at the change instead (it usually closes a measure), else step right past the obstacles
+                if (clear(sl.x - tw - 2, sl.x) && sl.x - tw >= mx) { lx = sl.x; anchor = 'end'; }
+                else { for (let g = 0; g < 40; g++) { const hit = obs.find(o => lx < o[1] && lx + tw > o[0]); if (!hit) break; lx = hit[1] + 2; } if (lx + tw > mx + mw) lx = sl.x + 2; }
+              }
+              out.push(`<text x="${num(lx)}" y="${num(top + 46)}" class="lbl" text-anchor="${anchor}" style="font-style:italic">${esc(lab)}</text>`);
             } else if (e.type === 'Ending' && k === 0) {
               out.push(`<path d="M${num(mx + 2)},${num(top - 22)} v-9 h${num(mw - 6)}" class="ending"/><text x="${num(mx + 6)}" y="${num(top - 24)}" class="endn">${esc((e.item.f.Endings || '').split(',').join(', '))}.</text>`);
             }
