@@ -2783,11 +2783,25 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     });
   }
   function enabledId(id) { if (!CMD[id]) return false; if (NODOC.has(id)) return true; if (!doc) return false; if (id === 40) return ed.undo.length > 0; if (id === 41) return ed.redo.length > 0; return true; }
+  // keep the playing notes in view: the stage glides sideways so the earliest sounding note stays in the left-middle of the screen
+  let userScrollAt = 0;
+  ['wheel', 'touchstart', 'pointerdown'].forEach(ev => addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest('#stage')) userScrollAt = performance.now(); }, { passive: true, capture: true }));
+  function followPlay(ids) {
+    if (!ids.length || performance.now() - userScrollAt < 2500) return;   // someone is scrolling by hand: leave the view alone
+    const st = $('stage'), sr = st.getBoundingClientRect(); let left = Infinity;
+    for (const r of ids) { const n = document.querySelector('.e' + r); if (n) { const b = n.getBoundingClientRect(); if (b.width || b.height) left = Math.min(left, b.left); } }
+    if (left === Infinity) return;
+    const rel = left - sr.left, W = sr.width;
+    if (rel > W * 0.22 && rel < W * 0.62) return;   // comfortably in view
+    const max = st.scrollWidth - st.clientWidth, want = Math.max(0, Math.min(max, st.scrollLeft + rel - W * 0.3));
+    const d = want - st.scrollLeft; st.scrollLeft += Math.abs(d) < 1 ? d : d * 0.18;
+  }
   function highlight(ids, now) {
     const on = new Set(ids);
     for (const r of lastOn) if (!on.has(r)) document.querySelectorAll('.e' + r).forEach(n => n.classList.remove('on'));
     for (const r of on) if (!lastOn.has(r)) document.querySelectorAll('.e' + r).forEach(n => n.classList.add('on'));
     lastOn = on;
+    followPlay(ids);
     if (on.size) { const n = document.querySelector('.e' + ids[0]); if (n) { const r = n.getBoundingClientRect(), st = $('stage').getBoundingClientRect(); if (r.bottom > st.bottom - 40 || r.top < st.top + 10) $('stage').scrollTop += r.top - st.top - 120; } }
   }
   const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 1;
