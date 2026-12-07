@@ -181,18 +181,19 @@
     });
   }
   function enabledId(id) { if (!CMD[id]) return false; if (NODOC.has(id)) return true; if (!doc) return false; if (id === 40) return ed.undo.length > 0; if (id === 41) return ed.redo.length > 0; return true; }
-  // keep the playing notes in view: the stage glides sideways so the earliest sounding note stays in the left-middle of the screen
-  let userScrollAt = 0;
-  ['wheel', 'touchstart', 'pointerdown'].forEach(ev => addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest('#stage')) userScrollAt = performance.now(); }, { passive: true, capture: true }));
+  // page-turn follow: while the sounding notes stay on screen the view holds still; when they run off the right edge (or sit off to the left) it jumps so they start again at the left.
+  // Any manual scroll / click in the stage takes over until the playing notes are back in view (or playback is restarted).
+  let userOverride = false;
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev => addEventListener(ev, e => { if (!player.playing) return; if (ev === 'keydown' ? /^(Arrow|Page|Home|End)/.test(e.key) : (e.target && e.target.closest && e.target.closest('#stage'))) userOverride = true; }, { passive: true, capture: true }));
   function followPlay(ids) {
-    if (!ids.length || performance.now() - userScrollAt < 2500) return;   // someone is scrolling by hand: leave the view alone
+    if (!ids.length) return;
     const st = $('stage'), sr = st.getBoundingClientRect(); let left = Infinity;
     for (const r of ids) { const n = document.querySelector('.e' + r); if (n) { const b = n.getBoundingClientRect(); if (b.width || b.height) left = Math.min(left, b.left); } }
     if (left === Infinity) return;
-    const rel = left - sr.left, W = sr.width;
-    if (rel > W * 0.22 && rel < W * 0.62) return;   // comfortably in view
-    const max = st.scrollWidth - st.clientWidth, want = Math.max(0, Math.min(max, st.scrollLeft + rel - W * 0.3));
-    const d = want - st.scrollLeft; st.scrollLeft += Math.abs(d) < 1 ? d : d * 0.18;
+    const rel = left - sr.left, W = sr.width, inView = rel >= 0 && rel <= W - 40;
+    if (userOverride) { if (inView) userOverride = false; return; }   // you're driving: only hand control back once the music is on screen again
+    if (inView) return;
+    const max = st.scrollWidth - st.clientWidth; st.scrollLeft = Math.max(0, Math.min(max, st.scrollLeft + rel - 70));
   }
   function highlight(ids, now) {
     const on = new Set(ids);
@@ -236,7 +237,7 @@
     if (nativeAudio) post({ type: 'audio', op: 'mute', m: ed.score.staves.map(s => s.props.Muted === 'Y'), ch: ed.score.staves.map(s => Math.max(0, (+s.props.Channel || 1) - 1)) });
   }
   async function startPlay(staffOnly, from) {
-    if (!doc) return; player.load(ed.score); player.tempoScale = 1;
+    if (!doc) return; userOverride = false; player.load(ed.score); player.tempoScale = 1;
     if (from === undefined) { const ps = player.pb.pos[ed.staff] || []; let q = 0; for (let k = ed.caret; k < ps.length; k++) if (ps[k] !== undefined && ps[k] !== null) { q = ps[k]; break; } from = q ? player.toSec(q) : 0; }   // start at the cursor
     const prev = player.silent; player.silent = nativeAudio;
     if (nativeAudio) { const only = staffOnly ? ed.staff : null; const smf = NWCMidi.exportMidi(ed.score, 1, { only, keepMuted: true }); let s = ''; for (let i = 0; i < smf.length; i += 8192) s += String.fromCharCode(...smf.subarray(i, i + 8192)); post({ type: 'audio', op: 'play', midi: btoa(s), from: from || 0 }); }
