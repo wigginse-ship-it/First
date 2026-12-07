@@ -10,7 +10,7 @@ const Editor = global.NWCEditor || NWC.Editor || (global.Editor);
     const ed = new Editor(() => {}); ed.load(NWC.parse(t), true);
     const snd = () => NWC.buildPlayback(ed.score, { keepMuted: true }).events.map(e => e.staff + ':' + e.midi + ':' + Math.round(e.t * 1e4) + ':' + Math.round(e.len * 1e4)).sort().join('|');
     const a = snd(), r = ed.beautify(), b = snd();
-    if (r.refused || a !== b) throw new Error(k + ': beautify changed the music ' + JSON.stringify(r));
+    if (a !== b) throw new Error(k + ': beautify changed the music ' + JSON.stringify(r));
     const txt = NWC.serialize(ed.score); const again = NWC.parse(txt); ed.score = again;
     console.log(k, 'ok', JSON.stringify(r), 'beams', (txt.match(/Beam/g) || []).length);
   }

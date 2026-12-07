@@ -246,9 +246,7 @@
   const TONIC_OF = { 0: 'C', 1: 'G', 2: 'D', 3: 'A', 4: 'E', 5: 'B', 6: 'F#', 7: 'C#', '-1': 'F', '-2': 'Bb', '-3': 'Eb', '-4': 'Ab', '-5': 'Db', '-6': 'Gb', '-7': 'Cb' };
   const meterLen = sig => { const m = /^(\d+)\/(\d+)$/.exec(sig || ''); return m ? (+m[1]) * 4 / (+m[2]) : 4; };
   P.beautify = function () {
-    const S = this.score.staves, rep = { key: '', meter: '', rests: 0, beams: 0 }, keep = this.staff, n0 = this.undo.length, snap0 = this.snapshot();
-    const sound = () => NWC.buildPlayback(this.score, { keepMuted: true }).events.map(e => e.staff + ':' + e.midi + ':' + Math.round(e.t * 1e4) + ':' + Math.round(e.len * 1e4)).sort().join('|');
-    const heard0 = sound();
+    const S = this.score.staves, rep = { key: '', meter: '', rests: 0, beams: 0 }, keep = this.staff, n0 = this.undo.length;
     const isPerc = st => st.items.some(it => it.type === 'Clef' && it.f.Type === 'Percussion');
     const an = S.map(st => NWC.analyzeStaff(st));
     const midiOf = S.map((st, i) => { const m = new Map(); an[i].els.forEach(e => { if (e.kind === 'chord' && !e.rest && e.notes && st.items[e.idx]) m.set(st.items[e.idx], e.notes.map(n => n.midi)); }); return m; });
@@ -268,35 +266,36 @@
     let sig = ({ 4: '4/4', 3: '3/4', 2: '2/4', 1.5: '3/8', 2.5: '5/8', 5: '5/4', 3.5: '7/8', 6: '6/4', 7: '7/4', 1: '1/4' })[L] || '4/4';
     if (sig === '3/4') { let dq = 0, q = 0; longest.els.forEach(e => { if (e.kind === 'chord' && !e.rest) { if (Math.abs(e.len - 1.5) < 1e-6) dq++; else if (Math.abs(e.len - 1) < 1e-6) q++; } }); if (dq > q * 1.5 && dq > 3) sig = '6/8'; }
     const had = S.some(st => st.items.some(it => it.type === 'TimeSig'));
+    // Every step runs per staff and is checked against that staff's own playback (pitch, start, length): a step that would alter the music is simply not applied to that staff, everything else still is.
+    const staffSound = si => NWC.buildPlayback(this.score, { keepMuted: true }).events.filter(e => e.staff === si).map(e => e.midi + ':' + Math.round(e.t * 1e4) + ':' + Math.round(e.len * 1e4)).sort().join('|');
+    const guarded = (si, fn) => { const st = S[si], items0 = st.items.slice(), head0 = st.head.slice(), instr0 = Object.assign({}, st.instr), ref = staffSound(si), rep0 = JSON.stringify(rep); fn(); if (staffSound(si) !== ref) { st.items = items0; st.head = head0; st.instr = instr0; rep.undone = (rep.undone || 0) + 1; return false; } return true; };
     this.commit(() => {
       S.forEach((st, si) => {
-        this.staff = si; let items = st.items; const perc = isPerc(st);
-        const fn = items.findIndex(it => isTimed(it)); const first = fn < 0 ? items.length : fn;
-        let lead = 0; items.slice(0, first).forEach((it, i) => { if (it.type === 'Clef' || it.type === 'Key' || it.type === 'TimeSig') lead = i + 1; });
-        const hasKey = items.slice(0, first).findIndex(it => it.type === 'Key'), hasTs = items.slice(0, first).findIndex(it => it.type === 'TimeSig');
-        if (!perc && best) {
+        this.staff = si; const perc = isPerc(st);
+        // key + spelling are one unit: a key signature alone would change the pitches, so they are applied (and checked) together
+        if (!perc && best && st.items.some(isNote)) guarded(si, () => {
+          const items = st.items, first = Math.max(0, items.findIndex(isTimed)), hasKey = items.slice(0, first).findIndex(it => it.type === 'Key');
           const cur = hasKey >= 0 ? (items[hasKey].f.Signature || 'C') : 'C';
-          if (cur === 'C' && inferred !== 0) { const k = NWC.makeItem('|Key|Signature:' + sigForFifths(inferred) + '|Tonic:' + TONIC_OF[inferred]); if (hasKey >= 0) items[hasKey] = k; else { const ci = items.findIndex(it => it.type === 'Clef'); items.splice(ci + 1, 0, k); lead++; } rep.key = (best.minor ? ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'][best.t] + ' minor' : TONIC_OF[inferred] + ' major') + ' (' + (inferred > 0 ? inferred + '♯' : -inferred + '♭') + ')'; }
-        }
-        if (hasTs < 0 && !perc) { let at = 0; items.slice(0, first + 1).forEach((it, i) => { if (it.type === 'Clef' || it.type === 'Key') at = i + 1; }); items.splice(Math.min(at, items.length), 0, NWC.makeItem('|TimeSig|Signature:' + sig)); rep.meter = sig; }
-        else if (hasTs < 0) { items.splice(0, 0, NWC.makeItem('|TimeSig|Signature:' + sig)); }
+          if (cur === 'C' && inferred !== 0) { const k = NWC.makeItem('|Key|Signature:' + sigForFifths(inferred) + '|Tonic:' + TONIC_OF[inferred]); if (hasKey >= 0) items[hasKey] = k; else { const ci = items.findIndex(it => it.type === 'Clef'); items.splice(ci + 1, 0, k); } rep.key = (best.minor ? ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'][best.t] + ' minor' : TONIC_OF[inferred] + ' major') + ' (' + (inferred > 0 ? inferred + '♯' : -inferred + '♭') + ')'; }
+          this.staff = si; this.transposeStaff(0, midiOf[si]);
+        }) || (rep.key = rep.key);
+        // time signature where the staff has none
+        guarded(si, () => { const items = st.items, first = Math.max(0, items.findIndex(isTimed)); if (items.slice(0, first).some(it => it.type === 'TimeSig')) return; let at = 0; items.slice(0, first + 1).forEach((it, i) => { if (it.type === 'Clef' || it.type === 'Key') at = i + 1; }); items.splice(Math.min(at, items.length), 0, NWC.makeItem('|TimeSig|Signature:' + sig)); if (!perc) rep.meter = sig; });
+        // bar lines where there are none
+        if (!st.items.some(it => it.type === 'Bar') && st.items.some(isTimed)) guarded(si, () => { this.staff = si; this.auditBars(); });
+        // a bar of nothing but rests is one whole-bar rest
+        guarded(si, () => {
+          const a = NWC.analyzeStaff(st), byIdx = new Map(a.els.map(e => [e.idx, e])), out = []; let bl = 4, group = [];
+          const flush = () => { if (group.length > 1) { const sum = group.reduce((x, i) => x + (byIdx.get(i).len || 0), 0); if (Math.abs(sum - bl) < 1e-6) out.push(group.slice()); } group = []; };
+          st.items.forEach((it, i) => { if (it.type === 'TimeSig') { bl = meterLen(it.f.Signature); flush(); } else if (it.type === 'Bar') flush(); else if (isTimed(it)) { if (it.type === 'Rest' && !(byIdx.get(i) && byIdx.get(i).dur && byIdx.get(i).dur.grace)) group.push(i); else group = []; } });
+          flush();
+          out.reverse().forEach(g => { const r = NWC.rawFields(st.items[g[0]].line); r.vals.Dur = 'Whole'; st.items[g[0]] = NWC.makeItem(NWC.buildLine(r)); st.items.splice(g[1], g.length - 1); rep.rests++; });
+        });
+        // beams
+        guarded(si, () => { this.staff = si; const b0 = st.items.filter(it => /Beam/.test(it.f.Opts || '')).length; this.autoBeam(); rep.beams += st.items.filter(it => /Beam/.test(it.f.Opts || '')).length - b0; });
       });
-      // bar lines where there are none (also re-flows a staff to its time signature)
-      S.forEach((st, si) => { if (!st.items.some(it => it.type === 'Bar') && st.items.some(isTimed)) { this.staff = si; this.auditBars(); } });
-      // a bar of nothing but rests is one whole-bar rest
-      S.forEach((st, si) => {
-        const a = NWC.analyzeStaff(st), byIdx = new Map(a.els.map(e => [e.idx, e])); let bl = 4, from = 0; const out = []; let group = [];
-        const flush = (end) => { if (group.length > 1 || (group.length === 1 && false)) { const sum = group.reduce((x, i) => x + (byIdx.get(i).len || 0), 0); const slice = group.slice(); if (Math.abs(sum - bl) < 1e-6 && slice.every(i => st.items[i].type === 'Rest' && !(byIdx.get(i).dur && byIdx.get(i).dur.grace))) { out.push({ slice, keepFirst: slice[0] }); } } group = []; };
-        st.items.forEach((it, i) => { if (it.type === 'TimeSig') { bl = meterLen(it.f.Signature); flush(); } else if (it.type === 'Bar') flush(); else if (isTimed(it)) { if (it.type === 'Rest') group.push(i); else group = []; } });
-        flush();
-        out.reverse().forEach(o => { const r = NWC.rawFields(st.items[o.keepFirst].line); r.vals.Dur = 'Whole'; st.items[o.keepFirst] = NWC.makeItem(NWC.buildLine(r)); st.items.splice(o.slice[1], o.slice.length - 1); rep.rests++; });
-      });
-      // pitch spelling follows the key (sharps in sharp keys, flats in flat keys), accidentals only where needed
-      S.forEach((st, si) => { if (isPerc(st) || !st.items.some(isNote)) return; this.staff = si; this.transposeStaff(0, midiOf[si]); });
-      S.forEach((st, si) => { this.staff = si; const before = st.items.filter(it => /Beam/.test(it.f.Opts || '')).length; this.autoBeam(); rep.beams += st.items.filter(it => /Beam/.test(it.f.Opts || '')).length - before; });
     });
     const last = this.undo.pop(); this.undo.length = n0; this.undo.push(last);
-    if (sound() !== heard0) { this.restore(snap0); this.undo.pop(); this.redo = []; this.score.source = NWC.serialize(this.score); this.onChange(); return { refused: true }; }   // never alter the music: if playback would differ in any pitch, start or length, put everything back
     this.staff = Math.min(keep, S.length - 1); this.caret = Math.min(this.caret, this.items().length); this.onChange();
     return rep;
   };
