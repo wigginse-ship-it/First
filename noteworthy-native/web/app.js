@@ -17,14 +17,49 @@
 
   // ================= document handling =================
   let libWhere = 'this device';
-  function setTitle() { const tt = document.querySelector('#topbar .ttl'); if (tt) tt.textContent = doc ? doc.name + (ed.dirty ? ' •' : '') : 'Notation Station'; const t = 'Notation Station' + (doc ? ' - [' + doc.name + (ed.dirty ? ' •' : '') + ']' : ''); document.title = t; post({ type: 'title', text: t }); const lc = $('st-loc'); if (lc) lc.textContent = !doc || native ? '' : (doc.libId ? 'Library' + (doc.folder ? ' › ' + doc.folder : '') + ' · ' + libWhere : 'Not saved to library'); }
+  function setTitle() { renderTabs(); const tt = document.querySelector('#topbar .ttl'); if (tt) tt.textContent = doc ? doc.name + (ed.dirty ? ' •' : '') : 'Notation Station'; const t = 'Notation Station' + (doc ? ' - [' + doc.name + (ed.dirty ? ' •' : '') + ']' : ''); document.title = t; post({ type: 'title', text: t }); const lc = $('st-loc'); if (lc) lc.textContent = !doc || native ? '' : (doc.libId ? 'Library' + (doc.folder ? ' › ' + doc.folder : '') + ' · ' + libWhere : 'Not saved to library'); }
+  // ---- multiple open documents (tabs)
+  const tabs = []; let replacing = false;
+  const ST = ['score', 'staff', 'caret', 'undo', 'redo', 'dirty', 'curPos', 'sel'];
+  const curTab = () => tabs.find(t => t.doc === doc);
+  function stashTab() { const t = curTab(); if (!t) return; ST.forEach(k => { t.st[k] = ed[k]; }); const sg = $('stage'); t.scroll = [sg.scrollLeft, sg.scrollTop]; }
   function openScore(score, name, atStart, extra) {
-    stopPlay(); lastOn = new Set(); doc = Object.assign({ name }, extra || {}); ed.load(score, atStart);
-    $('stage').classList.add('doc'); $('ver').style.display = 'none'; ed.curPos = 0; applyAll();
+    stopPlay(); lastOn = new Set(); const old = replacing ? curTab() : null; replacing = false; if (!old) stashTab();
+    doc = Object.assign({ name }, extra || {}); ed.load(score, atStart);
+    const t = { doc, st: {}, scroll: [0, 0] }; if (old) tabs[tabs.indexOf(old)] = t; else tabs.push(t);
+    $('stage').classList.add('doc'); $('ver').style.display = 'none'; ed.curPos = 0; applyAll(); renderTabs();
   }
+  function switchTab(t) {
+    if (!t || t.doc === doc) return; stopPlay(); lastOn = new Set(); stashTab();
+    doc = t.doc; ST.forEach(k => { ed[k] = t.st[k]; }); ed.sel = t.st.sel || null;
+    $('stage').classList.add('doc'); $('ver').style.display = 'none'; applyAll(); $('stage').scrollLeft = t.scroll[0]; $('stage').scrollTop = t.scroll[1]; renderTabs(); scheduleDraft(true);
+  }
+  async function closeTab(t) {
+    if (!t) return; const isCur = t.doc === doc, dirty = isCur ? ed.dirty : t.st.dirty;
+    if (dirty && !(await D.confirm('Notation Station', 'Close ' + t.doc.name + ' without saving?  (Choose Discard to lose your changes.)', 'Discard'))) return;
+    const i = tabs.indexOf(t); if (!isCur) { tabs.splice(i, 1); renderTabs(); return; }
+    tabs.splice(i, 1); const nx = tabs[Math.min(i, tabs.length - 1)];
+    if (nx) { doc = null; switchTab(nx); return; }
+    stopPlay(); doc = null; if (!native) { clearTimeout(draftT); draftLast = ''; NWCLib.clearDraft(); } $('stage').classList.remove('doc'); $('ver').style.display = ''; ed.score = null; refresh(); syncTools(); renderTabs();
+  }
+  let tabSig = '';
+  function renderTabs() {
+    const el = $('doctabs'); if (!el) return; stashDirty();
+    const sig = tabs.map(t => t.doc.name + (t.dirty ? '*' : '') + (t.doc === doc ? '!' : '')).join('|'); if (sig === tabSig) return; tabSig = sig;
+    el.innerHTML = ''; el.style.display = tabs.length ? 'flex' : 'none';
+    tabs.forEach(t => {
+      const b = h('div', { class: 'dt' + (t.doc === doc ? ' on' : ''), title: t.doc.name }, h('span', { class: 'dn' }, t.doc.name + (t.dirty ? ' •' : '')), h('b', { class: 'dx', title: 'Close' }, '×'));
+      b.addEventListener('click', e => { if (e.target.classList.contains('dx')) closeTab(t); else switchTab(t); });
+      b.addEventListener('auxclick', e => { if (e.button === 1) closeTab(t); });
+      el.appendChild(b);
+    });
+    const plus = h('div', { class: 'dt dp', title: 'Open another file' }, '+'); plus.addEventListener('click', () => CMD[3] && CMD[3]()); el.appendChild(plus);
+    layoutBars();
+  }
+  function stashDirty() { const t = curTab(); if (t) t.dirty = ed.dirty; }
   function newBlank() { songCounter++; openScore(NWC.parse(NWC.blankText('')), '<SONG' + songCounter + '>'); ed.dirty = false; setTitle(); }
   function newFromText(text, label) { songCounter++; const sc = NWC.parse(text); sc.info.Title = ''; openScore(sc, '<SONG' + songCounter + '>'); ed.dirty = false; setTitle(); }
-  async function confirmDiscard() { if (!doc || !ed.dirty) return true; return D.confirm('Notation Station', 'Save changes to ' + doc.name + ' before closing?  (Choose Discard to lose your changes.)', 'Discard'); }
+  async function confirmDiscard() { return true; } // documents now open in their own tabs, nothing is discarded by opening
   async function openBytes(name, u8) {
     try {
       if (u8[0] === 0x4D && u8[1] === 0x54 && u8[2] === 0x68 && u8[3] === 0x64) { const txt = NWCMidiImport.toText(u8, name.replace(/\.[^.]+$/, '')); const sc = NWC.parse(txt); openScore(sc, sc.info.Title || name, true); ed.dirty = true; setTitle(); return; }
@@ -220,7 +255,7 @@
   }
   function layoutBars() {
     const tb = $('mbar').offsetHeight && getComputedStyle($('mbar')).display !== 'none' ? $('mbar').offsetHeight : 0, tp = hgt($('topbar'));
-    $('tbs').style.top = (tb + tp) + 'px'; const top = tb + tp + hgt($('tbs'));
+    $('tbs').style.top = (tb + tp) + 'px'; const dt = $('doctabs'); if (dt) dt.style.top = (tb + tp + hgt($('tbs'))) + 'px'; const top = tb + tp + hgt($('tbs')) + hgt(dt);
     const sH = IS_TOUCH ? 0 : hgt($('status')), pH = hgt($('piano')), dH = hgt($('dock'));
     { const pr = $('pkrest'); pr.style.display = $('piano').style.display === 'none' ? 'none' : ''; pr.style.bottom = sH + 'px'; pr.style.height = pH + 'px'; }
     $('status').style.bottom = IS_TOUCH ? (pH + dH + 4) + 'px' : '0px'; $('piano').style.bottom = sH + 'px'; $('dock').style.bottom = (sH + pH) + 'px';
@@ -297,8 +332,8 @@
   def([3, 56], async () => { if (native) { if (await confirmDiscard()) post({ type: 'open' }); } else libOpen(); });
   def(9, async () => { if (!(await confirmDiscard())) return; native ? post({ type: 'open' }) : $('file').click(); });
   def([4, 6], () => save(false)); def(5, () => save(true));
-  def(7, async () => { if (doc && doc.libId) { const r = await NWCLib.get(doc.libId); if (r && await D.confirm('Revert', 'Discard all changes since the last save?', 'Revert')) await openRec(r); } else if (doc && doc.orig && await D.confirm('Revert', 'Discard all changes since the last save?', 'Revert')) { const u = doc.orig; await openBytes(doc.file, u); } else if (doc && !doc.orig) D.message('Revert', 'This score has not been saved to a file yet.'); });
-  def([8, 24365], async () => { if (!(await confirmDiscard())) return; stopPlay(); doc = null; if (!native) { clearTimeout(draftT); draftLast = ''; NWCLib.clearDraft(); } $('stage').classList.remove('doc'); $('ver').style.display = ''; ed.score = null; refresh(); syncTools(); });
+  def(7, async () => { if (doc && doc.libId) { const r = await NWCLib.get(doc.libId); if (r && await D.confirm('Revert', 'Discard all changes since the last save?', 'Revert')) { replacing = true; await openRec(r); } } else if (doc && doc.orig && await D.confirm('Revert', 'Discard all changes since the last save?', 'Revert')) { const u = doc.orig; replacing = true; await openBytes(doc.file, u); } else if (doc && !doc.orig) D.message('Revert', 'This score has not been saved to a file yet.'); });
+  def([8, 24365], () => closeTab(curTab()));
   def(10, async () => {
     const r = await D.form('Export', [{ key: 'fmt', label: 'Format', type: 'select', options: [{ v: 'nwc', l: 'NoteWorthy Composer file (.nwc)' }, { v: 'nwctxt', l: 'NoteWorthy text (.nwctxt)' }, { v: '1', l: 'MIDI file, Type 1 (each staff a track)' }, { v: '0', l: 'MIDI file, Type 0 (single track)' }, { v: 'svg', l: 'Score image (.svg)' }], value: 'nwc' }, { type: 'info', text: native ? '' : 'Downloads are limited to a few file types here: .nwc and .mid arrive inside a .zip, and .nwctxt is saved as .nwctxt.txt.' }]); if (!r) return;
     exportAs(r.fmt);

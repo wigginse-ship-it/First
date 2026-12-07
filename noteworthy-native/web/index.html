@@ -140,11 +140,18 @@ body.touch #stage{padding-left:env(safe-area-inset-left)}
 .sh-i.dis{color:#aaa}.sh-i:active:not(.dis){background:#dfe8ff}.sh-c{width:28px;text-align:center;color:#2f6df6}.sh-t{flex:1}.sh-k{color:#999;font-size:22px}
 .sh-sep{height:10px;background:#f4f4f6}
 .toast{position:fixed;left:50%;bottom:calc(190px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;z-index:95;max-width:90vw;pointer-events:none}
+#doctabs{display:none;position:fixed;left:0;right:0;z-index:30;background:#dcdcdc;border-bottom:1px solid #9a9a9a;align-items:flex-end;gap:2px;padding:3px 6px 0;overflow-x:auto;white-space:nowrap;font:12px -apple-system,sans-serif;height:26px;box-sizing:border-box}
+#doctabs .dt{display:flex;align-items:center;gap:6px;height:23px;padding:0 8px;background:#c4c4c4;border:1px solid #9a9a9a;border-bottom:0;border-radius:5px 5px 0 0;color:#333;cursor:default;flex:none;max-width:200px}
+#doctabs .dt.on{background:#fff;color:#000;font-weight:600}#doctabs .dn{overflow:hidden;text-overflow:ellipsis}
+#doctabs .dx{font-size:14px;line-height:1;color:#777;padding:0 2px;border-radius:3px}#doctabs .dx:hover{background:#d33;color:#fff}
+#doctabs .dp{font-size:15px;font-weight:700;padding:0 10px}
+@media print{#doctabs{display:none!important}}
 </style></head>
 <body>
 <div id="mbar"></div>
 <div id="topbar"></div>
 <div id="tbs"></div>
+<div id="doctabs"></div>
 <div id="stage"><div id="page"></div></div>
 <div id="ver">Version 3.0 preview</div>
 <div id="dock"></div>
