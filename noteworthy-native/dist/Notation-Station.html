@@ -1416,6 +1416,11 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       const c = zones.filter(z => o.midi >= z.k[0] && o.midi <= z.k[1] && vv >= z.v[0] && vv <= z.v[1] && z.buf);
       if (c.length > 1 && Math.max(...c.map(z => z.a)) - Math.min(...c.map(z => z.a)) > 0.015) { c.sort((x, y) => Math.abs(x.root - o.midi) - Math.abs(y.root - o.midi) || x.a - y.a); zones = [c[0]]; }
     }
+    else {   // any other layered patch: the same recording stacked twice with different fade-in times is heard as an echo / phasing, so keep one copy of each recording (different recordings and left/right pairs of the same attack are real layers and stay)
+      const c = zones.filter(z => o.midi >= z.k[0] && o.midi <= z.k[1] && vv >= z.v[0] && vv <= z.v[1] && z.buf), drop = new Set();
+      for (const z of c) { if (drop.has(z)) continue; const same = c.filter(y => y.o === z.o && y.n === z.n); if (same.length > 1 && Math.max(...same.map(y => y.a)) - Math.min(...same.map(y => y.a)) > 0.015) { same.sort((x, y) => Math.abs(x.root - o.midi) - Math.abs(y.root - o.midi) || x.a - y.a); same.slice(1).forEach(y => drop.add(y)); } }
+      if (drop.size) zones = zones.filter(z => !drop.has(z));
+    }
     for (const z of zones) {
       if (o.midi < z.k[0] || o.midi > z.k[1] || vv < z.v[0] || vv > z.v[1] || !z.buf) continue; hit = true;
       const src = ctx.createBufferSource(); src.buffer = z.buf;
