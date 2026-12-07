@@ -65,7 +65,7 @@
     });
   };
   // Transpose staff by semitones (notes + key signatures); 0 re-spells to the key
-  P.transposeStaff = function (semis) {
+  P.transposeStaff = function (semis, pre) {   // pre: Map(item -> sounding pitches) taken before key/meter items were added, so the music is respelled, never changed
     this.commit(() => {
       const items = this.items(); const st = this.score.staves[this.staff];
       const sharpKeys = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'], flatKeys = ['C', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'];
@@ -84,7 +84,7 @@
         if (it.type === 'Clef') clef = it.f.Type || clef;
         if (it.type === 'Key') { const f = fifthsOfKey(it.f.Signature); const nf = newFifthsFor(f); const sig = sigFor(nf); newKa = keyAccMap(sig); bar = {}; curFifths = nf; items[i] = NWC.makeItem('|Key|Signature:' + sig + '|Tonic:' + tonicName(nf).replace('b', 'b')); }
         if (it.type === 'Bar') bar = {};
-        if (!isNote(it)) return; const e = byIdx.get(i); if (!e) return;
+        if (!isNote(it)) return; const e = pre ? (pre.has(it) ? { notes: pre.get(it).map(m => ({ midi: m })) } : null) : byIdx.get(i); if (!e) return;
         const M = clefMid(clef);
         const toks = e.notes.map((n, k) => { const orig = NWC.parsePos(NWC.list(it.f.Pos)[k] || '0'); let midi = n.midi - (+st.instr.Trans || 0) + semis; const pc = ((midi % 12) + 12) % 12;
           const natPc = [0, null, 2, null, 4, 5, null, 7, null, 9, null, 11];
@@ -235,5 +235,69 @@
     if (!ok) return false;
     this.commit(() => { while (out.length && out[out.length - 1].type === 'Bar' && !out[out.length - 1].f.Style && false) out.pop(); this.score.staves[this.staff].items = out; this.caret = Math.min(this.caret, out.length); });
     return true;
+  };
+
+  // ---- Beautify: make a score read like an engraved one (key + meter, spelling, whole-bar rests, bar lines, beams)
+  const isNote = it => it && (it.type === 'Note' || it.type === 'Chord'), isTimed = it => it && (it.type === 'Note' || it.type === 'Chord' || it.type === 'Rest' || it.type === 'RestChord');
+  const FIFTHS_OF_MAJOR = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5];   // major tonic pitch class -> sharps(+)/flats(-)
+  const KS_MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], KS_MIN = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+  const corr = (a, b) => { const n = a.length, ma = a.reduce((x, y) => x + y, 0) / n, mb = b.reduce((x, y) => x + y, 0) / n; let s = 0, da = 0, db = 0; for (let i = 0; i < n; i++) { s += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) ** 2; db += (b[i] - mb) ** 2; } return da && db ? s / Math.sqrt(da * db) : 0; };
+  function sigForFifths(f) { const s = ['F#', 'C#', 'G#', 'D#', 'A#', 'E#', 'B#'], b = ['Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb', 'Fb']; return f === 0 ? 'C' : f > 0 ? s.slice(0, f).join(',') : b.slice(0, -f).join(','); }
+  const TONIC_OF = { 0: 'C', 1: 'G', 2: 'D', 3: 'A', 4: 'E', 5: 'B', 6: 'F#', 7: 'C#', '-1': 'F', '-2': 'Bb', '-3': 'Eb', '-4': 'Ab', '-5': 'Db', '-6': 'Gb', '-7': 'Cb' };
+  const meterLen = sig => { const m = /^(\d+)\/(\d+)$/.exec(sig || ''); return m ? (+m[1]) * 4 / (+m[2]) : 4; };
+  P.beautify = function () {
+    const S = this.score.staves, rep = { key: '', meter: '', rests: 0, beams: 0 }, keep = this.staff, n0 = this.undo.length, snap0 = this.snapshot();
+    const sound = () => NWC.buildPlayback(this.score, { keepMuted: true }).events.map(e => e.staff + ':' + e.midi + ':' + Math.round(e.t * 1e4) + ':' + Math.round(e.len * 1e4)).sort().join('|');
+    const heard0 = sound();
+    const isPerc = st => st.items.some(it => it.type === 'Clef' && it.f.Type === 'Percussion');
+    const an = S.map(st => NWC.analyzeStaff(st));
+    const midiOf = S.map((st, i) => { const m = new Map(); an[i].els.forEach(e => { if (e.kind === 'chord' && !e.rest && e.notes && st.items[e.idx]) m.set(st.items[e.idx], e.notes.map(n => n.midi)); }); return m; });
+    // 1. key from the pitch content of all pitched staves (written pitch = sounding - transposition)
+    const hist = new Array(12).fill(0);
+    S.forEach((st, i) => { if (isPerc(st)) return; const tr = +st.instr.Trans || 0; an[i].els.forEach(e => { if (e.kind === 'chord' && !e.rest && e.notes && !(e.dur && e.dur.grace)) e.notes.forEach(n => { hist[(((n.midi - tr) % 12) + 12) % 12] += e.len || 1; }); }); });
+    let best = null; if (hist.some(x => x > 0)) for (let t = 0; t < 12; t++) { const rot = hist.map((_, k) => hist[(k + t) % 12]); [[KS_MAJ, 0], [KS_MIN, 1]].forEach(([prof, minor]) => { const c = corr(rot, prof); if (!best || c > best.c) best = { c, t, minor }; }); }
+    const inferred = best ? FIFTHS_OF_MAJOR[(best.t + (best.minor ? 3 : 0)) % 12] : 0;
+    // 2. meter: the common bar length of the file, else where the long notes fall
+    const lens = {}; an.forEach(a => { let last = null; a.els.forEach(e => { if (e.type !== 'Bar') return; if (last !== null && e.t - last > 0.4) { const k = Math.round((e.t - last) * 4) / 4; lens[k] = (lens[k] || 0) + 1; } last = e.t; }); });
+    let L = +(Object.entries(lens).sort((a, b) => b[1] - a[1])[0] || [0])[0];
+    const longest = an.reduce((m, a) => a.els.length > m.els.length ? a : m, an[0]);
+    if (!L || (Object.values(lens).reduce((x, y) => x + y, 0) < 2)) {
+      const sc = l => { let ok = 0, all = 0; longest.els.forEach(e => { if (e.kind === 'chord' && !e.rest && !(e.dur && e.dur.grace)) { all += e.len; if (Math.abs(e.t / l - Math.round(e.t / l)) < 1e-6) ok += e.len; } }); return all ? ok / all : 0; };
+      const s4 = sc(4), s3 = sc(3), s2 = sc(2); L = s3 > s4 + 0.1 && s3 >= s2 ? 3 : s2 > s4 + 0.1 ? 2 : 4;
+    }
+    let sig = ({ 4: '4/4', 3: '3/4', 2: '2/4', 1.5: '3/8', 2.5: '5/8', 5: '5/4', 3.5: '7/8', 6: '6/4', 7: '7/4', 1: '1/4' })[L] || '4/4';
+    if (sig === '3/4') { let dq = 0, q = 0; longest.els.forEach(e => { if (e.kind === 'chord' && !e.rest) { if (Math.abs(e.len - 1.5) < 1e-6) dq++; else if (Math.abs(e.len - 1) < 1e-6) q++; } }); if (dq > q * 1.5 && dq > 3) sig = '6/8'; }
+    const had = S.some(st => st.items.some(it => it.type === 'TimeSig'));
+    this.commit(() => {
+      S.forEach((st, si) => {
+        this.staff = si; let items = st.items; const perc = isPerc(st);
+        const fn = items.findIndex(it => isTimed(it)); const first = fn < 0 ? items.length : fn;
+        let lead = 0; items.slice(0, first).forEach((it, i) => { if (it.type === 'Clef' || it.type === 'Key' || it.type === 'TimeSig') lead = i + 1; });
+        const hasKey = items.slice(0, first).findIndex(it => it.type === 'Key'), hasTs = items.slice(0, first).findIndex(it => it.type === 'TimeSig');
+        if (!perc && best) {
+          const cur = hasKey >= 0 ? (items[hasKey].f.Signature || 'C') : 'C';
+          if (cur === 'C' && inferred !== 0) { const k = NWC.makeItem('|Key|Signature:' + sigForFifths(inferred) + '|Tonic:' + TONIC_OF[inferred]); if (hasKey >= 0) items[hasKey] = k; else { const ci = items.findIndex(it => it.type === 'Clef'); items.splice(ci + 1, 0, k); lead++; } rep.key = (best.minor ? ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'][best.t] + ' minor' : TONIC_OF[inferred] + ' major') + ' (' + (inferred > 0 ? inferred + '♯' : -inferred + '♭') + ')'; }
+        }
+        if (hasTs < 0 && !perc) { let at = 0; items.slice(0, first + 1).forEach((it, i) => { if (it.type === 'Clef' || it.type === 'Key') at = i + 1; }); items.splice(Math.min(at, items.length), 0, NWC.makeItem('|TimeSig|Signature:' + sig)); rep.meter = sig; }
+        else if (hasTs < 0) { items.splice(0, 0, NWC.makeItem('|TimeSig|Signature:' + sig)); }
+      });
+      // bar lines where there are none (also re-flows a staff to its time signature)
+      S.forEach((st, si) => { if (!st.items.some(it => it.type === 'Bar') && st.items.some(isTimed)) { this.staff = si; this.auditBars(); } });
+      // a bar of nothing but rests is one whole-bar rest
+      S.forEach((st, si) => {
+        const a = NWC.analyzeStaff(st), byIdx = new Map(a.els.map(e => [e.idx, e])); let bl = 4, from = 0; const out = []; let group = [];
+        const flush = (end) => { if (group.length > 1 || (group.length === 1 && false)) { const sum = group.reduce((x, i) => x + (byIdx.get(i).len || 0), 0); const slice = group.slice(); if (Math.abs(sum - bl) < 1e-6 && slice.every(i => st.items[i].type === 'Rest' && !(byIdx.get(i).dur && byIdx.get(i).dur.grace))) { out.push({ slice, keepFirst: slice[0] }); } } group = []; };
+        st.items.forEach((it, i) => { if (it.type === 'TimeSig') { bl = meterLen(it.f.Signature); flush(); } else if (it.type === 'Bar') flush(); else if (isTimed(it)) { if (it.type === 'Rest') group.push(i); else group = []; } });
+        flush();
+        out.reverse().forEach(o => { const r = NWC.rawFields(st.items[o.keepFirst].line); r.vals.Dur = 'Whole'; st.items[o.keepFirst] = NWC.makeItem(NWC.buildLine(r)); st.items.splice(o.slice[1], o.slice.length - 1); rep.rests++; });
+      });
+      // pitch spelling follows the key (sharps in sharp keys, flats in flat keys), accidentals only where needed
+      S.forEach((st, si) => { if (isPerc(st) || !st.items.some(isNote)) return; this.staff = si; this.transposeStaff(0, midiOf[si]); });
+      S.forEach((st, si) => { this.staff = si; const before = st.items.filter(it => /Beam/.test(it.f.Opts || '')).length; this.autoBeam(); rep.beams += st.items.filter(it => /Beam/.test(it.f.Opts || '')).length - before; });
+    });
+    const last = this.undo.pop(); this.undo.length = n0; this.undo.push(last);
+    if (sound() !== heard0) { this.restore(snap0); this.undo.pop(); this.redo = []; this.score.source = NWC.serialize(this.score); this.onChange(); return { refused: true }; }   // never alter the music: if playback would differ in any pitch, start or length, put everything back
+    this.staff = Math.min(keep, S.length - 1); this.caret = Math.min(this.caret, this.items().length); this.onChange();
+    return rep;
   };
 })(typeof self !== 'undefined' ? self : this);
