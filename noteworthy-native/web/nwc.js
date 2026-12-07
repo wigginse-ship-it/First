@@ -301,9 +301,9 @@
           for (const n of e.notes) {
             const nl = n.voice === 2 && e.dur2 ? e.dur2.len : len;
             const key = n.pos;   // a tie follows the staff position, not the pitch: the note it ties to keeps the tied note's accidental even after a barline
-            if (open[key] && open[key].tied) { open[key].len += nl; open[key].tied = n.tie || e.optTie; continue; }
+            if (open[key] && open[key].tied) { open[key].parts.push({ idx: e.idx, t: clock + e.t - baseT, len: nl }); open[key].len += nl; open[key].tied = n.tie || e.optTie; continue; }
             const ev = { t: clock + e.t - baseT, len: nl, staffMuted: mutedStaff, midi: n.midi, vel: e.velocity, staff: si, perc: e.perc, patch: e.patch, stac: e.dur.flags.has('Staccato'), acc: e.dur.flags.has('Accent'), src: e };
-            ev.tied = n.tie || e.optTie; events.push(ev); open[key] = ev;
+            ev.tied = n.tie || e.optTie; ev.parts = [{ idx: e.idx, t: ev.t, len: nl }]; events.push(ev); open[key] = ev;
           }
         }
         const lastEl = els[hi - 1];

@@ -14,3 +14,6 @@ console.log('ties ok:', tot, 'notes reproduced');
   const a = ev(['|Note|Dur:4th|Pos:#3^', '|Bar', '|Note|Dur:Half|Pos:3']), b = ev(['|Note|Dur:4th|Pos:#3', '|Bar', '|Note|Dur:Half|Pos:3']);
   if (a.length !== 1 || a[0][2] !== 3) throw new Error('accidental tie across a barline not merged: ' + JSON.stringify(a));
   if (b.length !== 2) throw new Error('untied notes must stay separate: ' + JSON.stringify(b)); console.log('tie across barline with accidental ok'); }
+// every notehead of a tied chain is highlighted for its own span: the parts of an event add up to its length
+{ const bad = pb.events.filter(e => !e.parts || Math.abs(e.parts.reduce((s, p) => s + p.len, 0) - e.len) > 1e-6 || Math.abs(e.parts[0].t - e.t) > 1e-6 || e.parts.some((p, i) => i && Math.abs(p.t - (e.parts[i - 1].t + e.parts[i - 1].len)) > 1e-6));
+  if (bad.length) throw new Error(bad.length + ' tied events have inconsistent highlight parts'); console.log('highlight parts ok'); }

@@ -36,7 +36,7 @@
       const st = staves[ev.staff];
       const start = t0 + s; let dur = Math.max(0.05, e - s); if (ev.stac) dur *= 0.5;
       if (!this.silent) this.note(ev, st, Math.max(start, ctx.currentTime), start + dur, this.dest(ev.staff, st));
-      this.timers.push({ at: s, rid: ev.staff + '_' + ev.src.idx, off: e });
+      (ev.parts || [{ idx: ev.src.idx, t: ev.t, len: ev.len }]).forEach(pt => this.timers.push({ at: this.toSec(pt.t), rid: ev.staff + '_' + pt.idx, off: this.toSec(pt.t + pt.len) }));   // a tied note sounds once but each notehead lights up while its own part is due
     }
     const total = this.duration();
     this.startedAt = t0; this.tick(); this.endAt = total;
