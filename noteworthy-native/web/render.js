@@ -304,8 +304,9 @@
               out.push(`<text x="${num(sl.x + 2)}" y="${num(yy)}" class="lbl">${/Released?/i.test(e.item.f.Style || '') ? '*' : 'Ped.'}</text>`);
             } else if (e.type === 'PerformanceStyle') {
               out.push(`<text x="${num(sl.x + 2)}" y="${num(yOf(top, +e.item.f.Pos || 8))}" class="lbl">${esc((e.item.f.Style || '').toLowerCase())}</text>`);
-            } else if (e.type === 'Instrument' && e.item.f.Name) {
-              out.push(`<text x="${num(sl.x + 2)}" y="${num(top - 22)}" class="lbl" style="font-style:italic">${esc(e.item.f.Name)}</text>`);
+            } else if (e.type === 'Instrument') {   // in-line instrument change: always labelled (its name, else the General MIDI name of the patch)
+              let inm = e.item.f.Name; if (!inm) { try { for (const g of ((typeof window !== 'undefined' && window.NWC_ITREES) || {})['General Midi'] || []) for (const x of g.i) if (+x[1] === +e.item.f.Patch) inm = x[0]; } catch (x) {} }
+              out.push(`<text x="${num(sl.x + 2)}" y="${num(top - 22)}" class="lbl" style="font-style:italic">${esc(inm || ('Patch ' + ((+e.item.f.Patch || 0) + 1)))}</text>`);
             } else if (e.type === 'Ending' && k === 0) {
               out.push(`<path d="M${num(mx + 2)},${num(top - 22)} v-9 h${num(mw - 6)}" class="ending"/><text x="${num(mx + 6)}" y="${num(top - 24)}" class="endn">${esc((e.item.f.Endings || '').split(',').join(', '))}.</text>`);
             }

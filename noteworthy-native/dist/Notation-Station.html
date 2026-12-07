@@ -1006,8 +1006,9 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
               out.push(`<text x="${num(sl.x + 2)}" y="${num(yy)}" class="lbl">${/Released?/i.test(e.item.f.Style || '') ? '*' : 'Ped.'}</text>`);
             } else if (e.type === 'PerformanceStyle') {
               out.push(`<text x="${num(sl.x + 2)}" y="${num(yOf(top, +e.item.f.Pos || 8))}" class="lbl">${esc((e.item.f.Style || '').toLowerCase())}</text>`);
-            } else if (e.type === 'Instrument' && e.item.f.Name) {
-              out.push(`<text x="${num(sl.x + 2)}" y="${num(top - 22)}" class="lbl" style="font-style:italic">${esc(e.item.f.Name)}</text>`);
+            } else if (e.type === 'Instrument') {   // in-line instrument change: always labelled (its name, else the General MIDI name of the patch)
+              let inm = e.item.f.Name; if (!inm) { try { for (const g of ((typeof window !== 'undefined' && window.NWC_ITREES) || {})['General Midi'] || []) for (const x of g.i) if (+x[1] === +e.item.f.Patch) inm = x[0]; } catch (x) {} }
+              out.push(`<text x="${num(sl.x + 2)}" y="${num(top - 22)}" class="lbl" style="font-style:italic">${esc(inm || ('Patch ' + ((+e.item.f.Patch || 0) + 1)))}</text>`);
             } else if (e.type === 'Ending' && k === 0) {
               out.push(`<path d="M${num(mx + 2)},${num(top - 22)} v-9 h${num(mw - 6)}" class="ending"/><text x="${num(mx + 6)}" y="${num(top - 24)}" class="endn">${esc((e.item.f.Endings || '').split(',').join(', '))}.</text>`);
             }
@@ -3123,12 +3124,18 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     menuItems: m => m.sub };
 
   // ================= mouse =================
+  function labelObj(el, cx, cy) {
+    const of = g0 => { for (let g = g0; g && g.getAttribute; g = g.parentNode) { const m = /(?:^|\s)e(\d+)_(\d+)(?:\s|$)/.exec(g.getAttribute('class') || ''); if (m) return { s: +m[1], i: +m[2] }; } return null; };
+    if (cx !== undefined) for (const t of $('page').querySelectorAll('svg text.lbl')) { const r = t.getBoundingClientRect(); if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) { const o = of(t); if (o) return o; } }   // a drawn name/label wins over the (oversized) glyph box of a neighbouring note or rest
+    return of(el);
+  }
   function svgPoint(ev) { const svg = $('page').querySelector('svg'); if (!svg) return null; const r = svg.getBoundingClientRect(), k = svgW / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }
   function lastMidi() { const st = ed.score.staves[ed.staff], el2 = NWC.analyzeStaff(st).els[ed.caret - 1]; return el2 && el2.kind === 'chord' && el2.notes.length ? el2.notes[el2.notes.length - 1].midi : null; }
   $('page').addEventListener('mousedown', ev => {
     try { window.focus(); } catch (e) {}   // an embedding frame must hold focus or Enter/arrow keys never arrive
     if (lastPtr === 'touch' || !doc || !layout || ev.button === 2) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (!hit) { ed.clearSel(); refresh(); return; }
-    ev.preventDefault(); const existing = ed.itemAt(layout, hit);
+    ev.preventDefault(); let existing = ed.itemAt(layout, hit);
+    const og = labelObj(ev.target, ev.clientX, ev.clientY); if (og) { hit.staff = og.s; existing = { i: og.i }; }   // pressing the drawn object itself (e.g. an in-line instrument name above a staff) selects that object, whichever staff the pointer is nearest to
     if (existing) { if (ev.shiftKey && ed.sel && ed.sel.staff === hit.staff) { ed.setSel(hit.staff, ed.sel.a, existing.i); ed.staff = hit.staff; ed.caret = existing.i + 1; ed.onChange(); } else { ed.staff = hit.staff; ed.setSel(hit.staff, existing.i, existing.i); ed.selAnchor = existing.i; ed.caret = existing.i + 1; ed.onChange(); dragStart(ev, existing.i, hit.staff, p.y); } return; }
     if (VIEW.viewer) return;
     { const hc = ed.headerCaretAt(layout, hit); if (hc !== null) { ed.staff = hit.staff; ed.sel = null; ed.caret = hc; ed.onChange(); return; } }
@@ -3141,7 +3148,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   $('page').addEventListener('mousemove', ev => { if (doc && layout && lastPtr !== 'touch') { const p0 = svgPoint(ev), h0 = p0 && ed.hit(layout, p0.x, p0.y); if (h0) keyHint(ed.midiAt(h0.staff, h0.pos)); } const g = $('ghost'); if (!g || !layout || !(IS_TOUCH || VIEW.clickPlace)) return; const p = svgPoint(ev); if (!p) return; const hit = ed.hit(layout, p.x, p.y); if (hit) { g.style.visibility = ed.headerCaretAt(layout, hit) !== null ? 'hidden' : ''; const y = hit.top + 16 - hit.pos * 4; g.setAttribute('cx', p.x); g.setAttribute('cy', y); g.setAttribute('transform', `rotate(-20 ${p.x} ${y})`); if (VIEW.clickPlace) ed.curPos = hit.pos; } });
   function showContext(cx, cy) {
     if (!doc || !layout) return; const p = svgPoint({ clientX: cx, clientY: cy }); if (!p) return; const hit = ed.hit(layout, p.x, p.y);
-    if (hit) { const ex = ed.itemAt(layout, hit, lastPtr === 'touch' ? 16 : 7); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }
+    if (hit) { const lo = labelObj(document.elementFromPoint(cx, cy), cx, cy); if (lo) hit.staff = lo.s; const ex = lo ? { i: lo.i } : ed.itemAt(layout, hit, lastPtr === 'touch' ? 16 : 7); if (ex && !(ed.selIdx() && ed.selIdx().includes(ex.i))) { ed.staff = hit.staff; ed.setSel(hit.staff, ex.i, ex.i); ed.caret = ex.i + 1; ed.onChange(); } else if (!ex && hit.staff !== ed.staff) { ed.staff = hit.staff; ed.onChange(); } }
     NWCUI.popup(ctxItems(), cx, cy, run, S);
   }
   $('page').addEventListener('contextmenu', ev => { ev.preventDefault(); if (lastPtr === 'touch') return; showContext(ev.clientX, ev.clientY); });
