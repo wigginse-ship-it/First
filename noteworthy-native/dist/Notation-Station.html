@@ -2292,17 +2292,23 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
         const name = (tr.name || 'Track ' + (ti + 1)) + (Object.keys(byCh).length > 1 ? ' ch' + (ch + 1) : '');
         const head = ['|AddStaff|Name:"' + name.replace(/"/g, '') + '"|Group:"Standard"', '|StaffProperties|EndingBar:Section Close|Visible:Y|BoundaryTop:12|BoundaryBottom:12|Lines:5|Color:Default', '|StaffProperties|Muted:N|Volume:127|StereoPan:64|Device:0|Channel:' + (ch + 1), '|StaffInstrument|Patch:' + (tr.programs[ch] || 0) + '|Trans:0|DynVel:10,30,45,60,75,92,108,127'];
         const items = ['|Clef|Type:' + clef, '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:' + ts.n + '/' + ts.d]; if (staves.length === 0) items.push('|Tempo|Tempo:' + bpm + '|Pos:8');
-        // group onsets into chords; each chord lasts until next onset (or its own end if sooner and followed by silence)
-        const groups = []; for (const n of ns) { const g = groups[groups.length - 1]; if (g && g.on === n.on) { g.notes.push(n); g.off = Math.min(g.off, n.off); } else groups.push({ on: n.on, off: n.off, notes: [n] }); }
-        let t = 0, barPos = 0; const emit = (kind, units, notes, tieNext) => {
+        // Cut the time line wherever any note starts or stops. Each slice becomes one chord of every note sounding through it; a note that goes on into the next slice is
+        // tied to it, so a held note under moving notes becomes a real tie (and a silent slice a rest), as in the original notation.
+        let t = 0, barPos = 0; const emit = (kind, units, notes) => {
           while (units > 0) { const room = unitsPerBar - barPos; const take = Math.min(units, room); const parts = splitUnits(take);
-            parts.forEach((u, k) => { const last = k === parts.length - 1 && take === units; const tied = !last || tieNext; const d = durText(u);
+            parts.forEach((u, k) => { const last = k === parts.length - 1 && take === units; const d = durText(u);
               if (kind === 'rest') items.push('|Rest|Dur:' + d);
-              else { const pos = notes.map(nn => { const p = posOf(nn.midi, clef); return p.acc + p.pos + (tied ? '^' : ''); }); items.push('|' + (pos.length > 1 ? 'Chord' : 'Note') + '|Dur:' + d + '|Pos:' + pos.join(',')); } });
+              else { const pos = notes.map(nn => { const p = posOf(nn.midi, clef); return p.acc + p.pos + ((!last || nn.tie) ? '^' : ''); }); items.push('|' + (pos.length > 1 ? 'Chord' : 'Note') + '|Dur:' + d + '|Pos:' + pos.join(',')); } });
             units -= take; barPos += take; if (barPos >= unitsPerBar) { items.push('|Bar'); barPos = 0; } }
         };
-        groups.forEach((g, i) => { const next = groups[i + 1]; const end = Math.min(g.off, next ? next.on : g.off); if (g.on > t) { emit('rest', g.on - t); t = g.on; } else if (g.on < t) return;
-          const len = Math.max(1, (next && g.off > next.on ? next.on : g.off) - g.on); emit('note', len, g.notes, false); t = g.on + len; });
+        const cuts = [...new Set(ns.flatMap(n => [n.on, n.off]))].sort((a, b) => a - b);
+        for (let c = 0; c + 1 < cuts.length; c++) {
+          const a = cuts[c], z = cuts[c + 1]; if (a > t) { emit('rest', a - t); t = a; }
+          const sounding = ns.filter(n => n.on <= a && n.off >= z);
+          if (!sounding.length) { emit('rest', z - a); t = z; continue; }
+          const seen = new Set(), notes = []; for (const n of sounding.slice().sort((x, y) => x.midi - y.midi || y.on - x.on)) if (!seen.has(n.midi)) { seen.add(n.midi); notes.push({ midi: n.midi, tie: n.off > z }); }
+          emit('note', z - a, notes); t = z;
+        }
         if (barPos > 0) { /* pad final bar with rest */ emit('rest', unitsPerBar - barPos); } else if (items[items.length - 1] === '|Bar') items.pop();
         staves.push({ head, items });
       }
