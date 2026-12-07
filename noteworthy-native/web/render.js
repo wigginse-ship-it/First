@@ -309,12 +309,13 @@
               const lab = (inm || 'Patch') + ' [#' + String((+e.item.f.Patch || 0) + 1).padStart(3, '0') + ']', tw = lab.length * 5.4;
               // sits just under the staff; steps right past any low notes / dynamics that would collide with it
               const obs = []; for (const q of M.els) { if (q.hidden) continue; const qs = slotAt(q.t - M.startT);
-                if (q.kind === 'chord' && !q.rest && q.notes.length && Math.min(...q.notes.map(n => n.pos)) <= -3) obs.push([qs.noteX - 4, qs.noteX + 16]);
+                if (q.kind === 'chord' && !q.rest && q.notes.length) { const lo = Math.min(...q.notes.map(n => n.pos)), reach = lo >= 0 && q.dur.base !== 'Whole' ? lo - 7 : lo; if (reach <= -3) obs.push([qs.noteX - 4, qs.noteX + 16]); }   // heads below the staff, or a down-stem hanging below it
                 else if (q.type === 'Dynamic' && q.pos <= -5) obs.push([qs.x, qs.x + 26]); }
               const clear = (a, b) => !obs.some(o => a < o[1] && b > o[0]);
               let lx = sl.x + 2, anchor = 'start';
               if (!(clear(lx, lx + tw) && lx + tw <= mx + mw - 2)) {   // not enough clear room starting here: end the label at the change instead (it usually closes a measure), else step right past the obstacles
                 if (clear(sl.x - tw - 2, sl.x) && sl.x - tw >= mx) { lx = sl.x; anchor = 'end'; }
+                else if (mx + mw - 2 - tw >= x0 + 4 && clear(mx + mw - 2 - tw, mx + mw - 2)) { lx = mx + mw - 2 - tw; }   // too tight for the label to start at the change: run it back from the bar line (below the staff it can pass under the clef/time signature)
                 else { for (let g = 0; g < 40; g++) { const hit = obs.find(o => lx < o[1] && lx + tw > o[0]); if (!hit) break; lx = hit[1] + 2; } if (lx + tw > mx + mw) lx = sl.x + 2; }
               }
               out.push(`<text x="${num(lx)}" y="${num(top + 46)}" class="lbl" text-anchor="${anchor}" style="font-style:italic">${esc(lab)}</text>`);

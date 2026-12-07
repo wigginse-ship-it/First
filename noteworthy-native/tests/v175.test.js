@@ -29,3 +29,12 @@ const smf = Buffer.from((MIDI || require('../web/midi.js').NWCMidi).exportMidi(s
 const pcs = []; for (let k = 14; k < smf.length - 1; k++) if (smf[k] >= 0xC0 && smf[k] <= 0xCF && smf[k + 1] < 128) pcs.push('ch' + ((smf[k] & 15) + 1) + '=#' + (smf[k + 1] + 1));
 if (!pcs.includes('ch3=#50') || !pcs.includes('ch4=#50')) throw new Error('in-line instrument change missing in MIDI: ' + pcs.join(' '));
 console.log('midi program changes ok');
+// NoteWorthy 1.70 (0x0146): all 12 fonts are stored, so the staff count and notes must come out right
+{
+  const raw2 = fs.readFileSync(path.join(__dirname, 'fixtures', 'dragon2.nwc'));
+  const t2 = NWCBin.binaryToText(new Uint8Array(zlib.inflateSync(raw2.subarray(6)))), L2 = t2.split('\r\n');
+  const st2 = L2.filter(l => l.startsWith('|AddStaff|')).length, n2 = L2.filter(l => /^\|(Note|Chord)\|/.test(l)).length;
+  if (st2 !== 3 || n2 < 50) throw new Error('1.70 file: ' + st2 + ' staves, ' + n2 + ' notes');
+  if ((t2.match(/\|Instrument\|Patch:6\|/g) || []).length !== 3) throw new Error('1.70 in-line instruments missing');
+  console.log('v1.70 open ok', st2, 'staves', n2, 'notes');
+}

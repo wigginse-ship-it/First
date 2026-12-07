@@ -147,7 +147,7 @@
     const bitmap = []; if (ver > V.V130) { for (let i = 0; i < 32; i++) bitmap.push(r.u8()); r.skip(1); }
     if (ver >= V.V200) { if (r.peek() >= 0x41) r.str(); else if (r.peek() === 0) r.p++; }
     const staffSize = r.i16();
-    const nFonts = ver <= V.V130 ? 0 : ver <= V.V170 ? 10 : 12;
+    const nFonts = ver <= V.V130 ? 0 : ver < V.V170 ? 10 : 12;   // a real 1.70 file carries all 12
     const fonts = [];
     for (let i = 0; i < nFonts; i++) { const name = r.str(), style = r.u8(), size = r.u8(); r.skip(2); fonts.push({ name, style, size }); }
     r.skip(1 + 1 + 2); if (ver >= V.V205) r.skip(14);
