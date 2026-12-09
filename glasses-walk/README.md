@@ -35,13 +35,20 @@ Real mode (no `?demo`) needs location permission and an HTTPS origin.
 - **Accuracy-aware:** rerouting and "head back to the route" thresholds widen when GPS is poor; the accuracy circle is drawn on the ground; the footer shows `GPS ±N ft`; turn prompts come earlier when you walk faster or the fix is poor.
 - **Fast start:** asks for a quick coarse fix (cached / Wi-Fi / cell) *and* precise GPS at the same time, so something shows within about a second and sharpens to full accuracy when the satellites lock; remembers your last area for search; loads a small patch of map first, then the full area. The start screen shows live status ("Finding you… 4 s"), then a green "Location found ✓ ±26 ft" (and a toast, and "GPS locked" when a rough fix sharpens).
 
+## When the phone sleeps
+The glasses get their position from the phone, so a sleeping phone can stop the stream. The app copes in three steps:
+1. If no fix arrives for 3 s it asks for one directly (one-shot requests keep working far more often than the stream) every ~2.5 s.
+2. If nothing arrives for 12 s it starts the stream over.
+3. While walking on a route with no fixes at all it keeps you moving **along the route at your last steady speed** (like car navigation in a tunnel): marked "GPS lost · estimating", fading out between 30 s and 90 s, and gliding back to the real position when fixes return. Preloaded map areas keep the scene complete.
+It can't wake the phone or change what the Meta AI app does in the background; set that app's location to Always and its battery use to unrestricted (see earlier notes).
+
 ## Head direction (turn right → the route slides left)
 The drawing is correct for a standard compass: your heading counts clockwise, so turning your head right makes the route slide left toward the middle of your view. Glasses sensors can differ, so the **Direction** screen (toolbar → Direction) has:
 - **Check: turn my head right** — a 6-second guided test. If the sensor reading goes the wrong way the app flips it for you ("It was reversed. Fixed.") and remembers the setting.
 - **Turn direction: normal / flipped** — the same switch by hand.
 - **Align: I'm looking along the route** — if the view is rotated off (a relative-only sensor with no north, or a miscalibrated compass), look straight along the route and tap it.
 - A live readout of what the sensor reports: compass (absolute) vs relative-only, raw angle, view heading, aligned or not.
-Also automatic: while you walk, your direction of travel aligns a relative-only sensor and nudges a compass (slowly, and ignoring sideways glances).
+Calibration is automatic: while you walk steadily the app compares your direction of travel (along the street when you are on the route) with where the sensor says you face, keeps 14 s of samples, and takes a robust average that ignores glances and noise. In simulation a sensor that is 25° off settles to within ±3–4° in about 8 s. Standing still holds the value; a real compass remembers it for next launch. The Direction screen shows how confident it is.
 
 ## Is everything good? (status row)
 A row at the bottom of every screen shows two dots, so you never have to guess:
