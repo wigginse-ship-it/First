@@ -394,7 +394,11 @@ const MAT_COL = { goo: ['#D88AAE', '#F0C8D8', '#FFF4E8'], fur: ['#B86A3E', '#E8C
 const MAT_SFX = { goo: 'hit-goo', fur: 'hit-flesh', spark: 'hit-crystal', rock: 'hit-flesh', metal: 'hit-metal', crystal: 'hit-crystal', flesh: 'hit-flesh' };
 // a lord made a little gentler (data.js ease: wind, a longer wind-up; hurt, softer blows on him; taken, harder blows on
 // it; cd, longer rests; c0, only on the first walk of the road)
-const bossEase = (e) => { const z = e && e.boss && e.def && e.def.ease; return z && (!z.c0 || !(save.cycle | 0)) ? z : null; };
+// on the first walk of the road every lord is a little gentler again, on top of its own easing
+const BOSS_EASE_C0 = { wind: 1.12, hurt: .85, taken: 1.12, cd: 1.15 }, BEZ = new Map();
+const bossEase = (e) => { if (!e || !e.boss || !e.def) return null; const z0 = e.def.ease, z = z0 && (!z0.c0 || !(save.cycle | 0)) ? z0 : null;
+  if (save.cycle | 0) return z; if (!z) return BOSS_EASE_C0;
+  let c = BEZ.get(z); if (!c) { c = { wind: (z.wind || 1) * BOSS_EASE_C0.wind, hurt: (z.hurt || 1) * BOSS_EASE_C0.hurt, taken: (z.taken || 1) * BOSS_EASE_C0.taken, cd: (z.cd || 1) * BOSS_EASE_C0.cd }; BEZ.set(z, c); } return c; };
 function hurtEnemy(e, dmg, dir, m, crit) {
   { const z = bossEase(e); if (z && z.taken && dmg > 0) dmg = Math.round(dmg * z.taken); }
   const pw = m.power || 0;
