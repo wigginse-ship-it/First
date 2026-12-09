@@ -3,6 +3,11 @@
 A heads-up walking navigator: search an address, then watch the street grid turn as you turn.
 Static HTML/JS, no build step, no API keys — it is designed to ship as a **Meta Ray-Ban Display Web App**.
 
+## Look: clean (default) or detailed
+The default **clean** look follows the idea of a car's driving display: a dark calm world, a few soft greys, solid buildings with no outlines, things fading out about 100 m ahead, and one bright blue route ribbon. Toolbar → **Look** switches to the older **detailed** look (outlines, centre lines, longer view).
+
+**Sidewalks:** you walk on sidewalks, so streets are drawn with a light sidewalk strip along each side, and the street surface cuts across them at junctions. Sidewalks come from OpenStreetMap's tags when they exist (`sidewalk=both/left/right/no/separate`, mapped sidewalk ways, crossings drawn as light bars across the street); an ordinary street with no tag is assumed to have one on both sides. The **route** is drawn on the sidewalk side (right by default, since the route data follows the street's centre line), easing onto and off it; Direction → *Route drawn on* switches left / street centre. Your progress is still tracked on the street itself.
+
 ## Views (tap / Enter cycles; long-press or `T` shows the toolbar)
 
 | View | What you see |
