@@ -94,4 +94,21 @@ assert(Math.abs(N.lerpAngle(350, 10, 0.5) - 0) < 1e-9 || Math.abs(N.lerpAngle(35
 // ---- head turns: heading counts clockwise, so turning your head RIGHT must slide the route LEFT of centre
 for (const h of [10, 45, 90]) { const f = N.toForward(0, 50, h); assert(f.x < 0, `route ahead should move left when heading goes to ${h}`); }
 for (const h of [350, 315, 270]) { const f = N.toForward(0, 50, h); assert(f.x > 0, `route ahead should move right when heading goes to ${h}`); }
+
+// ---- head calibration: robust offset from noisy walking samples with glances
+{
+  let seed = 21; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  for (const bias of [25, -40, 175, 350]) { // true offset (degrees), including wrap-around cases
+    const samples = [];
+    for (let i = 0; i < 60; i++) samples.push(i % 5 === 0 ? bias + (rnd() < 0.5 ? -1 : 1) * (45 + rnd() * 50) : bias + 8 * gauss()); // 20% of samples are glances 45-95 deg off
+    const r = N.robustOffset(samples.map((a) => (a + 360) % 360));
+    assert(r, 'estimate exists'); const err = Math.abs(N.angleDiff(bias, r.off));
+    assert(err < 5, `offset ${bias}: estimate ${r.off.toFixed(1)} is ${err.toFixed(1)} deg off`);
+    assert(r.spread < 14 && r.n >= 40, 'inlier statistics');
+  }
+  assert.strictEqual(N.robustOffset([0, 120, 240, 60, 300, 180]), null, 'no consistent answer -> null, not a guess');
+  assert.strictEqual(N.robustOffset([10, 12]), null, 'too few samples');
+  console.log('  head calibration: bias recovered within 5 deg through 20% glances (4 cases, incl. wrap-around)');
+}
 console.log('all nav tests passed');

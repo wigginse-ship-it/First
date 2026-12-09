@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const N = window.Nav;
-  const BUILD = '11-29.9'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
+  const BUILD = '12-08.1'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
   const params = new URLSearchParams(location.search);
   const DEMO = params.has('demo');
   const UNITS = params.get('units') || (/^en-(US|LR|MM)/i.test(navigator.language || '') ? 'imperial' : 'metric');
@@ -20,7 +20,7 @@
     heading: 0, headingInit: false,
     view: params.get('view') && VIEWS.includes(params.get('view')) ? params.get('view') : 'chase',
     zoom: params.has('zoom') ? clamp(+params.get('zoom') || 0, 0, 3) : 1,
-    ways: [], buildings: [], land: [], ground: params.get('ground') !== '0', destExtra: [], flip: false, cOff: 0, cRaw: null, cKind: null, cAligned: false, dirCheck: null, found: false, lastAcc: 0, verified: false, verifiedOnce: false, readyShown: false, mapTotal: 0, mapHave: 0, mapErr: '', mapBusy: false, mapMissing: 0, pre: null, viewCell: '',
+    ways: [], buildings: [], land: [], ground: params.get('ground') !== '0', destExtra: [], recoverUntil: 0, estimating: false, ghost: null, lastSpeed: 0, alongAtFix: 0, polls: 0, cSamples: [], cHist: [], cLastSample: 0, cLastUpdate: 0, cConf: null, flip: false, cOff: 0, cRaw: null, cKind: null, cAligned: false, dirCheck: null, found: false, lastAcc: 0, verified: false, verifiedOnce: false, readyShown: false, mapTotal: 0, mapHave: 0, mapErr: '', mapBusy: false, mapMissing: 0, pre: null, viewCell: '',
     route: null, dest: null, snapSeg: 0, snap: null, prog: null, offCount: 0, spoken: -1,
     q: params.has('q') ? clamp(+params.get('q') || 0, 0, 2) : 2, qForced: params.has('q'), ms: 0, fps: 0, est: null,
     permState: '', lastErr: '', fixCount: 0, hint: null, geoStart: performance.now(), manual: false, geoErr: '', pendingDest: null, muted: false, toast: '', toastUntil: 0, sim: null, lastFix: 0,
@@ -75,12 +75,13 @@
     const xy = S.proj.toXY(lat, lon), t = performance.now() / 1000, first = !E.init;
     if (manual || (wasManual && !manual)) E.reset(xy, acc || 30, t); else E.update(xy, acc, speed, heading, t);
     if (!manual && acc < 100) rememberHere(lat, lon);
+    if (S.lastFix && performance.now() - S.lastFix > 4000) S.recoverUntil = performance.now() + 2500; // back from an outage: glide to the real position
     S.lastFix = performance.now();
     const e = E.at(t), ll = S.proj.toLL(e.x, e.y);
     if (!S.pos) S.pos = { x: e.x, y: e.y };
     Object.assign(S.pos, { lat: ll.lat, lon: ll.lon, acc: acc || 0 });
     if (manual || first) { S.pos.x = e.x; S.pos.y = e.y; } // jump, don't glide
-    S.est = { x: e.x, y: e.y };
+    S.est = { x: e.x, y: e.y }; S.ghost = null; // a real fix ends any estimate
     if (!manual) { // tell the person it worked, and again when a rough fix sharpens into real GPS
       const a = acc || 0, fmt = UNITS === 'metric' ? Math.round(a) + ' m' : Math.round(a * 3.28084) + ' ft';
       if (!S.found) { S.found = true; if (a > 50) toast(`Rough location (±${fmt}) · sharpening…`, 3500); }
@@ -142,7 +143,14 @@
       if (e.code === 1) S.geoErr = 'Location permission denied';
     };
     // 1) the proven request
-    geoIds.push(geo.watchPosition(mkOk('hi', true), bad('GPS'), { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }));
+    const HI = { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 };
+    geoIds.push(geo.watchPosition(mkOk('hi', true), bad('GPS'), HI));
+    // The phone may stop streaming (it sleeps, the Meta app goes to the background). One-shot requests keep working far more
+    // often, so locationWatchdog() uses these to keep fixes coming, and re-arms the stream if it stays silent.
+    S.geoHooks = {
+      poll: () => geo.getCurrentPosition(mkOk('poll', true), bad('poll'), { enableHighAccuracy: true, maximumAge: 1000, timeout: 8000 }),
+      rearm: () => { try { geo.clearWatch(geoIds[0]); } catch (e) { /* ignore */ } geoIds[0] = geo.watchPosition(mkOk('hi', true), bad('GPS'), HI); },
+    };
     // 2) nothing yet: ask for whatever the phone already knows (any age), then a coarse Wi-Fi/cell watch
     later(2500, () => geo.getCurrentPosition(mkOk('cached', false), bad('cached'), { enableHighAccuracy: false, maximumAge: Infinity, timeout: 8000 }));
     later(9000, () => { loId = geo.watchPosition(mkOk('lo', false), bad('network'), { enableHighAccuracy: false, maximumAge: 30000, timeout: 30000 }); geoIds.push(loId); });
@@ -159,13 +167,21 @@
       }).catch(() => {});
     }
   }
+  let lastPoll = 0, lastRearm = 0;
+  function locationWatchdog(now) { // fixes stopped coming? ask again by hand, and if that does not help, start the stream over
+    if (S.sim || DEMO || S.manual || !S.pos || !S.geoHooks) return;
+    const age = now - S.lastFix;
+    if (age > 3000 && now - lastPoll > 2500) { lastPoll = now; S.polls++; try { S.geoHooks.poll(); } catch (e) { /* ignore */ } }
+    if (age > 12000 && now - lastRearm > 20000) { lastRearm = now; try { S.geoHooks.rearm(); } catch (e) { /* ignore */ } }
+  }
   // Head direction. Three things can differ between devices: (1) which way the angle counts (the glasses may turn
   // out reversed), (2) whether it is a real compass (absolute) or only relative to where it started, (3) a constant
   // offset. S.flip fixes (1), S.cOff (alignment) fixes (2) and (3): true heading = sensor + offset.
   function setFlip(v) {
     S.flip = !!v; try { localStorage.setItem('walk.flip', v ? '1' : '0'); } catch (e) { /* private mode */ }
-    S.cRaw = null; S.compass = null; if (S.cKind === 'abs') { S.cOff = 0; S.cAligned = true; } else S.cAligned = false;
+    S.cRaw = null; S.compass = null; S.cSamples.length = 0; S.cConf = null; if (S.cKind === 'abs') { S.cOff = loadSavedOff(); S.cAligned = true; } else S.cAligned = false;
   }
+  function loadSavedOff() { try { const v = parseFloat(localStorage.getItem('walk.cOff.' + (S.flip ? '1' : '0'))); return isNaN(v) ? 0 : (v + 360) % 360; } catch (e) { return 0; } }
   function startCompass() {
     // These glasses turn the view the wrong way round with the standard mapping, so reversed is the default. A choice made
     // on the Direction screen is saved and always wins.
@@ -177,7 +193,7 @@
       if (h === null) return;
       const first = S.cKind === null; // the very first orientation reading
       if (kind === 'rel' && S.cKind === 'abs') return; // a real compass wins over a relative one
-      if (kind === 'abs' && S.cKind !== 'abs') { S.cKind = 'abs'; S.cOff = 0; S.cAligned = true; S.cRaw = null; }
+      if (kind === 'abs' && S.cKind !== 'abs') { S.cKind = 'abs'; S.cOff = loadSavedOff(); S.cAligned = true; S.cRaw = null; }
       if (S.cKind === null) { S.cKind = kind; S.cAligned = kind === 'abs'; }
       if (first) try { if (S.flip && localStorage.getItem('walk.flip') === null && localStorage.getItem('walk.flipNote') === null) { toast('Head turns are reversed for these glasses. Change it in Direction.', 5000); localStorage.setItem('walk.flipNote', '1'); } } catch (e) { /* ignore */ }
       if (S.flip) h = (360 - h) % 360;
@@ -505,7 +521,7 @@
     if (!S.route || !S.est) return;
     const sn = N.snap(S.route.pts, S.route.cum, S.est, Math.max(0, S.snapSeg - 2), 60);
     if (!sn) return;
-    S.snap = sn; S.snapSeg = sn.seg;
+    S.snap = sn; S.snapSeg = sn.seg; if (isFix) S.alongAtFix = sn.along;
     S.prog = N.progress(S.route, sn.along);
     const acc = (S.pos && S.pos.acc) || 0, far = Math.max(40, 3 * acc); // poor GPS must not trigger a reroute
     if (isFix && !S.sim) {
@@ -528,7 +544,7 @@
     if (S.sim || DEMO) out.gps = { c: G, t: 'GPS demo', ok: true };
     else if (S.manual && S.pos) out.gps = { c: B, t: 'Location set by you', ok: true };
     else if (!S.pos) out.gps = S.geoErr ? { c: R, t: /denied/.test(S.geoErr) ? 'GPS denied' : /timed/.test(S.geoErr) ? 'GPS timed out' : 'GPS unavailable' } : { c: A, t: `Locating… ${Math.round((now - S.geoStart) / 1000)} s${S.hint ? ' · last area' : ''}` };
-    else if (now - S.lastFix > 8000) out.gps = { c: R, t: 'GPS lost' };
+    else if (now - S.lastFix > 8000) out.gps = S.estimating ? { c: A, t: 'GPS lost · estimating' } : { c: R, t: 'GPS lost' };
     else if (!S.verified) out.gps = { c: A, t: `GPS rough ±${fmtAcc(S.pos.acc || 0)}` };
     else out.gps = { c: G, t: `GPS ✓ ±${fmtAcc(S.pos.acc || 0)}`, ok: true };
     if (DEMO) out.map = { c: G, t: 'Map demo', ok: true };
@@ -545,33 +561,66 @@
     // verified = a recent, accurate, live fix. Hysteresis stops it flapping around the threshold.
     const v = !S.manual && (S.verified ? age < 8000 && a <= 80 : age < 6000 && a <= 50);
     if (v && !S.verified) toast(S.verifiedOnce ? `GPS back ✓ ±${fmtAcc(a)}` : `Location verified ✓ ±${fmtAcc(a)}`, 3500), (S.verifiedOnce = true);
-    else if (!v && S.verified) toast('GPS signal lost', 3000);
+    else if (!v && S.verified) toast('GPS signal lost. Is the phone asleep?', 3500);
     S.verified = v;
     const st = statusInfo(now);
     if (st.allGood && !S.readyShown) { S.readyShown = true; toast('All set ✓ location verified · map ready', 4000); }
     if (!st.allGood && S.readyShown && !st.gps.ok) S.readyShown = false; // announce again after a loss
   }
-  // While you walk, your direction of travel tells us which way the head sensor points: use it to align a relative
-  // sensor the first time, then nudge slowly (compass drift, magnetic declination). Ignored when you glance sideways.
+  // Head calibration. While you walk straight you are almost always looking where you are going, so (course - sensor)
+  // is the sensor's offset. We sample it ~5x a second only while your course is steady (along the street when you are
+  // on the route, else your GPS course), keep 14 s of samples, and take a robust average that ignores glances and
+  // magnetic noise (see Nav.robustOffset). Standing still the offset is simply held.
+  const savedOffKey = () => 'walk.cOff.' + (S.flip ? '1' : '0');
   function calibrateCompass(now, dt) {
-    const e = E.at(now / 1000); if (!e || e.speed < 1.0 || S.cRaw === null) return;
-    const course = N.bearing(e.vx, e.vy);
-    if (!S.cAligned) { S.cOff = (course - S.cRaw + 360) % 360; S.cAligned = true; S.compass = (S.cRaw + S.cOff + 360) % 360; return; }
-    const d = N.angleDiff((S.cRaw + S.cOff + 360) % 360, course);
-    if (Math.abs(d) < 45) {
-      S.cOff = (S.cOff + d * Math.min(1, dt * 0.15) + 360) % 360;
-      if (S.cKind === 'abs') { const o = Math.max(-40, Math.min(40, N.angleDiff(0, S.cOff))); S.cOff = (o + 360) % 360; } // a real compass is only nudged
-      S.compass = (S.cRaw + S.cOff + 360) % 360;
+    const e = E.at(now / 1000);
+    if (!e || e.speed < 1.0 || S.cRaw === null) { S.cHist.length = 0; return; }
+    let course = N.bearing(e.vx, e.vy);
+    if (S.route && S.snap && S.snap.dist <= snapTol()) { const p = S.route.pts, i = S.snap.seg; course = N.bearing(p[i + 1].x - p[i].x, p[i + 1].y - p[i].y); }
+    S.cHist.push({ t: now, c: course }); while (S.cHist.length && now - S.cHist[0].t > 3000) S.cHist.shift();
+    if (S.cHist.length < 8 || S.cHist.some((h) => Math.abs(N.angleDiff(course, h.c)) > 20)) return; // course not steady (a corner, a swerve)
+    if (now - S.cLastSample < 200) return; S.cLastSample = now;
+    S.cSamples.push({ t: now, off: (N.angleDiff(S.cRaw, course) + 360) % 360 }); while (S.cSamples.length && now - S.cSamples[0].t > 14000) S.cSamples.shift();
+    if (now - S.cLastUpdate < 1000) return; S.cLastUpdate = now;
+    const est = N.robustOffset(S.cSamples.map((x) => x.off)); if (!est) return;
+    S.cConf = { spread: est.spread, n: est.n, t: now };
+    if (!S.cAligned) { if (est.n < 8) return; S.cOff = est.off; S.cAligned = true; }
+    else { // move toward the estimate: faster when many samples agree closely, slower otherwise
+      const rate = est.n >= 30 && est.spread < 12 ? 0.5 : est.n >= 12 ? 0.2 : 0.08;
+      S.cOff = (S.cOff + N.angleDiff(S.cOff, est.off) * rate + 720) % 360;
     }
+    S.compass = (S.cRaw + S.cOff + 360) % 360;
+    if (S.cKind === 'abs' && est.n >= 30 && est.spread < 12) { try { localStorage.setItem(savedOffKey(), String(Math.round(S.cOff * 10) / 10)); } catch (e) { /* ignore */ } } // a real compass keeps its bias between launches
   }
   // Every frame: dead-reckon from the filter, glide the dot toward it, and lock to the street when you're on it.
+  // Position on the route `a` metres from its start.
+  function routePointAt(r, a) {
+    const aa = clamp(a, 0, r.total); let j = 0; while (j < r.pts.length - 2 && r.cum[j + 1] < aa) j++;
+    const A = r.pts[j], B = r.pts[Math.min(j + 1, r.pts.length - 1)], len = r.cum[Math.min(j + 1, r.cum.length - 1)] - r.cum[j] || 1, t = clamp((aa - r.cum[j]) / len, 0, 1);
+    return { x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t };
+  }
+  // GPS gone (phone asleep, tunnel of buildings)? Like car navigation in a tunnel: keep going along the route at the last
+  // steady speed, fading out between 30 s and 90 s, and snap back softly when real fixes return. Only while walking on a route.
+  function routeGhost(now, age) {
+    const v0 = S.lastSpeed; if (!(v0 >= 0.8)) return null;
+    const secs = age / 1000, fade = secs < 30 ? 1 : Math.max(0, 1 - (secs - 30) / 60); if (fade <= 0) return null;
+    if (!S.ghost) S.ghost = { along: S.alongAtFix + v0 * secs, t: now };
+    else S.ghost.along = Math.min(S.route.total, S.ghost.along + v0 * fade * ((now - S.ghost.t) / 1000));
+    S.ghost.t = now; return routePointAt(S.route, S.ghost.along);
+  }
   function updatePose(now, dt) {
     const e = E.at(now / 1000); if (!e || !S.pos) return;
-    S.est = { x: e.x, y: e.y };
+    const age = now - S.lastFix;
+    if (age < 1500) S.lastSpeed = e.speed;
+    let ex = e.x, ey = e.y, ghost = null;
+    if (age > 4000 && S.route && S.snap && !S.manual && !S.sim) ghost = routeGhost(now, age);
+    if (ghost) { ex = ghost.x; ey = ghost.y; }
+    S.estimating = !!ghost;
+    S.est = { x: ex, y: ey };
     updateProgress(false);
-    let tx = e.x, ty = e.y;
-    if (S.route && S.snap && S.snap.dist <= snapTol()) { tx += (S.snap.x - e.x) * 0.85; ty += (S.snap.y - e.y) * 0.85; }
-    const a = 1 - Math.exp(-dt / 0.07);
+    let tx = ex, ty = ey;
+    if (S.route && S.snap && S.snap.dist <= snapTol()) { tx += (S.snap.x - ex) * 0.85; ty += (S.snap.y - ey) * 0.85; }
+    const a = 1 - Math.exp(-dt / (age < 1500 && S.recoverUntil > now ? 0.6 : 0.07)); // ease back gently after an outage
     S.pos.x += (tx - S.pos.x) * a; S.pos.y += (ty - S.pos.y) * a;
   }
   function speak(t) {
@@ -1031,7 +1080,7 @@
       text(S.ways.length ? 'Part of the map is missing' : 'Streets not loaded yet', 12 * K, H - 98 * K, 15 * K, '#ffb36b', 'left', W - 24 * K);
       text(S.mapErr, 12 * K, H - 80 * K, 13 * K, '#8fb0bb', 'left', W - 24 * K);
     }
-    if (params.has('debug')) text(`${S.fps.toFixed(0)} fps · ${S.ms.toFixed(1)} ms · q${S.q}`, 12 * K, 150 * K, 16 * K, '#ffd650');
+    if (params.has('debug')) text(`${S.fps.toFixed(0)} fps · ${S.ms.toFixed(1)} ms · q${S.q} · polls ${S.polls}`, 12 * K, 150 * K, 16 * K, '#ffd650');
     text(S.view === 'overhead' ? `overhead ${S.zoom + 1}/4` : S.view, W - 16 * K, H - 16 * K, 20 * K, '#8fb0bb', 'right');
   }
   function roundRect(x, y, w, h, r) {
@@ -1129,7 +1178,7 @@
     requestAnimationFrame(loop);
     const dt = clamp((now - (lastT || now - 16)) / 1000, 0.001, 0.1); lastT = now;
     if (S.sim) stepSim(now);
-    updatePose(now, dt); updateReadiness(now); calibrateCompass(now, dt); tickDirCheck(now);
+    updatePose(now, dt); updateReadiness(now); locationWatchdog(now); calibrateCompass(now, dt); tickDirCheck(now);
     const tgt = headingTarget();
     if (!S.headingInit) { S.heading = tgt; S.headingInit = true; }
     else S.heading = N.lerpAngle(S.heading, tgt, 1 - Math.exp(-dt / 0.15));
@@ -1157,7 +1206,7 @@
   const dirp = $('dir'); let dirTimer = null;
   function dirInfoText() {
     if (S.cKind === null) return 'No head-direction data from this device yet. If moving your head changes nothing on the map, the view follows only your walking direction.';
-    return `Sensor: ${S.cKind === 'abs' ? 'compass (absolute)' : 'relative only (no north)'} · raw ${S.cRaw === null ? '–' : Math.round(S.cRaw) + '°'}\nView heading: ${Math.round(S.heading)}° · ${S.cAligned ? 'aligned ✓' : 'NOT aligned yet: walk a few steps, or look along the route and tap Align'}\nTurn direction: ${S.flip ? 'flipped' : 'normal'}`;
+    return `Sensor: ${S.cKind === 'abs' ? 'compass (absolute)' : 'relative only (no north)'} · raw ${S.cRaw === null ? '–' : Math.round(S.cRaw) + '°'}\nView heading: ${Math.round(S.heading)}° · ${S.cAligned ? 'aligned ✓' : 'NOT aligned yet: walk a few steps, or look along the route and tap Align'}\nTurn direction: ${S.flip ? 'flipped' : 'normal'}\nCalibration: ${S.cConf ? `±${Math.round(S.cConf.spread)}° from ${S.cConf.n} samples (${Math.round((performance.now() - S.cConf.t) / 1000)} s ago)` : 'not yet. Walk a few steps in a straight line.'}`;
   }
   function openDir() { dirp.classList.add('open'); $('dirMsg').textContent = ''; $('bDirFlip').textContent = 'Turn direction: ' + (S.flip ? 'flipped' : 'normal'); $('dirInfo').textContent = dirInfoText(); clearInterval(dirTimer); dirTimer = setInterval(() => { $('dirInfo').textContent = dirInfoText(); }, 250); setTimeout(() => $('bDirCheck').focus(), 50); }
   function closeDir() { dirp.classList.remove('open'); clearInterval(dirTimer); }

@@ -188,5 +188,23 @@
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerpAngle = (a, b, w) => (a + angleDiff(a, b) * w + 360) % 360;
 
-  return { createFilter, lerpAngle, haversine, makeProjector, bearing, angleDiff, toForward, cumulative, snap, buildRoute, progress, arrowAngle, instruction, formatDist, formatEta, clipNear };
+  // ---- head-sensor calibration from walking ------------------------------------------------------------------
+  // While you walk straight you are (almost always) looking where you are going, so  course - sensorHeading  is the
+  // sensor's offset. Glances sideways, head bob and magnetic noise are outliers, so we take a robust circular average:
+  // the circular mean, then only the samples within 30 deg of it, then within 20 deg, and report how consistent that was.
+  function circMean(angles) {
+    let sx = 0, sy = 0; for (const a of angles) { sx += Math.sin(rad(a)); sy += Math.cos(rad(a)); }
+    return ((Math.atan2(sx, sy) * 180) / Math.PI + 360) % 360;
+  }
+  function robustOffset(angles) { // angles: samples of (course - sensor) in degrees; returns {off, n, spread} or null
+    if (!angles || angles.length < 3) return null;
+    let m = circMean(angles), keep = angles;
+    for (const w of [30, 20]) { const k = angles.filter((a) => Math.abs(angleDiff(m, a)) <= w); if (k.length >= 3) { keep = k; m = circMean(k); } }
+    const n = keep.length;
+    const spread = Math.sqrt(keep.reduce((s2, a) => s2 + angleDiff(m, a) ** 2, 0) / n);
+    if (n < angles.length * 0.5 || spread > 25) return null; // no consistent answer: do not guess
+    return { off: m, n, spread };
+  }
+
+  return { circMean, robustOffset, createFilter, lerpAngle, haversine, makeProjector, bearing, angleDiff, toForward, cumulative, snap, buildRoute, progress, arrowAngle, instruction, formatDist, formatEta, clipNear };
 });
