@@ -206,5 +206,34 @@
     return { off: m, n, spread };
   }
 
-  return { circMean, robustOffset, createFilter, lerpAngle, haversine, makeProjector, bearing, angleDiff, toForward, cumulative, snap, buildRoute, progress, arrowAngle, instruction, formatDist, formatEta, clipNear };
+  // ---- offset a polyline sideways (for sidewalks, and for drawing the route on the sidewalk side) ---------------
+  // d is one distance, or one per vertex; positive = to the LEFT of the direction of travel. Corners are mitred
+  // (clamped so a sharp bend cannot spike).
+  function offsetLine(pts, d) {
+    const n = pts.length; if (n < 2) return pts.map((p) => ({ x: p.x, y: p.y }));
+    const dist = (i) => (Array.isArray(d) ? d[i] : d), seg = [];
+    for (let i = 0; i < n - 1; i++) { const dx = pts[i + 1].x - pts[i].x, dy = pts[i + 1].y - pts[i].y, l = Math.hypot(dx, dy) || 1; seg.push({ nx: -dy / l, ny: dx / l }); }
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = seg[Math.max(0, i - 1)], b = seg[Math.min(n - 2, i)];
+      let mx = a.nx + b.nx, my = a.ny + b.ny, ml = Math.hypot(mx, my);
+      if (ml < 1e-6) { mx = a.nx; my = a.ny; ml = 1; } // a full reversal: no sensible mitre
+      mx /= ml; my /= ml;
+      const k = dist(i) / Math.max(0.4, mx * a.nx + my * a.ny); // longer where the line bends
+      out.push({ x: pts[i].x + mx * k, y: pts[i].y + my * k });
+    }
+    return out;
+  }
+  // distance from point p to a polyline (and the closest segment index)
+  function distToLine(pts, p) {
+    let best = Infinity, bi = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy;
+      const t = l2 ? clampN(((p.x - a.x) * vx + (p.y - a.y) * vy) / l2, 0, 1) : 0, d = Math.hypot(p.x - (a.x + vx * t), p.y - (a.y + vy * t));
+      if (d < best) { best = d; bi = i; }
+    }
+    return { d: best, i: bi };
+  }
+
+  return { offsetLine, distToLine, circMean, robustOffset, createFilter, lerpAngle, haversine, makeProjector, bearing, angleDiff, toForward, cumulative, snap, buildRoute, progress, arrowAngle, instruction, formatDist, formatEta, clipNear };
 });

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const N = window.Nav;
-  const BUILD = '12-08.1'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
+  const BUILD = '12-09.1'; // shown on screen so it is clear which version is running (the glasses may cache an old one)
   const params = new URLSearchParams(location.search);
   const DEMO = params.has('demo');
   const UNITS = params.get('units') || (/^en-(US|LR|MM)/i.test(navigator.language || '') ? 'imperial' : 'metric');
@@ -20,7 +20,7 @@
     heading: 0, headingInit: false,
     view: params.get('view') && VIEWS.includes(params.get('view')) ? params.get('view') : 'chase',
     zoom: params.has('zoom') ? clamp(+params.get('zoom') || 0, 0, 3) : 1,
-    ways: [], buildings: [], land: [], ground: params.get('ground') !== '0', destExtra: [], recoverUntil: 0, estimating: false, ghost: null, lastSpeed: 0, alongAtFix: 0, polls: 0, cSamples: [], cHist: [], cLastSample: 0, cLastUpdate: 0, cConf: null, flip: false, cOff: 0, cRaw: null, cKind: null, cAligned: false, dirCheck: null, found: false, lastAcc: 0, verified: false, verifiedOnce: false, readyShown: false, mapTotal: 0, mapHave: 0, mapErr: '', mapBusy: false, mapMissing: 0, pre: null, viewCell: '',
+    ways: [], buildings: [], land: [], ground: params.get('ground') !== '0', destExtra: [], style: 'clean', walkSide: 'right', recoverUntil: 0, estimating: false, ghost: null, lastSpeed: 0, alongAtFix: 0, polls: 0, cSamples: [], cHist: [], cLastSample: 0, cLastUpdate: 0, cConf: null, flip: false, cOff: 0, cRaw: null, cKind: null, cAligned: false, dirCheck: null, found: false, lastAcc: 0, verified: false, verifiedOnce: false, readyShown: false, mapTotal: 0, mapHave: 0, mapErr: '', mapBusy: false, mapMissing: 0, pre: null, viewCell: '',
     route: null, dest: null, snapSeg: 0, snap: null, prog: null, offCount: 0, spoken: -1,
     q: params.has('q') ? clamp(+params.get('q') || 0, 0, 2) : 2, qForced: params.has('q'), ms: 0, fps: 0, est: null,
     permState: '', lastErr: '', fixCount: 0, hint: null, geoStart: performance.now(), manual: false, geoErr: '', pendingDest: null, muted: false, toast: '', toastUntil: 0, sim: null, lastFix: 0,
@@ -61,6 +61,7 @@
     w.r = Math.max(...w.xy.map((p) => Math.hypot(p.x - w.c.x, p.y - w.c.y)));
     let area = 0; for (let i = 0; i < w.xy.length - 1; i++) area += w.xy[i].x * w.xy[i + 1].y - w.xy[i + 1].x * w.xy[i].y;
     w.orient = area >= 0 ? 1 : -1; // +1 = counter-clockwise
+    w.area = Math.abs(area) / 2; w._sw = null; // footprint area (m2); sidewalk lines are rebuilt lazily
   }
 
   // ---------------------------------------------------------------- location + heading
@@ -293,13 +294,21 @@
   }
   const pack = (ll) => { const a = new Array(ll.length * 2); ll.forEach((p, i) => { a[2 * i] = +p.lat.toFixed(6); a[2 * i + 1] = +p.lon.toFixed(6); }); return a; };
   const unpack = (a) => { const o = []; for (let i = 0; i < a.length; i += 2) o.push({ lat: a[i], lon: a[i + 1] }); return o; };
+  // Which sides of a street have a sidewalk, from OpenStreetMap's tags: 'both' | 'left' | 'right' | 'none' | 'separate' | '' (not tagged)
+  function swTag(t) {
+    const v = (x) => (x === 'yes' || x === 'both' ? 'both' : x === 'left' || x === 'right' ? x : x === 'no' || x === 'none' ? 'none' : x === 'separate' ? 'separate' : '');
+    if (t.sidewalk) return v(t.sidewalk);
+    const l = t['sidewalk:left'] === 'yes' || t['sidewalk:left'] === 'separate', r = t['sidewalk:right'] === 'yes' || t['sidewalk:right'] === 'separate';
+    if (t['sidewalk:both']) return v(t['sidewalk:both']);
+    return l && r ? 'both' : l ? 'left' : r ? 'right' : t['sidewalk:left'] === 'no' && t['sidewalk:right'] === 'no' ? 'none' : '';
+  }
   function parseCell(j) { // Overpass JSON -> compact stored form
-    const cell = { v: 1, t: Date.now(), ways: [], blds: [], land: [] };
+    const cell = { v: 2, t: Date.now(), ways: [], blds: [], land: [] };
     for (const e of j.elements) {
       if (!e.geometry || e.geometry.length < 2 || !e.tags) continue;
       const p = pack(e.geometry.map((g) => ({ lat: g.lat, lon: g.lon }))), t = e.tags;
       if (t.building) { if (e.geometry.length >= 4) cell.blds.push({ id: e.id, p, h: clamp(parseFloat(t.height) || parseFloat(t['building:levels']) * 3.2 || 9, 4, 80) }); }
-      else if (t.highway) cell.ways.push({ id: e.id, p, name: t.name || '', ...roadStyle(t.highway) });
+      else if (t.highway) cell.ways.push({ id: e.id, p, name: t.name || '', ...roadStyle(t.highway), sw: swTag(t), cross: t.footway === 'crossing' || t.highway === 'crossing' || undefined, side: t.footway === 'sidewalk' || undefined });
       else if (e.geometry.length > 3) cell.land.push({ id: e.id, p, kind: t.natural === 'water' || t.natural === 'wetland' ? 'water' : t.amenity === 'parking' ? 'parking' : t.natural === 'beach' ? 'sand' : 'green' });
     }
     cell.b = JSON.stringify(cell).length;
@@ -315,7 +324,7 @@
     if (inflight.has(key)) return inflight.get(key);
     const p = (async () => {
       let st = await idbGet(key);
-      if (st && (st.v !== 1 || Date.now() - st.t > 30 * 864e5)) st = null;
+      if (st && (st.v !== 2 || Date.now() - st.t > 30 * 864e5)) st = null; // v2 adds sidewalk/crossing tags
       if (st) return st;
       if (!netOk || (failedUntil.get(key) || 0) > Date.now()) return null;
       await netSlot(pri);
@@ -619,7 +628,7 @@
     S.est = { x: ex, y: ey };
     updateProgress(false);
     let tx = ex, ty = ey;
-    if (S.route && S.snap && S.snap.dist <= snapTol()) { tx += (S.snap.x - ex) * 0.85; ty += (S.snap.y - ey) * 0.85; }
+    if (S.route && S.snap && S.snap.dist <= snapTol()) { const ds = drawnSnap(); tx += (ds.x - ex) * 0.85; ty += (ds.y - ey) * 0.85; }
     const a = 1 - Math.exp(-dt / (age < 1500 && S.recoverUntil > now ? 0.6 : 0.07)); // ease back gently after an outage
     S.pos.x += (tx - S.pos.x) * a; S.pos.y += (ty - S.pos.y) * a;
   }
@@ -639,9 +648,10 @@
         const pts = [];
         for (let j = -8; j <= 8; j++) pts.push(horiz ? S.proj.toLL(j * 60, i * 90) : S.proj.toLL(i * 90, j * 60));
         const major = i % 3 === 0;
-        ways.push({ ll: pts, path: false, w: major ? 12 : 7, name: (horiz ? hNames : vNames)[i] || `${Math.abs(i) + (horiz ? 10 : 20)}th ${horiz ? 'St' : 'Ave'}` });
+        ways.push({ ll: pts, path: false, w: major ? 12 : 7, sw: i % 4 === 2 ? 'none' : 'both', name: (horiz ? hNames : vNames)[i] || `${Math.abs(i) + (horiz ? 10 : 20)}th ${horiz ? 'St' : 'Ave'}` });
       }
     }
+    for (const [sx, half] of [[0, 8], [360, 6]]) for (let j = -2; j <= 6; j++) ways.push({ ll: [S.proj.toLL(sx - half, j * 90 + 11), S.proj.toLL(sx + half, j * 90 + 11)], path: true, cross: true, w: 2.5, name: '' }); // zebra crossings
     ways.push({ ll: [S.proj.toLL(-300, -300), S.proj.toLL(-100, -60), S.proj.toLL(100, 120), S.proj.toLL(330, 300)], path: true, w: 2, name: '' });
     // city blocks: a few buildings per block, set back from the kerb
     let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -710,7 +720,7 @@
     // chase: a camera just behind and above you, looking down the street
     const c = CHASE[S.zoom] || CHASE[1], horizon = H * 0.28, F = H * 0.6;
     const back = c.h / ((H * 0.78 - horizon) / F); // places you ~78% of the way down the screen
-    return { mode, kind: 'persp', cx: u.x, cy: u.y, heading: S.heading, back, height: c.h, F, horizon, ax: W / 2, far: c.far };
+    return { mode, kind: 'persp', cx: u.x, cy: u.y, heading: S.heading, back, height: c.h, F, horizon, ax: W / 2, far: c.far * (S.style === 'clean' ? 0.5 : 1) };
   }
   function camSegments(cam, pts) {
     // returns array of polylines in screen space
@@ -794,6 +804,54 @@
     destWall: [150, 108, 8], destEdge: [255, 214, 80], destRoof: [215, 160, 20],
     wall: [20, 34, 42], wallEdge: [92, 124, 138], roof: [34, 54, 64], bFill: [16, 30, 38], bEdge: [48, 76, 88],
   };
+  // Two looks. 'clean' (default) follows the idea of a car's driving display: a dark calm world, a handful of soft greys,
+  // solid buildings with no outlines, sidewalks as light strips beside the street, and one bright ribbon for the route.
+  Object.assign(C, { asphaltMinor: [40, 50, 56], crossing: [120, 140, 148] });
+  const DETAIL = { ...C };
+  const CLEAN = {
+    ground: [10, 13, 17], park: [15, 30, 24], water: [9, 26, 42], parking: [22, 26, 31], sand: [40, 38, 30],
+    sidewalk: [78, 88, 98], curb: [120, 132, 142], asphalt: [34, 40, 47], asphaltMinor: [27, 32, 38], centre: [60, 66, 74], crossing: [104, 114, 124],
+    pathEdge: [58, 72, 70], pathFill: [58, 72, 70],
+    destWall: [150, 108, 8], destEdge: [255, 214, 80], destRoof: [215, 160, 20],
+    wall: [29, 35, 42], wallEdge: [44, 52, 60], roof: [47, 55, 64], bFill: [22, 27, 33], bEdge: [30, 37, 45],
+  };
+  function setStyle(v, save) { S.style = v; Object.assign(C, v === 'clean' ? CLEAN : DETAIL); if (save) try { localStorage.setItem('walk.style', v); } catch (e) { /* ignore */ } }
+  // Sidewalks: which sides of a street get a strip. Mapped tags win; an ordinary street with no tag is assumed to have one on both sides.
+  function sidewalkSides(w) {
+    if (w.path || w.side || w.cross || w.w < 6) return [false, false];
+    if (w.sw === 'both') return [true, true]; if (w.sw === 'left') return [true, false]; if (w.sw === 'right') return [false, true];
+    if (w.sw === 'none' || w.sw === 'separate') return [false, false];
+    return [true, true];
+  }
+  function sidewalkLines(w) { // the strips' centre lines, 1.3 m beyond the road's edge; built once per street
+    if (w._sw) return w._sw;
+    const [l, r] = sidewalkSides(w), off = w.w / 2 + 1.3;
+    return (w._sw = { L: l ? N.offsetLine(w.xy, off) : null, R: r ? N.offsetLine(w.xy, -off) : null });
+  }
+  // The route follows the street's centre line, but you walk on the sidewalk: draw it on the sidewalk side (right by default),
+  // easing onto and off it so it doesn't jump. Progress and snapping still use the true line.
+  function routeDrawPts(r) {
+    if (S.walkSide === 'centre') return r.pts;
+    const key = S.ways.length + '|' + S.walkSide; if (r._dk === key) return r.dpts;
+    const pref = S.walkSide === 'left' ? 0 : 1;
+    const raw = r.pts.map((p) => {
+      let best = 0;
+      for (const w of S.ways) {
+        if (w.path || Math.hypot(w.c.x - p.x, w.c.y - p.y) - w.r > 4) continue;
+        const sd = sidewalkSides(w); if (!sd[0] && !sd[1]) continue;
+        if (N.distToLine(w.xy, p).d > 3.5) continue; // not running along this street's centre line
+        const use = sd[pref] ? pref : 1 - pref, mag = w.w / 2 + 1.3 + 0.3;
+        if (mag > Math.abs(best)) best = use === 0 ? mag : -mag; // + = left of travel
+      }
+      return best;
+    });
+    const sm = raw.map((_, i) => { let t = 0, n = 0; for (let k = -2; k <= 2; k++) if (raw[i + k] !== undefined) { t += raw[i + k]; n++; } return t / n; });
+    r._dk = key; return (r.dpts = N.offsetLine(r.pts, sm));
+  }
+  function drawnSnap() { // where the snapped position sits on the DRAWN route
+    const r = S.route, sn = S.snap, dp = routeDrawPts(r), a = dp[sn.seg], b = dp[Math.min(sn.seg + 1, dp.length - 1)];
+    return { x: a.x + (b.x - a.x) * sn.t, y: a.y + (b.y - a.y) * sn.t };
+  }
   function drawWorld(cam) {
     const flat = cam.kind === 'flat';
     const range = flat ? (Math.max(W, H) / cam.scale) * 0.9 : cam.far + 60;
@@ -805,13 +863,27 @@
     for (const w of vis) w._s = camSegments(cam, w.xy);
     const roads = vis.filter((w) => !w.path), paths = vis.filter((w) => w.path);
     const pass = (list, width, rgb, maxD) => { beginBatch(); for (const w of list) for (const s of w._s) if (s.length > 1) strokeLine(cam, s, width(w), rgb, 400 * K, maxD); flushBatch(); };
-    // all kerbs before all asphalt, so junctions read as one open space instead of crossing lines
-    if (S.q >= 1) pass(roads, (w) => w.w + 5, C.sidewalk, 75); // sidewalks only matter up close
-    pass(roads, (w) => w.w + 0.9, C.curb, 150);
-    pass(paths, (w) => w.w + 0.9, C.pathEdge, 130);
-    pass(roads, (w) => w.w, C.asphalt);
-    pass(paths, (w) => w.w, C.pathFill, 160);
-    if (S.q >= 2 && (!flat || cam.span <= 300)) pass(roads.filter((w) => w.w >= 7), () => 0.22, C.centre, 110);
+    if (S.style === 'clean') {
+      // sidewalk strips first (street surfaces then cut across them at junctions), then street surfaces, then crossings
+      beginBatch();
+      for (const w of roads) { const sw = sidewalkLines(w); for (const line of [sw.L, sw.R]) if (line) for (const s of camSegments(cam, line)) if (s.length > 1) strokeLine(cam, s, 2.0, C.sidewalk, 200 * K, flat ? undefined : 160); }
+      for (const w of paths) { // mapped sidewalks always; other footpaths only close by (they are clutter otherwise)
+        if (w.cross || (!w.side && Math.hypot(w.c.x - cam.cx, w.c.y - cam.cy) - w.r > 70)) continue;
+        for (const s of w._s) if (s.length > 1) strokeLine(cam, s, w.side ? 2.0 : 1.6, w.side ? C.sidewalk : C.pathFill, 200 * K, 160);
+      }
+      flushBatch();
+      pass(roads.filter((w) => w.w < 5), (w) => w.w, C.asphaltMinor);
+      pass(roads.filter((w) => w.w >= 5), (w) => w.w, C.asphalt);
+      ctx.lineCap = 'butt'; pass(paths.filter((w) => w.cross), () => 2.6, C.crossing, 130); ctx.lineCap = 'round'; // square-ended crossing bars
+    } else {
+      // all kerbs before all asphalt, so junctions read as one open space instead of crossing lines
+      if (S.q >= 1) pass(roads, (w) => w.w + 5, C.sidewalk, 75); // sidewalks only matter up close
+      pass(roads, (w) => w.w + 0.9, C.curb, 150);
+      pass(paths, (w) => w.w + 0.9, C.pathEdge, 130);
+      pass(roads, (w) => w.w, C.asphalt);
+      pass(paths, (w) => w.w, C.pathFill, 160);
+      if (S.q >= 2 && (!flat || cam.span <= 300)) pass(roads.filter((w) => w.w >= 7), () => 0.22, C.centre, 110);
+    }
     if (flat) { if (cam.span <= 500) drawStreetNames(cam, roads); }
     else drawBuildings(cam);
     drawDestLabel(cam);
@@ -900,7 +972,8 @@
         ctx.fillStyle = rgbs(dest ? C.destWall : C.bFill, 1); ctx.strokeStyle = rgbs(dest ? C.destEdge : C.bEdge, 1);
         for (const b of list) {
           if (!!b.isDest !== dest || Math.hypot(b.c.x - cam.cx, b.c.y - cam.cy) - b.r > range * (dest ? 3 : 1)) continue;
-          const s = camSegments(cam, b.xy)[0]; ctx.beginPath(); ctx.moveTo(s[0].x, s[0].y); for (let i = 1; i < s.length; i++) ctx.lineTo(s[i].x, s[i].y); ctx.closePath(); ctx.fill(); ctx.stroke();
+          if (S.style === 'clean' && !dest && b.area < 30) continue;
+          const s = camSegments(cam, b.xy)[0]; ctx.beginPath(); ctx.moveTo(s[0].x, s[0].y); for (let i = 1; i < s.length; i++) ctx.lineTo(s[i].x, s[i].y); ctx.closePath(); ctx.fill(); if (S.style !== 'clean' || dest) ctx.stroke();
         }
       }
       return;
@@ -909,6 +982,7 @@
     const items = [];
     for (const b of allBuildings()) {
       if (Math.hypot(b.c.x - cam.cx, b.c.y - cam.cy) - b.r > cam.far * (b.isDest ? 1.8 : [0.6, 0.85, 1][S.q])) continue;
+      if (S.style === 'clean' && !b.isDest && b.area < 30) continue; // specks and sheds are clutter
       const f = b.xy.map((p) => { const q = N.toForward(p.x - cam.cx, p.y - cam.cy, cam.heading); return { x: q.x, y: q.y + cam.back }; });
       let mind = Infinity;
       for (let i = 0; i < f.length - 1; i++) {
@@ -926,7 +1000,7 @@
         const poly = clipPolyNear(it.roof, 1.5); if (poly.length < 3) continue;
         const sp = poly.map((p) => projCam(cam, p, it.h)), fg = it.dest ? Math.max(0.6, fog(cam, it.d)) : fog(cam, it.d);
         ctx.fillStyle = rgbs(it.dest ? C.destRoof : C.roof, fg); ctx.strokeStyle = rgbs(it.dest ? C.destEdge : C.wallEdge, fg);
-        ctx.beginPath(); ctx.moveTo(sp[0].x, sp[0].y); for (let i = 1; i < sp.length; i++) ctx.lineTo(sp[i].x, sp[i].y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(sp[0].x, sp[0].y); for (let i = 1; i < sp.length; i++) ctx.lineTo(sp[i].x, sp[i].y); ctx.closePath(); ctx.fill(); if (S.style !== 'clean' || it.dest) ctx.stroke();
         continue;
       }
       const fg = it.dest ? Math.max(0.6, fog(cam, it.d)) : fog(cam, it.d); // the destination stays visible through the fog
@@ -938,7 +1012,7 @@
       if (!it.dest && b0.y - t0.y < 2 * K && b1.y - t1.y < 2 * K) continue; // smaller than a couple of pixels
       ctx.fillStyle = rgbs(it.dest ? C.destWall : C.wall, fg * it.shade); ctx.strokeStyle = rgbs(it.dest ? C.destEdge : C.wallEdge, fg);
       ctx.lineWidth = Math.max(1, (it.dest ? 2.4 : 1.3) * K);
-      ctx.beginPath(); ctx.moveTo(b0.x, b0.y); ctx.lineTo(b1.x, b1.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(t0.x, t0.y); ctx.closePath(); ctx.fill(); if (fg > 0.45) ctx.stroke(); // distant walls: fill only
+      ctx.beginPath(); ctx.moveTo(b0.x, b0.y); ctx.lineTo(b1.x, b1.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(t0.x, t0.y); ctx.closePath(); ctx.fill(); if ((S.style !== 'clean' && fg > 0.45) || it.dest) ctx.stroke(); // distant walls: fill only; the clean look has no outlines (the destination keeps its)
     }
   }
 
@@ -948,32 +1022,33 @@
     const SP = 6.5, ahead = cam.kind === 'flat' ? cam.span * 0.9 : Math.min(cam.far, 160), phase = ((now / 1000) * 2.4) % SP;
     const size = cam.kind === 'flat' ? clamp(3 / (cam.scale * 2.6), 1, 3) : 1; // keep them legible when zoomed out
     const SHAPE = [[0.9, 0], [-0.9, 1.5], [-0.9, 0.75], [0.15, 0], [-0.9, -0.75], [-0.9, -1.5]];
-    let seg = sn.seg, a = { x: sn.x, y: sn.y };
-    for (let s = phase; s < ahead && seg < r.pts.length - 1; s += SP) {
+    const dp = routeDrawPts(r); let seg = sn.seg, a = drawnSnap();
+    for (let s = phase; s < ahead && seg < dp.length - 1; s += SP) {
       // advance along the polyline by s from the snapped point
       let rem = s, p = a, i = seg;
-      while (i < r.pts.length - 1) {
-        const q = r.pts[i + 1], l = Math.hypot(q.x - p.x, q.y - p.y);
+      while (i < dp.length - 1) {
+        const q = dp[i + 1], l = Math.hypot(q.x - p.x, q.y - p.y);
         if (rem <= l) break; rem -= l; p = q; i++;
       }
-      if (i >= r.pts.length - 1) break;
-      const q = r.pts[i + 1], l = Math.hypot(q.x - p.x, q.y - p.y) || 1, ux = (q.x - p.x) / l, uy = (q.y - p.y) / l;
+      if (i >= dp.length - 1) break;
+      const q = dp[i + 1], l = Math.hypot(q.x - p.x, q.y - p.y) || 1, ux = (q.x - p.x) / l, uy = (q.y - p.y) / l;
       const c = { x: p.x + ux * rem, y: p.y + uy * rem };
       const pts = SHAPE.map(([f, lat]) => projPoint(cam, { x: c.x + ux * f * size - uy * lat * size, y: c.y + uy * f * size + ux * lat * size }));
       if (pts.some((v) => !v || (cam.kind === 'persp' && v.d < 6))) continue; // skip ones under your feet
       const d = pts[0].d, fade = cam.kind === 'flat' ? 1 : fog(cam, d);
-      ctx.fillStyle = rgbs([25, 224, 255], fade);
+      ctx.fillStyle = rgbs(S.style === 'clean' ? [170, 215, 255] : [25, 224, 255], fade);
       ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y); ctx.closePath(); ctx.fill();
     }
   }
   function drawRoute(cam, now) {
     if (!S.route) return;
     // remaining part of the route, starting at the snapped point
-    const r = S.route, sn = S.snap;
-    const pts = sn ? [{ x: sn.x, y: sn.y }, ...r.pts.slice(sn.seg + 1)] : r.pts;
+    const r = S.route, sn = S.snap, dp = routeDrawPts(r);
+    const pts = sn ? [drawnSnap(), ...dp.slice(sn.seg + 1)] : dp;
     const segs = camSegments(cam, pts);
-    // a painted ribbon down the street: dark teal body, chevrons on top
-    for (const [wm, col] of [[3.4, [0, 74, 92]], [2.4, [6, 120, 150]]]) { beginBatch(); for (const s of segs) if (s.length > 1) strokeLine(cam, s, wm, col, 120 * K); flushBatch(); }
+    // a painted ribbon along the sidewalk: soft glow underneath, bright core, chevrons on top
+    const ribbon = S.style === 'clean' ? [[4.2, [10, 44, 96]], [2.2, [46, 150, 255]]] : [[3.4, [0, 74, 92]], [2.4, [6, 120, 150]]];
+    for (const [wm, col] of ribbon) { beginBatch(); for (const s of segs) if (s.length > 1) strokeLine(cam, s, wm, col, 120 * K); flushBatch(); }
     drawChevrons(cam, now);
     const gd = guide();
     if (gd && S.est) { // bright line from you to the nearest point of the route, ringed
@@ -1208,7 +1283,7 @@
     if (S.cKind === null) return 'No head-direction data from this device yet. If moving your head changes nothing on the map, the view follows only your walking direction.';
     return `Sensor: ${S.cKind === 'abs' ? 'compass (absolute)' : 'relative only (no north)'} · raw ${S.cRaw === null ? '–' : Math.round(S.cRaw) + '°'}\nView heading: ${Math.round(S.heading)}° · ${S.cAligned ? 'aligned ✓' : 'NOT aligned yet: walk a few steps, or look along the route and tap Align'}\nTurn direction: ${S.flip ? 'flipped' : 'normal'}\nCalibration: ${S.cConf ? `±${Math.round(S.cConf.spread)}° from ${S.cConf.n} samples (${Math.round((performance.now() - S.cConf.t) / 1000)} s ago)` : 'not yet. Walk a few steps in a straight line.'}`;
   }
-  function openDir() { dirp.classList.add('open'); $('dirMsg').textContent = ''; $('bDirFlip').textContent = 'Turn direction: ' + (S.flip ? 'flipped' : 'normal'); $('dirInfo').textContent = dirInfoText(); clearInterval(dirTimer); dirTimer = setInterval(() => { $('dirInfo').textContent = dirInfoText(); }, 250); setTimeout(() => $('bDirCheck').focus(), 50); }
+  function openDir() { dirp.classList.add('open'); $('dirMsg').textContent = ''; $('bDirFlip').textContent = 'Turn direction: ' + (S.flip ? 'flipped' : 'normal'); $('bDirSide').textContent = sideLabel(); $('dirInfo').textContent = dirInfoText(); clearInterval(dirTimer); dirTimer = setInterval(() => { $('dirInfo').textContent = dirInfoText(); }, 250); setTimeout(() => $('bDirCheck').focus(), 50); }
   function closeDir() { dirp.classList.remove('open'); clearInterval(dirTimer); }
   function tickDirCheck(now) { // the guided check: you turn your head RIGHT; the sensor's reading must go UP
     const c = S.dirCheck; if (!c) return;
@@ -1224,6 +1299,11 @@
     const e = E.at(performance.now() / 1000); return e && e.speed > 0.5 ? N.bearing(e.vx, e.vy) : null;
   }
   $('bDir').onclick = openDir; $('bDirClose').onclick = closeDir;
+  const sideLabel = () => 'Route drawn on: ' + ({ right: 'right sidewalk', left: 'left sidewalk', centre: 'street centre' })[S.walkSide];
+  $('bDirSide').onclick = () => {
+    S.walkSide = { right: 'left', left: 'centre', centre: 'right' }[S.walkSide]; try { localStorage.setItem('walk.side', S.walkSide); } catch (e) { /* ignore */ }
+    $('bDirSide').textContent = sideLabel(); $('dirMsg').textContent = 'The route is drawn on that side of the street, where the sidewalk is. Your progress is still tracked on the street itself.';
+  };
   $('bDirFlip').onclick = () => { setFlip(!S.flip); $('bDirFlip').textContent = 'Turn direction: ' + (S.flip ? 'flipped' : 'normal'); $('dirMsg').textContent = 'Flipped. Turn your head right: the route should slide LEFT toward the middle of your view.'; };
   $('bDirCheck').onclick = () => {
     if (S.cRaw === null) { $('dirMsg').textContent = 'No head-direction data from this device yet, so there is nothing to check. Move your head and try again.'; return; }
@@ -1279,7 +1359,7 @@
   const tb = $('toolbar'), search = $('search');
   let tbTimer;
   function showToolbar() { tb.classList.remove('hide'); clearTimeout(tbTimer); tbTimer = setTimeout(() => tb.classList.add('hide'), 5000); updateButtons(); }
-  function updateButtons() { $('bGround').textContent = S.ground ? 'Ground on' : 'Ground off'; $('bGround').classList.toggle('on', S.ground); $('bMute').textContent = S.muted ? 'Voice off' : 'Voice on'; $('bMute').classList.toggle('on', !S.muted); }
+  function updateButtons() { $('bStyle').textContent = 'Look: ' + S.style; $('bGround').textContent = S.ground ? 'Ground on' : 'Ground off'; $('bGround').classList.toggle('on', S.ground); $('bMute').textContent = S.muted ? 'Voice off' : 'Voice on'; $('bMute').classList.toggle('on', !S.muted); }
   function cycleView() { S.view = VIEWS[(VIEWS.indexOf(S.view) + 1) % VIEWS.length]; toast({ chase: 'Ahead view', turn: 'Turn-by-turn', overhead: 'Overhead — heading up', overview: 'Whole route' }[S.view], 1500); }
   function zoom(dir) { S.zoom = clamp(S.zoom + dir, 0, 3); if (S.view === 'turn' || S.view === 'overview') S.view = 'overhead'; }
   // Ask for location again (throttled). Called from a tap so the browser/web view treats it as user-initiated.
@@ -1345,6 +1425,7 @@
   $('bIn').onclick = () => { zoom(-1); showToolbar(); };
   $('bOut').onclick = () => { zoom(1); showToolbar(); };
   $('bSearch').onclick = () => openSearch();
+  $('bStyle').onclick = () => { setStyle(S.style === 'clean' ? 'detailed' : 'clean', true); showToolbar(); };
   $('bGround').onclick = () => { S.ground = !S.ground; showToolbar(); };
   $('bMute').onclick = () => { S.muted = !S.muted; if (S.muted && window.speechSynthesis) speechSynthesis.cancel(); showToolbar(); };
   $('bEnd').onclick = () => { endRoute(); showToolbar(); };
@@ -1381,6 +1462,7 @@
   // ---------------------------------------------------------------- go
   resize();
   try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* optional */ }
+  try { const st = localStorage.getItem('walk.style'); setStyle(st === 'detailed' ? 'detailed' : 'clean'); const sd = localStorage.getItem('walk.side'); if (sd === 'left' || sd === 'centre') S.walkSide = sd; } catch (e) { setStyle('clean'); }
   startCompass();
   if (DEMO) startDemo();
   else {
@@ -1390,5 +1472,5 @@
     if (!isNaN(pl) && !isNaN(pn)) setManualLocation(pl, pn); // e.g. ?lat=37.7749&lon=-122.4194
   }
   requestAnimationFrame(loop);
-  window.__walk = { S, Nav: N, onFix, draw, statusInfo, routeKeys, ringKeys }; // handy for debugging in the console
+  window.__walk = { S, Nav: N, onFix, draw, statusInfo, routeKeys, ringKeys, parseCell, routeDrawPts, swTag }; // handy for debugging in the console
 })();

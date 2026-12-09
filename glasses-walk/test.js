@@ -111,4 +111,19 @@ for (const h of [350, 315, 270]) { const f = N.toForward(0, 50, h); assert(f.x >
   assert.strictEqual(N.robustOffset([10, 12]), null, 'too few samples');
   console.log('  head calibration: bias recovered within 5 deg through 20% glances (4 cases, incl. wrap-around)');
 }
+
+// ---- sidewalks: offsetting a polyline
+{
+  const north = [{ x: 0, y: 0 }, { x: 0, y: 50 }, { x: 0, y: 100 }];
+  const L = N.offsetLine(north, 3), R = N.offsetLine(north, -3);
+  assert(Math.abs(L[1].x + 3) < 1e-9 && Math.abs(R[1].x - 3) < 1e-9, 'left of a northbound line is west, right is east');
+  // a right-angle corner (east then north): the right-hand offset stays ~3 m from the original line on both legs
+  const corner = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 50 }], rc = N.offsetLine(corner, -3);
+  for (const p of rc) { const dd = N.distToLine(corner, p).d; assert(dd > 2.9 && dd < 4.6, 'corner offset distance ' + dd.toFixed(2)); }
+  assert(Math.abs(rc[0].y + 3) < 1e-9 && Math.abs(rc[2].x - 53) < 1e-9, 'ends offset square to the line');
+  // per-vertex distances (used to fade the route onto / off the sidewalk)
+  const v = N.offsetLine(north, [0, 2, 4]); assert(Math.abs(v[0].x) < 1e-9 && Math.abs(v[1].x + 2) < 1e-9 && Math.abs(v[2].x + 4) < 1e-9, 'per-vertex distance');
+  assert(N.distToLine(north, { x: 4, y: 30 }).d === 4, 'distToLine');
+  console.log('  sidewalk geometry: offset, corners, per-vertex distances OK');
+}
 console.log('all nav tests passed');
