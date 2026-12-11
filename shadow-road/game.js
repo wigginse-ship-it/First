@@ -355,7 +355,7 @@ function strike(e, base, dir, m, echo) {
   if (P.z > 15 && e.air) raw *= 1.25; // aerial bonus
   if (m.pmul) raw *= m.pmul; // a charged blow's timing: a perfect release lands harder, an over-held one softer
   const crit = !m.trump && (m.crit || m.perfect || Math.random() < critChance(e));
-  let dmg = Math.round(raw * (crit ? (P.w === 'rapier' ? (GRAY() ? 2.4 : 2.2) : 1.8) : P.w === 'fists' || m.arrow ? 1 : .78)); // weapon hits are a little weaker (fists keep full damage); crits keep their full punch, the rapier's more than any
+  let dmg = Math.round(raw * (crit ? (P.w === 'rapier' ? (GRAY() ? 2.9 : 2.6) : 1.8) : P.w === 'fists' || m.arrow ? 1 : .78)); // weapon hits are a little weaker (fists keep full damage); crits keep their full punch, the rapier's more than any
   // what counts as a heavy blow: it breaks blocks and guards
   const heavy = m.trump || m.power === 2 || m.launch || m.smash || m.shock || (m.key && m.key.includes('H')) || m.key === 'X';
   if (!e.boss && !m.trump && !m.el && !heavy && e.state === 'block' && Math.sign(P.x - e.x) === e.facing) { // a raised guard turns a light hit aside
