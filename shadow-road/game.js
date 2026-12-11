@@ -346,7 +346,7 @@ function critChance(e) {
   if ((P.x - e.x) * e.facing < 0) c += .12;                 // struck from behind
   if (e.state === 'down' || e.frozen > 0) c += .14;          // staggered, knocked down or frozen
   else if (e.air) c += .05;                                  // juggled in the air
-  const fast = { rapier: 1.45, fists: 2, staff: 1.75, hammer: .85, sword: .85 }[P.w] || 1; // quick weapons find the gaps more often, bare fists most of all
+  const fast = { rapier: GRAY() ? 1.9 : 1.7, fists: 2, staff: 1.75, hammer: .85, sword: .85 }[P.w] || 1; // quick weapons find the gaps more often, bare fists most of all
   return Math.min(.35 * Math.max(1, fast) + gearStat('crit'), c * fast);
 }
 function strike(e, base, dir, m, echo) {
@@ -355,7 +355,7 @@ function strike(e, base, dir, m, echo) {
   if (P.z > 15 && e.air) raw *= 1.25; // aerial bonus
   if (m.pmul) raw *= m.pmul; // a charged blow's timing: a perfect release lands harder, an over-held one softer
   const crit = !m.trump && (m.crit || m.perfect || Math.random() < critChance(e));
-  let dmg = Math.round(raw * (crit ? 1.8 : P.w === 'fists' || m.arrow ? 1 : .78)); // weapon hits are a little weaker (fists keep full damage); crits keep their full punch
+  let dmg = Math.round(raw * (crit ? (P.w === 'rapier' ? (GRAY() ? 2.4 : 2.2) : 1.8) : P.w === 'fists' || m.arrow ? 1 : .78)); // weapon hits are a little weaker (fists keep full damage); crits keep their full punch, the rapier's more than any
   // what counts as a heavy blow: it breaks blocks and guards
   const heavy = m.trump || m.power === 2 || m.launch || m.smash || m.shock || (m.key && m.key.includes('H')) || m.key === 'X';
   if (!e.boss && !m.trump && !m.el && !heavy && e.state === 'block' && Math.sign(P.x - e.x) === e.facing) { // a raised guard turns a light hit aside
