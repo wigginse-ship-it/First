@@ -89,7 +89,7 @@ const MOVES = {
   // throw: Block + P. Grab, lift and slam; can't be blocked
   throw: { ko: { clip: 'ko', knock: 6, launch: 4, speed: 1.0, slow: true }, clip: 'throw', speed: 1.7, dmg: 22, hitstun: 40, blockstun: 0, radius: 0.5, throw: true, unblockable: true, knockdown: true, push: 6.5, knockback: 5, launch: 4, next: {} },
   // jumping attacks: Jump, then P or K
-  jump_punch: { ko: { clip: 'ko', knock: 4, launch: 8, speed: 0.9, slow: true }, clip: 'power', speed: 1.1, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, push: 2.5, knockback: 3.5, lunge: 2.4, lunge_from: 0, next: {} },   // a leaping uppercut
+  jump_punch: { ko: { clip: 'ko', knock: 4, launch: 8, speed: 0.9, slow: true }, clip: 'power', speed: 1.2, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, push: 2.5, knockback: 3.5, lunge: 6.5, lunge_from: 0, next: {} },   // a sliding uppercut: the fighter skids forward through the punch
   // P+K specials (punches) and K+G special kicks; specials crush guards. tier 2 = flashiest, late unlocks
   sp_upper: { ko: { clip: 'ko', knock: 3, launch: 10, speed: 0.9, slow: true }, clip: 'power', speed: 0.95, dmg: 15, hitstun: 36, blockstun: 16, radius: 0.45, push: 1.6, launch: 6.5, special: 1, next: {} },
   sp_crescent: { ko: { clip: 'ko', knock: 5, side: 5, launch: 5, spin: 12, speed: 1.0, slow: true }, clip: 'e_high_kick', speed: 1.1, dmg: 16, hitstun: 32, blockstun: 15, radius: 0.36, push: 2.6, knockback: 4, special: 1, next: {} },
