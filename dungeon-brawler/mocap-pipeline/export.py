@@ -133,7 +133,8 @@ def strike_at(name, path, tip, peak, pre=0.0, post=0.0, mirror=False, win=0.35):
 # player: jumping attacks and unlockable moves
 strike_at('jump_kick', C + '075/75_16.bvh', 'tt_r', 241, pre=0.25, win=0.6)
 # superman-style lunging punch (76_01 'walk backwards then attack with a punch'): big forward step, long arm
-clips['jump_punch'] = segment('jump_punch', C + '076/76_01.bvh', 'cmu', 728, 830, impact=780, impact_tip='hd_l')
+# running hop into a haymaker (CMU 56_06: hop at ~22.2s, right hand swings through on the landing)
+clips['jump_punch'] = segment('jump_punch', C + '056/56_06.bvh', 'cmu', 667 * 4, 710 * 4, impact=705 * 4, impact_tip='hd_r')
 strike_at('lunge_punch', C + '135/135_09.bvh', 'hd_r', 508, win=0.4)
 strike_at('side_kick', C + '135/135_11.bvh', 'tt_r', 348, pre=0.15, post=0.25, win=0.6)
 # spinning jump kick: impact where a foot reaches furthest along the starting direction while airborne
