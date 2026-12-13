@@ -89,7 +89,7 @@ const MOVES = {
   // throw: Block + P. Grab, lift and slam; can't be blocked
   throw: { ko: { clip: 'ko', knock: 6, launch: 4, speed: 1.0, slow: true }, clip: 'throw', speed: 1.7, dmg: 22, hitstun: 40, blockstun: 0, radius: 0.5, throw: true, unblockable: true, knockdown: true, push: 6.5, knockback: 5, launch: 4, next: {} },
   // jumping attacks: Jump, then P or K
-  jump_punch: { ko: { clip: 'ko', knock: 10, launch: 4, speed: 1.1, slow: true }, clip: 'jump_punch', speed: 1.1, dmg: 15, hitstun: 30, blockstun: 14, radius: 0.45, push: 3.5, knockback: 4, lunge: 7, lunge_from: 0, next: {} },
+  jump_punch: { ko: { clip: 'ko', knock: 4, launch: 8, speed: 0.9, slow: true }, clip: 'power', speed: 1.1, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, push: 2.5, knockback: 3.5, lunge: 2.4, lunge_from: 0, next: {} },   // a leaping uppercut
   // P+K specials (punches) and K+G special kicks; specials crush guards. tier 2 = flashiest, late unlocks
   sp_upper: { ko: { clip: 'ko', knock: 3, launch: 10, speed: 0.9, slow: true }, clip: 'power', speed: 0.95, dmg: 15, hitstun: 36, blockstun: 16, radius: 0.45, push: 1.6, launch: 6.5, special: 1, next: {} },
   sp_crescent: { ko: { clip: 'ko', knock: 5, side: 5, launch: 5, spin: 12, speed: 1.0, slow: true }, clip: 'e_high_kick', speed: 1.1, dmg: 16, hitstun: 32, blockstun: 15, radius: 0.36, push: 2.6, knockback: 4, special: 1, next: {} },
@@ -117,9 +117,10 @@ const MOVES = {
   e_lunge: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.2 }, clip: 'e_lunge', speed: 1.15, dmg: 10, hitstun: 22, blockstun: 11, radius: 0.42, push: 2.6, next: { K: 'e_side_kick' } },
   e_side_kick: { ko: { clip: 'ko', knock: 9, launch: 2, speed: 1.2 }, clip: 'e_side_kick', speed: 1.1, dmg: 12, hitstun: 24, blockstun: 12, radius: 0.32, push: 3, next: {} },
   // held items (picked up props): swing them, or throw them
-  item_swing: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.1, slow: true }, item: true, clip: 'e_haymaker', speed: 1.05, dmg: 11, hitstun: 24, blockstun: 12, radius: 0.4, lunge: 1.4, push: 3, knockback: 4, next: {} },
-  item_swing2: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.1, slow: true }, item: true, clip: 'lunge_punch', speed: 1.1, dmg: 11, hitstun: 24, blockstun: 12, radius: 0.4, push: 3, knockback: 4, next: {} },
-  item_throw: { clip: 'straight', speed: 1.15, dmg: 0, hitstun: 20, blockstun: 8, radius: 0.3, push: 1, projectile: 'item', next: {} },
+  item_swing: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.1, slow: true }, item: true, clip: 'item_bat', speed: 1.4, dmg: 11, hitstun: 24, blockstun: 12, radius: 0.4, lunge: 0.8, push: 3, knockback: 4, next: {} },
+  item_swing2: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.1, slow: true }, item: true, clip: 'item_bat2', speed: 1.4, dmg: 11, hitstun: 24, blockstun: 12, radius: 0.4, push: 3, knockback: 4, next: {} },
+  item_pickup: { clip: 'item_pickup', speed: 2.4, dmg: 0, hitstun: 0, blockstun: 0, radius: 0.1, push: 0, pickup: true, next: {} },
+  item_throw: { clip: 'item_pitch', speed: 1.6, dmg: 0, hitstun: 20, blockstun: 8, radius: 0.3, push: 1, projectile: 'item', next: {} },
   // ranged enemies: the strike motion releases a projectile instead of hitting
   shuriken: { clip: 'e_jab', speed: 1.0, dmg: 6, hitstun: 14, blockstun: 8, radius: 0.3, push: 1, projectile: 'star', next: {} },
   bomb_lob: { clip: 'e_haymaker', speed: 0.9, dmg: 10, hitstun: 20, blockstun: 10, radius: 0.3, push: 1, projectile: 'bomb', next: {} },
@@ -1179,6 +1180,7 @@ class Fighter {
   }
   // locomotion picks go through a short hysteresis so jittery speeds don't restart fades every frame
   loco(name, speed, fade = 0.22) {
+    if (this.held && MOCAP.clips['carry_' + name]) name = 'carry_' + name;   // carrying something: arms stay up holding it
     if (name === this.anim.name) { this.locoCand = null; this.play(name, speed, fade); return; }
     if (this.locoCand !== name) { this.locoCand = name; this.locoN = 0; }
     const cc = MOCAP.clips[this.anim.name];
@@ -1515,19 +1517,19 @@ class Fighter {
       game.seq = chained ? (game.seq || '') + b : b; game.seqNamed = false;
     }
     this.atkName = n; this.atkData = MOVES[n]; if (MOVES[n].item && this.held) this.atkData = itemMove(MOVES[n], this.held); this.hasHit = false; this.ghostMsg = false; this.hitSet = new Set();
-    if (this === game.player && !MOVES[n].throw) {
+    if (this === game.player && !MOVES[n].throw && !MOVES[n].pickup) {
       const t0 = this.target || this.nearestEnemy(3.4);
       if (t0 && t0.team === 1 && t0.react) t0.react(n, MOVES[n]);
     }
     if (this === game.player) for (const d of fighters) if (d.mech === 'doppel' && d.aggro && d.state !== S.KO && MOVES[n] && MOVES[n].clip && !MOVES[n].throw && !MOVES[n].projectile && !n.startsWith('jump')) d.copyQueue = { move: n, t: 22 };
     this.setState(S.ATTACK);
-    const t = this.target || this.nearestEnemy(this.atkData.dodgeAtk ? 6 : 3.5);
+    const t = this.atkData.pickup ? null : this.target || this.nearestEnemy(this.atkData.dodgeAtk ? 6 : 3.5);
     if (t) { const dx = t.pos.x - this.pos.x, dz = t.pos.z - this.pos.z; if (Math.hypot(dx, dz) > 0.01) this.rotY = this.prevRot = yawOf(dx, dz); }
     if (this.atkData.clip) this.play(this.atkData.clip, this.atkData.speed, chained ? 0.1 : 0.12, true);
     if (this.atkData.rmScale) this.rmScale = this.atkData.rmScale;
     // step-in: with an enemy in range, slide in during start-up so the strike lands at the right spacing
     this.stepIn = null;
-    if (this === game.player && !this.atkData.throw && !this.atkData.projectile) {
+    if (this === game.player && !this.atkData.throw && !this.atkData.projectile && !this.atkData.pickup) {
       const dg = this.atkData.dodgeAtk;   // a dodge counter homes in: it looks farther and slides farther, so it connects
       const tt = this.target || this.nearestEnemy(dg ? 6 : 3.0);
       if (tt) {
@@ -1560,6 +1562,7 @@ class Fighter {
       if (ht) this.faceDir(ht.pos.x - this.pos.x, ht.pos.z - this.pos.z, 0.6);
     }
     if (f === a.startup - 2) sfx('whoosh', this === game.player ? 0.9 : 0.5);
+    if (a.pickup && f === a.startup) { const k = this.pickTarget; this.pickTarget = null; if (k && props.includes(k) && !this.held) pickupProp(this, k); }
     if (a.projectile === 'item' && f === a.startup) { throwHeld(this); }
     else if (a.projectile && f === a.startup && game.player) {
       const hand = this.tipWorld(a.limb || 'hd_r', new THREE.Vector3()), tgt = game.player.pos.clone().setY(1.2);
@@ -1595,7 +1598,7 @@ class Fighter {
           if (this === game.player) { addStyle(60, null); if (this.relics.has('frozen_grip')) { ringFx(g.pos, 0x9fe8ff, 3.2); for (const o of fighters) if (o.team === 1 && o.pos.distanceTo(g.pos) < 3.2) o.slowT = 3; } }
         }
       } else if (f > a.startup + a.active + 10) this.setState(S.FREE);   // whiffed grab: recover quickly
-    } else if (!a.projectile && f >= a.startup && f < a.startup + a.active && !(this.hasHit && (a.throw || this !== game.player))) this.checkHit();
+    } else if (!a.projectile && !a.pickup && f >= a.startup && f < a.startup + a.active && !(this.hasHit && (a.throw || this !== game.player))) this.checkHit();
     if (f >= atkTotal(a)) { if (this.grabbed) { this.grabbed.grabber = null; this.grabbed = null; } this.setState(S.FREE); }
     if (this.stepIn && f < a.startup) {
       const st = this.stepIn, d = Math.hypot(st.t.pos.x - this.pos.x, st.t.pos.z - this.pos.z);
@@ -2031,7 +2034,7 @@ class Player extends Fighter {
   grabAction() {
     if (this.held) { this.startAttack('item_throw'); return; }
     const pr = nearestProp(this.pos, 1.5), en = this.nearestEnemy(1.3);
-    if (pr && (!en || pr.d < Math.hypot(en.pos.x - this.pos.x, en.pos.z - this.pos.z) - 0.15)) { pickupProp(this, pr.prop); return; }
+    if (pr && (!en || pr.d < Math.hypot(en.pos.x - this.pos.x, en.pos.z - this.pos.z) - 0.15)) { this.pickTarget = pr.prop; this.startAttack('item_pickup'); this.faceDir(pr.prop.pos.x - this.pos.x, pr.prop.pos.z - this.pos.z, 1); this.prevRot = this.rotY; return; }
     this.startAttack('throw');
   }
   // directional specials once unlocked: forward+P, back+K, forward+K
@@ -3070,7 +3073,7 @@ function spawnProp(kind, pos, dur) {
   else { m.rotation.y = Math.random() * 6.28; m.position.set(pos.x, 0, pos.z); }
   level.add(m);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.4, 20), new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.22, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(pos.x, 0.025, pos.z); level.add(ring);
-  props.push({ kind, dur: dur || I.dur, m, ring, pos: new THREE.Vector3(pos.x, 0, pos.z), t: Math.random() * 6 });
+  props.push({ kind, dur: dur || Math.max(1, I.dur + rint(-1, 1)), m, ring, pos: new THREE.Vector3(pos.x, 0, pos.z), t: Math.random() * 6 });
 }
 function nearestProp(p, r) {
   let best = null, bd = r;
@@ -3081,15 +3084,14 @@ function pickupProp(f, k) {
   const i = props.indexOf(k); if (i < 0) return;
   props.splice(i, 1); level.remove(k.m); level.remove(k.ring);
   const m = buildItem(k.kind); f.visual.add(m); f.held = { kind: k.kind, dur: k.dur, mesh: m, swing: 0 };
-  f.heldQ = null; sfx('loot', 0.5); hud.flash(ITEMS[k.kind].name + ' (' + k.dur + ' uses)');
+  f.heldQ = null; sfx('loot', 0.5); hud.flash(ITEMS[k.kind].name);
 }
 // held item sits in the right hand: pointing along the forearm while swinging, held up and ready otherwise
 const _hq = new THREE.Quaternion(), _hv = new THREE.Vector3(), _he = new THREE.Vector3(), _hd = new THREE.Vector3();
 function placeHeld(f) {
   const h = f.held; if (!h) return;
   f.J('hd_r', _hv); f.J('el_r', _he);
-  if (f.state === S.ATTACK && f.atkData && (f.atkData.item || f.atkData.projectile === 'item')) _hd.copy(_hv).sub(_he).normalize();
-  else _hd.set(0.1, 0.8, -0.4).normalize();
+  _hd.copy(_hv).sub(_he).normalize();
   _hq.setFromUnitVectors(UPV, _hd);
   if (!f.heldQ) f.heldQ = _hq.clone(); else f.heldQ.slerp(_hq, f.state === S.ATTACK ? 1 : 0.3);
   h.mesh.quaternion.copy(f.heldQ); h.mesh.position.copy(_hv);
@@ -3110,7 +3112,7 @@ function discardHeld(f) { const h = f.held; if (!h) return; f.visual.remove(h.me
 // each enemy a swing connects with costs one use
 function itemWear(f, at) {
   const h = f.held; if (!h) return;
-  h.dur--; sfx('hit', 0.5);
+  h.dur -= Math.random() < 0.2 ? 2 : 1; sfx('hit', 0.5);   // wear is a little uneven, and the player is never told how many hits are left
   if (h.dur <= 0) { const k = h.kind; discardHeld(f); shatter(at.clone(), k); hud.flash(ITEMS[k].name + ' broke!'); }
 }
 function throwHeld(f) {
@@ -3694,7 +3696,7 @@ const hud = {
       const W = WEAPONS[p.weapon.id], left = p.weapon.t !== undefined ? Math.ceil(p.weapon.t) + 's' : p.weapon.uses + ' hits';
       this.text(`${W.name}  ${left}`, 18, y, Math.round(13 * s), '#' + W.col.toString(16).padStart(6, '0'), 700); y += 18 * s;
     }
-    if (p.held) { const I = ITEMS[p.held.kind]; this.text(`${I.name}  ${'\u25A0'.repeat(p.held.dur)}${'\u25A1'.repeat(Math.max(0, I.dur - p.held.dur))}   P swing  \u00B7  P+G throw`, 18, y, Math.round(13 * s), '#ffd9a0', 700); y += 18 * s; }
+    if (p.held) { const I = ITEMS[p.held.kind]; this.text(`${I.name}${p.held.dur <= 1 ? ' (cracked)' : ''}   P swing  \u00B7  P+G throw`, 18, y, Math.round(13 * s), '#ffd9a0', 700); y += 18 * s; }
     else if (game.nearProp) this.text(`P+G  pick up ${ITEMS[game.nearProp.kind].name}`, W / 2, H - 90 * s, Math.round(15 * s), '#ffe9b8', 800, 'center');
     if (p.rage > 0) { this.text(`RAGE  ${Math.ceil(p.rage)}s`, 18, y, Math.round(14 * s), '#ff5a3a', 900); y += 18 * s; }
     // combo counter
