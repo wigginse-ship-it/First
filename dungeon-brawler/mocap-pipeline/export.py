@@ -22,11 +22,12 @@ RIG_LEG = legl(Pb, 400) * _k
 def reach(P, k, f):
     fw, _ = body_frame(P, f); return (P[k][f] - P['hips'][f]) @ fw
 
-def segment(name, path, src, a, b, loop=False, mirror=False, speed=1.0, impact=None, impact_tip=None, hold=False, detrend=None):
+def segment(name, path, src, a, b, loop=False, mirror=False, speed=1.0, impact=None, impact_tip=None, hold=False, detrend=None, face=None):
     P, ft = get(path, src)
     step = max(1, int(round((1/30) / ft)))  # resample to 30 fps
     frames = list(range(a, b + 1, step))
     fw0 = np.mean([body_frame(P, f)[0] for f in range(a, min(a + step * 3, b) + 1)], axis=0); fw0[1] = 0; fw0 /= np.linalg.norm(fw0)
+    if face is not None: fw0 = np.array([np.sin(np.radians(face)), 0, np.cos(np.radians(face))])   # forward = this source yaw (e.g. the direction of the kick)
     # rotation taking actor forward -> -Z
     ang = np.arctan2(fw0[0], fw0[2])  # yaw of fw0 measured from +Z
     target = np.pi  # -Z
