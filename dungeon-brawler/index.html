@@ -681,10 +681,23 @@ const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _a = new THREE.Vect
 // The game's mocap gives a direction per bone; each model bone is swung from its rest direction onto that direction.
 const HERO = {
   ready: false, gltf: null, swapSides: false,
+  // Loads the glTF. If its geometry is embedded as a base64 data URI (the published single-folder build), decode it here
+  // and hand the loader a binary glTF, because pages may not fetch() data: URLs.
   load() {
+    const url = 'models/superhero_male/Superhero_Male_FullBody.gltf', L = new THREE.GLTFLoader();
+    const done = (res, g) => { HERO.gltf = g; HERO.ready = true; res(true); }, fail = (res, e) => { HERO.err = String(e && e.message || e); res(false); };
     return new Promise(res => {
-      try { new THREE.GLTFLoader().load('models/superhero_male/Superhero_Male_FullBody.gltf', g => { HERO.gltf = g; HERO.ready = true; res(true); }, undefined, () => res(false)); }
-      catch (e) { res(false); }
+      fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))).then(j => {
+        const b = j.buffers && j.buffers[0], m = b && /^data:[^,]*;base64,(.*)$/.exec(b.uri || '');
+        if (!m) { L.load(url, g => done(res, g), undefined, e => fail(res, e)); return; }
+        const bin = Uint8Array.from(atob(m[1]), c => c.charCodeAt(0)); delete b.uri; b.byteLength = bin.length;
+        const js = new TextEncoder().encode(JSON.stringify(j)), jl = (js.length + 3) & ~3, bl = (bin.length + 3) & ~3;
+        const out = new Uint8Array(12 + 8 + jl + 8 + bl).fill(0x20), dv = new DataView(out.buffer);
+        dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+        dv.setUint32(12, jl, true); dv.setUint32(16, 0x4E4F534A, true); out.set(js, 20);
+        const o = 20 + jl; dv.setUint32(o, bl, true); dv.setUint32(o + 4, 0x004E4942, true); out.fill(0, o + 8); out.set(bin, o + 8);
+        L.parse(out.buffer, url.replace(/[^/]*$/, ''), g => done(res, g), e => fail(res, e));
+      }).catch(e => fail(res, e));
     });
   },
 };
