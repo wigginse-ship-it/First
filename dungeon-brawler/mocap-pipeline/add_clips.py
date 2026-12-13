@@ -1,4 +1,4 @@
-# Add or rebuild knockdown clips in the existing mocap.json without regenerating everything (exec's the helper part of export.py).
+# (Knockdown clips are the original CMU 90_18 / 90_16 ones again; the settle helpers below are unused.) Add extra clips in the existing mocap.json without regenerating everything (exec's the helper part of export.py).
 # Each knockdown clip gets extra "settle" frames baked on the end: gravity pulls every limb down until all body parts rest on the floor.
 import sys, json
 src = open('export.py').read().split('\nclips = {}')[0]
@@ -55,31 +55,36 @@ def squash(c, start, k=2):
     c['d'] = [round(float(x), 3) for x in D[keep].reshape(-1)]; c['rm'] = [round(float(x), 3) for x in rm[keep].reshape(-1)]
     c['hf'] = [round(float(x), 3) for x in hf[keep].reshape(-1)]; c['hips'] = [c['hips'][i] for i in keep]; c['n'] = len(keep)
 new = {}
-new['ko'] = segment('ko', C + '090/90_17.bvh', 'cmu', 335, 600, hold=True); squash(new['ko'], 30)   # banana-peel slip: feet go out, lands on the back
-new['ko_rug'] = segment('ko_rug', C + '090/90_18.bvh', 'cmu', 50, 250, hold=True)   # legs yanked out, flat on the back, fast
-new['ko_fwd'] = segment('ko_fwd', C + '090/90_16.bvh', 'cmu', 250, 520, hold=True)  # face fall
+#new['ko'] = segment('ko', C + '090/90_17.bvh', 'cmu', 335, 600, hold=True); squash(new['ko'], 30)   # banana-peel slip: feet go out, lands on the back
+#new['ko_rug'] = segment('ko_rug', C + '090/90_18.bvh', 'cmu', 50, 250, hold=True)   # legs yanked out, flat on the back, fast
+#new['ko_fwd'] = segment('ko_fwd', C + '090/90_16.bvh', 'cmu', 250, 520, hold=True)  # face fall
 CUT = {'ko': 24, 'ko_rug': 28, 'ko_fwd': 66}
 for k, v in new.items():
     settle(v, CUT[k]); M['clips'][k] = v
     n = v['n']; D = np.array(v['d']).reshape(n, NB, 3)[-1]; P = fk(v['hips'][-1], D)
     print(k, n, 'rest heights', {j: round(float(P[j][1]), 2) for j in ('head', 'hd_l', 'hd_r', 'kn_l', 'kn_r', 'an_l', 'an_r', 'chest', 'hips')})
-# flying punch: CMU 75_03 run-and-leap supplies the body and the airtime; both arms come from the player's mocap haymaker ('power') timed so its
-# impact lands at the top of the leap. Per-bone layering of two mocap clips, nothing hand-keyed.
-base = segment('jump_punch', C + '075/075_03.bvh'.replace('075/075', '075/75'), 'cmu', 13 * 4, 37 * 4, impact=0)
-pw = M['clips']['e_haymaker']; nb = base['n']; APEX = 13
-Db = np.array(base['d']).reshape(nb, NB, 3); Dp = np.array(pw['d']).reshape(pw['n'], NB, 3)
+# flying punch: one long stretching step into a leap (CMU 75_03, the last stride of a run-up and the jump), and the arm comes over the top in an arc
+# (the haymaker mocap) and then shoots out fully extended (the lunge punch mocap) at the top of the leap. Per-bone layering of mocap clips.
+base = segment('jump_punch', C + '075/75_03.bvh', 'cmu', 19 * 4, 34 * 4, impact=0)
+nb = base['n']; APEX = 7
+Db = np.array(base['d']).reshape(nb, NB, 3)
+hay = M['clips']['e_haymaker']; lun = M['clips']['lunge_punch']
+Dh = np.array(hay['d']).reshape(hay['n'], NB, 3); Dl = np.array(lun['d']).reshape(lun['n'], NB, 3)
 ARM = list(range(5, 13))
 def smooth(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
-kk = min(1.0, pw['impact'] / 9.0)
+def samp(D, n, t):
+    t = min(n - 1, max(0, t)); i0 = int(t); i1 = min(n - 1, i0 + 1); fr = t - i0; return D[i0] * (1 - fr) + D[i1] * fr
 for i in range(nb):
-    w = smooth((i - 3) / 5) * (1 - smooth((i - (APEX + 5)) / 5))                # arms follow the punch from just before the leap to just after the landing starts
-    tp = min(pw['n'] - 1, max(0, pw['impact'] + (i - APEX) * kk))
-    i0 = int(tp); i1 = min(pw['n'] - 1, i0 + 1); fr = tp - i0
-    pa = Dp[i0] * (1 - fr) + Dp[i1] * fr
+    w = smooth((i - 0.5) / 3) * (1 - smooth((i - (APEX + 3)) / 4))                      # arms follow the punch from just before the leap to just after the landing starts
+    arc = samp(Dh, hay['n'], hay['impact'] + (i - APEX) * 0.8 - 1.5)                    # over-the-top arc on the way up...
+    ext = samp(Dl, lun['n'], lun['impact'] + (i - APEX))                                # ...to a fully outstretched punch at the top
+    k = smooth((i - (APEX - 3)) / 3)
+    pa = arc * (1 - k) + ext * k
     for b in ARM:
         v = Db[i, b] * (1 - w) + pa[b] * w; Db[i, b] = v / np.linalg.norm(v)
 base['d'] = [round(float(x), 3) for x in Db.reshape(-1)]
-base['impact'] = APEX; base['tip'] = 'hd_r'; base['src'] += ' + arms from e_haymaker'
-M['clips']['jump_punch'] = base; print('jump_punch', nb, 'impact', APEX)
+base['impact'] = APEX; base['tip'] = 'hd_r'; base['src'] += ' + arms from e_haymaker, lunge_punch'
+M['clips']['jump_punch'] = base
+rm = np.array(base['rm']).reshape(-1, 2); print('jump_punch', nb, 'impact', APEX, 'travel', round(float(np.linalg.norm(rm[-1] - rm[0])), 2), 'to impact', round(float(np.linalg.norm(rm[APEX] - rm[0])), 2))
 M['clips'].pop('ko_drop', None)
 json.dump(M, open(MJ, 'w'), separators=(',', ':'))
