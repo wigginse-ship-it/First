@@ -12,5 +12,7 @@ def add(name, path, a, b, imp, tip='hd_r', face=True, speed=1.0, **kw):
 add('item_pickup', C + '026/26_09.bvh', 130, 420, 272, face=False)
 add('item_bat', C + '124/124_07.bvh', 290, 440, 336)
 add('item_bat2', C + '124/124_07.bvh', 975, 1110, 1015)
+add('item_bat3', C + '124/124_02.bvh', 350, 480, 404)
+add('item_bat4', C + '124/124_02.bvh', 1010, 1130, 1062)
 add('item_pitch', C + '124/124_01.bvh', 330, 530, 446)
 json.dump(M, open(MJ, 'w'), separators=(',', ':'))

@@ -119,6 +119,12 @@ const MOVES = {
   // held items (picked up props): swing them, or throw them
   item_swing: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.1, slow: true }, item: true, clip: 'item_bat', speed: 1.4, dmg: 11, hitstun: 24, blockstun: 12, radius: 0.4, lunge: 0.8, push: 3, knockback: 4, next: {} },
   item_swing2: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.1, slow: true }, item: true, clip: 'item_bat2', speed: 1.4, dmg: 11, hitstun: 24, blockstun: 12, radius: 0.4, push: 3, knockback: 4, next: {} },
+  item_swing3: { ko: { clip: 'ko', knock: 7, launch: 3, speed: 1.1, slow: true }, item: true, clip: 'item_bat3', speed: 1.4, dmg: 12, hitstun: 26, blockstun: 12, radius: 0.4, lunge: 1.0, push: 3.2, knockback: 4.5, next: {} },
+  item_swing4: { ko: { clip: 'ko', knock: 9, launch: 5, speed: 1.0, slow: true }, item: true, clip: 'item_bat4', speed: 1.3, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, lunge: 1.2, push: 4, knockback: 5.5, next: {} },
+  item_stab: { ko: { clip: 'ko', knock: 4, launch: 1.5, speed: 1.2, slow: true }, item: true, clip: 'straight', speed: 1.5, dmg: 8, hitstun: 20, blockstun: 10, radius: 0.38, lunge: 0.9, push: 2.2, knockback: 3, next: {} },
+  item_stab2: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.2, slow: true }, item: true, clip: 'lunge_punch', speed: 1.4, dmg: 10, hitstun: 22, blockstun: 11, radius: 0.4, lunge: 1.6, push: 3, knockback: 4, next: {} },
+  item_heave: { ko: { clip: 'ko', knock: 4, launch: 7, speed: 0.95, slow: true }, item: true, clip: 'power', speed: 0.95, dmg: 14, hitstun: 32, blockstun: 14, radius: 0.5, lunge: 0.5, push: 2.4, knockback: 3.5, next: {} },
+  item_slam: { ko: { clip: 'ko', knock: 8, launch: 4, speed: 1.0, slow: true }, item: true, clip: 'e_haymaker', speed: 0.95, dmg: 15, hitstun: 34, blockstun: 15, radius: 0.5, lunge: 1.0, push: 4, knockback: 5, next: {} },
   item_pickup: { clip: 'item_pickup', speed: 2.4, dmg: 0, hitstun: 0, blockstun: 0, radius: 0.1, push: 0, pickup: true, next: {} },
   item_throw: { clip: 'item_pitch', speed: 1.6, dmg: 0, hitstun: 20, blockstun: 8, radius: 0.3, push: 1, projectile: 'item', next: {} },
   // ranged enemies: the strike motion releases a projectile instead of hitting
@@ -126,6 +132,23 @@ const MOVES = {
   bomb_lob: { clip: 'e_haymaker', speed: 0.9, dmg: 10, hitstun: 20, blockstun: 10, radius: 0.3, push: 1, projectile: 'bomb', next: {} },
   slime_lunge: { ko: { clip: 'ko', knock: 5, launch: 3, speed: 1.2 }, startup: 16, active: 7, recovery: 24, dmg: 7, hitstun: 16, blockstun: 10, limb: 'front', radius: 0.25, push: 3, lunge: 9, lunge_from: 16, lunge_to: 23, next: {} },
 };
+// carrying loops: each locomotion loop with the arms holding the object (one arm pose per kind of object, from mocap), keeping a third of the loop's own arm motion as sway
+const CARRY_GROUP = { plank: 'long', pipe: 'long', chair: 'chair', crate: 'heavy', barrel: 'heavy', vase: 'small', bottle: 'small' };
+function makeCarryClips(j) {
+  const ARMB = [6, 7, 8, 10, 11, 12], names = ['idle', 'run', 'jog', 'walk_back', 'walk_fwd', 'strafe_l', 'strafe_r', 'stalk', 'circle_l', 'circle_r'];
+  for (const g in j.carry) for (const nm of names) {
+    const c = j.clips[nm]; if (!c) continue;
+    const o = Object.assign({}, c), d = c.d.slice(), n = c.n;
+    ARMB.forEach((b, k) => {
+      const mx = [0, 0, 0]; for (let f = 0; f < n; f++) for (let a = 0; a < 3; a++) mx[a] += d[(f * 23 + b) * 3 + a] / n;
+      for (let f = 0; f < n; f++) {
+        const i = (f * 23 + b) * 3; let x = j.carry[g][k * 3] + 0.35 * (d[i] - mx[0]), y = j.carry[g][k * 3 + 1] + 0.35 * (d[i + 1] - mx[1]), z = j.carry[g][k * 3 + 2] + 0.35 * (d[i + 2] - mx[2]);
+        const l = Math.hypot(x, y, z) || 1; d[i] = x / l; d[i + 1] = y / l; d[i + 2] = z / l;
+      }
+    });
+    o.d = d; j.clips['carry_' + g + '_' + nm] = o;
+  }
+}
 function buildMoves() {
   for (const k in MOVES) {
     const m = MOVES[k]; if (!m.clip) continue;
@@ -1180,7 +1203,7 @@ class Fighter {
   }
   // locomotion picks go through a short hysteresis so jittery speeds don't restart fades every frame
   loco(name, speed, fade = 0.22) {
-    if (this.held && MOCAP.clips['carry_' + name]) name = 'carry_' + name;   // carrying something: arms stay up holding it
+    if (this.held && MOCAP.clips['carry_' + CARRY_GROUP[this.held.kind] + '_' + name]) name = 'carry_' + CARRY_GROUP[this.held.kind] + '_' + name;   // carrying something: arms hold it, in a stance that suits the object
     if (name === this.anim.name) { this.locoCand = null; this.play(name, speed, fade); return; }
     if (this.locoCand !== name) { this.locoCand = name; this.locoN = 0; }
     const cc = MOCAP.clips[this.anim.name];
@@ -1516,7 +1539,7 @@ class Fighter {
       const m = MOVES[n], b = m && m.throw ? 'T' : (m && (m.limb || '').startsWith('tt') ? 'K' : 'P');
       game.seq = chained ? (game.seq || '') + b : b; game.seqNamed = false;
     }
-    this.atkName = n; this.atkData = MOVES[n]; if (MOVES[n].item && this.held) this.atkData = itemMove(MOVES[n], this.held); this.hasHit = false; this.ghostMsg = false; this.hitSet = new Set();
+    this.atkName = n; this.atkData = MOVES[n]; if (MOVES[n].item && this.held) this.atkData = itemMove(MOVES[n], this.held, n); this.hasHit = false; this.ghostMsg = false; this.hitSet = new Set();
     if (this === game.player && !MOVES[n].throw && !MOVES[n].pickup) {
       const t0 = this.target || this.nearestEnemy(3.4);
       if (t0 && t0.team === 1 && t0.react) t0.react(n, MOVES[n]);
@@ -2039,7 +2062,7 @@ class Player extends Fighter {
   }
   // directional specials once unlocked: forward+P, back+K, forward+K
   attackFor(b) {
-    if (this.held && b === 'P') return (this.held.swing = (this.held.swing || 0) + 1) % 2 ? 'item_swing' : 'item_swing2';
+    if (this.held && b === 'P') return ITEM_COMBO[this.held.kind][0];
     const fwd = this.stick.y < -0.5, back = this.stick.y > 0.5, U = this.unlocked;
     const running = Math.hypot(this.vel.x, this.vel.z) > 3;
     if (b === 'PK') return fwd && U.has('sp_mantis') ? 'sp_mantis' : back && U.has('sp_haymaker') ? 'sp_haymaker' : 'sp_upper';
@@ -3096,7 +3119,20 @@ function placeHeld(f) {
   if (!f.heldQ) f.heldQ = _hq.clone(); else f.heldQ.slerp(_hq, f.state === S.ATTACK ? 1 : 0.3);
   h.mesh.quaternion.copy(f.heldQ); h.mesh.position.copy(_hv);
 }
-function itemMove(m, held) { const I = ITEMS[held.kind]; return Object.assign({}, m, { dmg: m.dmg * I.dmgMul, radius: m.radius + I.reach }); }
+// each kind of item has its own short combo; press P again during a swing to chain to the next one
+const ITEM_COMBO = {
+  plank: ['item_swing', 'item_swing2', 'item_swing3'],     // long: baseball swings
+  pipe: ['item_stab2', 'item_swing2', 'item_swing4'],      // long and thin: a thrust, then swings
+  chair: ['item_swing3', 'item_swing4'],                   // medium: big overhead swings
+  crate: ['item_heave', 'item_slam'],                      // heavy: a heave up, then a slam
+  barrel: ['item_slam', 'item_heave'],
+  vase: ['item_stab', 'item_swing2'],                      // small: quick jabs and smashes
+  bottle: ['item_stab2', 'item_stab'],
+};
+function itemMove(m, held, n) {
+  const I = ITEMS[held.kind], cb = ITEM_COMBO[held.kind], i = cb.indexOf(n);
+  return Object.assign({}, m, { dmg: m.dmg * I.dmgMul, radius: m.radius + I.reach, next: i >= 0 && i < cb.length - 1 ? { P: cb[i + 1] } : {} });
+}
 // small wooden/ceramic chunks fly out and settle on the floor
 function shatter(pos, kind) {
   const col = ITEMS[kind] ? ITEMS[kind].col : 0xaaaaaa;
@@ -4393,7 +4429,7 @@ fetch('mocap.json').then(async r => {
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; loadEl.textContent = `Loading motion capture… ${Math.round(got / 1024)} KB` + (total ? ` of ${Math.round(total / 1024)} KB` : ''); }
   return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
 }).then(j => {
-  MOCAP = j; BONE_LEN = BONES.map(([a, b]) => j.rig[a + '>' + b]); if (HUMAN_PROPS) humanize(); buildMoves();
+  MOCAP = j; BONE_LEN = BONES.map(([a, b]) => j.rig[a + '>' + b]); if (HUMAN_PROPS) humanize(); makeCarryClips(j); buildMoves();
   loadEl.textContent = 'Loading character…';
   return HERO.load();
 }).then(() => {
