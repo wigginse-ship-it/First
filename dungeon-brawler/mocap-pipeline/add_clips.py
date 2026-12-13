@@ -86,5 +86,10 @@ base['d'] = [round(float(x), 3) for x in Db.reshape(-1)]
 base['impact'] = APEX; base['tip'] = 'hd_r'; base['src'] += ' + arms from e_haymaker, lunge_punch'
 M['clips']['jump_punch'] = base
 rm = np.array(base['rm']).reshape(-1, 2); print('jump_punch', nb, 'impact', APEX, 'travel', round(float(np.linalg.norm(rm[-1] - rm[0])), 2), 'to impact', round(float(np.linalg.norm(rm[APEX] - rm[0])), 2))
+# dodge counter: spinning back kick (Mixamo "Mma Spinning Back Kick", exported as Collada, no skin). The fighter spins a half turn and the heel goes back into the target.
+from mixamo import canon_dae
+MX = '/tmp/mx/kick/Mma Kick.dae'; cache[MX] = canon_dae(MX)
+M['clips']['spin_back_kick'] = segment('spin_back_kick', MX, 'cmu', 9, 46, impact=30, impact_tip='tt_r')
+print('spin_back_kick', M['clips']['spin_back_kick']['n'], M['clips']['spin_back_kick']['impact'])
 M['clips'].pop('ko_drop', None)
 json.dump(M, open(MJ, 'w'), separators=(',', ':'))

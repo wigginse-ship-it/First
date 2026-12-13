@@ -98,7 +98,7 @@ const MOVES = {
   sp_tornado: { ko: { clip: 'ko', knock: 8, side: 6, launch: 8, spin: 18, speed: 0.9, slow: true }, clip: 'tornado', speed: 1.0, dmg: 25, hitstun: 40, blockstun: 18, radius: 0.42, push: 3, knockback: 6, launch: 4, special: 2, rmScale: { x: 0.15, z: 0.5 }, next: {} },
   sp_haymaker: { ko: { clip: 'ko', knock: 14, side: 3, launch: 5, spin: 8, speed: 0.9, slow: true }, clip: 'e_haymaker', speed: 0.9, dmg: 24, hitstun: 40, blockstun: 18, radius: 0.48, lunge: 2.2, push: 4.5, knockback: 6, special: 2, next: {} },
   dodge_p: { ko: { clip: 'ko', knock: 7, launch: 2.5, speed: 1.2, slow: true }, clip: 'lunge_punch', speed: 1.55, dmg: 13, hitstun: 28, blockstun: 12, radius: 0.45, push: 3, lunge: 4.5, lunge_from: 0, dodgeAtk: true, next: { P: 'straight', K: 'roundhouse' } },
-  dodge_k: { ko: { clip: 'ko', knock: 10, launch: 2, speed: 1.2, slow: true }, clip: 'side_kick', speed: 1.35, dmg: 15, hitstun: 30, blockstun: 13, radius: 0.36, push: 3.5, knockback: 4, dodgeAtk: true, next: {} },
+  dodge_k: { ko: { clip: 'ko', knock: 10, launch: 2, speed: 1.2, slow: true }, clip: 'spin_back_kick', speed: 1.5, dmg: 15, hitstun: 30, blockstun: 13, radius: 0.4, push: 3.5, knockback: 4, dodgeAtk: true, next: {} },
   jump_kick: { ko: { clip: 'ko', knock: 8, launch: 5, speed: 1.0, slow: true }, clip: 'jump_kick', speed: 1.0, dmg: 14, hitstun: 28, blockstun: 13, radius: 0.32, push: 2.8, knockback: 3, next: {} },
   // unlocked by levelling up
   lunge_punch: { ko: { clip: 'ko', knock: 7, launch: 2.5, speed: 1.2, slow: true }, clip: 'lunge_punch', speed: 1.2, dmg: 12, hitstun: 24, blockstun: 12, radius: 0.42, push: 3, next: { P: 'straight' } },
@@ -255,7 +255,10 @@ function aoify(m) {
   m.customProgramCacheKey = () => 'ao1';
   return m;
 }
-const glowTex = canvasTex(128, 128, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }, 1, 1);
+const glowTex = canvasTex(128, 128, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); for (let i = 0; i <= 12; i++) { const t = i / 12; r.addColorStop(t, 'rgba(255,255,255,' + (Math.pow(1 - t, 2.6) * (1 - Math.pow(t, 6))).toFixed(4) + ')'); } g.fillStyle = r; g.fillRect(0, 0, w, h); }, 1, 1);   // smooth quadratic-ish falloff, no visible edge
+// soft ring (runes) and a vertical fade (moonbeams): gradients instead of hard-edged geometry
+const ringTex = canvasTex(128, 128, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); for (let i = 0; i <= 16; i++) { const t = i / 16; r.addColorStop(t, 'rgba(255,255,255,' + Math.max(0, Math.exp(-Math.pow((t - 0.8) / 0.09, 2)) * (1 - Math.pow(t, 12))).toFixed(4) + ')'); } g.fillStyle = r; g.fillRect(0, 0, w, h); }, 1, 1);
+const beamTex = canvasTex(8, 128, (g, w, h) => { const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, 'rgba(255,255,255,0.0)'); r.addColorStop(0.35, 'rgba(255,255,255,0.35)'); r.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }, 1, 1);
 const blobTex = canvasTex(128, 128, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, 'rgba(0,0,0,0.7)'); r.addColorStop(0.55, 'rgba(0,0,0,0.35)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }, 1, 1);
 function toon(color, opts = {}) {
   const key = color + JSON.stringify(opts);
@@ -536,12 +539,12 @@ function updateDoor(dt) { if (stairsPad && stairsPad.userData && stairsPad.userD
 // burn in the rooms while corridors stay dark. A handful of real lights (some cast shadows) are handed to whichever sources are
 // nearest the player, so every room can hold several coloured lights without paying for all of them.
 const THEME_FX = {
-  'Stone Keep': { pal: [0xff8a3a, 0x4a82ff, 0xffb050], kinds: ['brazier', 'lantern', 'beam', 'brazier'] },
+  'Stone Keep': { pal: [0xff8a3a, 0x1f55ff, 0xffb050], kinds: ['brazier', 'lantern', 'beam', 'brazier'] },
   'Mossy Crypt': { pal: [0x6aff8a, 0xffc04a, 0x9affd0], kinds: ['fungus', 'brazier', 'lantern', 'beam'] },
   'Lava Forge': { pal: [0xff3a10, 0xffa030, 0xff6a20], kinds: ['brazier', 'rune', 'brazier', 'lantern'] },
   'Frozen Caverns': { pal: [0x7ae8ff, 0xb08aff, 0xffffff], kinds: ['crystal', 'beam', 'crystal', 'lantern'] },
   'Golden Temple': { pal: [0xffc04a, 0xff6a3a, 0xfff0a0], kinds: ['brazier', 'rune', 'lantern', 'beam'] },
-  'Void Sanctum': { pal: [0xc04aff, 0x4a8aff, 0xff4ad0], kinds: ['crystal', 'rune', 'storm', 'crystal'] },
+  'Void Sanctum': { pal: [0xc04aff, 0x2a5cff, 0xff4ad0], kinds: ['crystal', 'rune', 'storm', 'crystal'] },
 };
 const NSHADOW = SHADOWS ? (matchMedia('(pointer: coarse)').matches ? 1 : 2) : 0, NPLAIN = 4;
 const lightSlots = [];
@@ -575,8 +578,8 @@ function addSource(kind, x, z, col, I) {
     for (let k = 0; k < 4; k++) { const h = 0.5 + Math.random() * 0.7, sh = addBasic(node, new THREE.ConeGeometry(0.09 + Math.random() * 0.05, h, 5), c.clone().lerp(new THREE.Color(0xffffff), 0.25 * k / 3), [(Math.random() - 0.5) * 0.35, h / 2 + 0.1, (Math.random() - 0.5) * 0.35]); sh.rotation.z = (Math.random() - 0.5) * 0.5; sh.rotation.x = (Math.random() - 0.5) * 0.5; }
     src.halo = addHalo(node, c, 2.4, 0.7, 0.45); src.y = 0.9;
   } else if (kind === 'rune') {
-    const ring = addBasic(node, new THREE.RingGeometry(0.72, 0.84, 36), c, [0, 0.035, 0], { transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); ring.rotation.x = -Math.PI / 2;
-    const ring2 = addBasic(node, new THREE.RingGeometry(0.34, 0.4, 24), c, [0, 0.036, 0], { transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); ring2.rotation.x = -Math.PI / 2;
+    const ring = addBasic(node, new THREE.PlaneGeometry(2.0, 2.0), c, [0, 0.035, 0], { map: ringTex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); ring.rotation.x = -Math.PI / 2;
+    const ring2 = addBasic(node, new THREE.PlaneGeometry(0.95, 0.95), c, [0, 0.036, 0], { map: ringTex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); ring2.rotation.x = -Math.PI / 2;
     for (let k = 0; k < 6; k++) { const sp = addBasic(node, new THREE.PlaneGeometry(0.06, 0.62), c, [0, 0.037, 0], { transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); sp.rotation.x = -Math.PI / 2; sp.rotation.z = k * Math.PI / 3; }
     src.halo = addHalo(node, c, 2.6, 0.3, 0.3); src.ring = ring; src.y = 0.55; src.I *= 0.8;
   } else if (kind === 'fungus') {
@@ -586,8 +589,8 @@ function addSource(kind, x, z, col, I) {
     src.halo = addHalo(node, c, 1.8, 0.3, 0.45); src.y = 0.45; src.I *= 0.85;
   } else if (kind === 'beam') {
     const bc = c.clone().lerp(new THREE.Color(0xffffff), 0.5);
-    addBasic(node, new THREE.CylinderGeometry(0.5, 1.15, 3.4, 20, 1, true), bc, [0, 1.7, 0], { transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const spot = addBasic(node, new THREE.CircleGeometry(1.15, 24), bc, [0, 0.03, 0], { transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false }); spot.rotation.x = -Math.PI / 2;
+    addBasic(node, new THREE.CylinderGeometry(0.5, 1.15, 3.4, 20, 1, true), bc, [0, 1.7, 0], { map: beamTex, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const spot = addBasic(node, new THREE.PlaneGeometry(3.2, 3.2), bc, [0, 0.03, 0], { map: glowTex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }); spot.rotation.x = -Math.PI / 2;
     src.col = bc; src.y = 2.9; src.I *= 0.5;
   } else if (kind === 'storm') {
     src.y = 3.0; src.I *= 0.6; src.next = 1 + Math.random() * 4; src.fT = 0; src.col = new THREE.Color(0xb8c8ff);
