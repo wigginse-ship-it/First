@@ -1796,8 +1796,8 @@ class Fighter {
     if (!isDot && !armored) {
       const big = tag === 'open' || tag === 'counter' || tag === 'finisher' || crit || (a.special >= 2);
       const weight = blocked || tag === 'guard' ? 0 : big ? 2 : heavy ? 1 : 0.5;
-      // white flash on clean hits, blue-grey tick on guards
-      impact.flash(this, weight >= 1 ? 4 : 2, blocked || tag === 'guard' ? 0x3a6aa0 : weight >= 2 ? 0xffffff : 0xd8d8d8);
+      // white flash on clean hits, blue-grey tick on guards (the player only: enemies no longer flash)
+      if (this === game.player) impact.flash(this, weight >= 1 ? 4 : 2, blocked || tag === 'guard' ? 0x3a6aa0 : weight >= 2 ? 0xffffff : 0xd8d8d8);
       if (weight > 0) {
         impact.pop(this, 0.05 * weight);
         impact.dirKick(-tx, -tz, 0.035 + 0.045 * weight);
