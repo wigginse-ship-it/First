@@ -41,6 +41,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 </div>
 <canvas id="ui"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
+<script src="three-addons.js"></script>
 <script>
 {
 'use strict';
@@ -670,6 +671,56 @@ const fighters = [];
 const tmpV = new THREE.Vector3(), tmpF = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0), FWDV = new THREE.Vector3(0, 0, -1);
 
+
+// ------------------------------------------------------------ skinned hero model (Quaternius Universal Base Characters, CC0)
+// The game's mocap gives a direction per bone; each model bone is swung from its rest direction onto that direction.
+const HERO = {
+  ready: false, gltf: null, swapSides: false,
+  load() {
+    return new Promise(res => {
+      try { new THREE.GLTFLoader().load('models/superhero_male/Superhero_Male_FullBody.gltf', g => { HERO.gltf = g; HERO.ready = true; res(true); }, undefined, () => res(false)); }
+      catch (e) { res(false); }
+    });
+  },
+};
+// [model bone, model child used as the rest direction (null = world up), game bones averaged for the target direction]
+const HERO_MAP = [
+  ['pelvis', 'spine_01', ['hips>spine']], ['spine_01', 'spine_02', ['hips>spine', 'spine>chest']], ['spine_02', 'spine_03', ['spine>chest']],
+  ['spine_03', 'neck_01', ['spine>chest', 'chest>neck']], ['neck_01', 'Head', ['chest>neck', 'neck>head']], ['Head', null, ['head>headtop']],
+];
+for (const s of ['l', 'r']) HERO_MAP.push(
+  ['clavicle_' + s, 'upperarm_' + s, ['chest>sh_' + s]], ['upperarm_' + s, 'lowerarm_' + s, ['sh_' + s + '>el_' + s]],
+  ['lowerarm_' + s, 'hand_' + s, ['el_' + s + '>wr_' + s]], ['hand_' + s, 'middle_01_' + s, ['wr_' + s + '>hd_' + s]],
+  ['thigh_' + s, 'calf_' + s, ['hip_' + s + '>kn_' + s]], ['calf_' + s, 'foot_' + s, ['kn_' + s + '>an_' + s]],
+  ['foot_' + s, 'ball_' + s, ['an_' + s + '>toe_' + s]], ['ball_' + s, 'ball_leaf_' + s, ['toe_' + s + '>tt_' + s]]);
+
+// outline for skinned meshes: inverted hull pushed along the skinned normal
+function heroOutline(t) {
+  const m = new THREE.MeshBasicMaterial({ color: 0x0f0a12, side: THREE.BackSide });
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * ' + t.toFixed(5) + ';'); };
+  return m;
+}
+// clothing shells cut out of the body mesh by bone weight and height, so they share its skeleton
+const comp = (a, i, k) => k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : k === 2 ? a.getZ(i) : a.getW(i);
+function heroShell(body, pred, off, mat) {
+  const g = body.geometry, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = body.skeleton.bones;
+  const nv = pos.count, ok = new Uint8Array(nv), v = new THREE.Vector3();
+  for (let i = 0; i < nv; i++) {
+    let bj = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = comp(sw, i, k); if (w > bw) { bw = w; bj = comp(si, i, k); } }
+    v.fromBufferAttribute(pos, i).applyMatrix4(body.matrixWorld);
+    ok[i] = pred(bones[bj].name, v) ? 1 : 0;
+  }
+  const idx = g.index ? g.index.array : null, tri = []; const n = idx ? idx.length : nv;
+  for (let i = 0; i < n; i += 3) { const a = idx ? idx[i] : i, b = idx ? idx[i + 1] : i + 1, c = idx ? idx[i + 2] : i + 2; if (ok[a] && ok[b] && ok[c]) tri.push(a, b, c); }
+  if (!tri.length) return null;
+  const ng = new THREE.BufferGeometry();
+  const P = new Float32Array(nv * 3); for (let i = 0; i < nv; i++) { P[i * 3] = pos.getX(i) + nor.getX(i) * off; P[i * 3 + 1] = pos.getY(i) + nor.getY(i) * off; P[i * 3 + 2] = pos.getZ(i) + nor.getZ(i) * off; }
+  ng.setAttribute('position', new THREE.BufferAttribute(P, 3)); ng.setAttribute('normal', nor); ng.setAttribute('skinIndex', si); ng.setAttribute('skinWeight', sw);
+  if (g.attributes.uv) ng.setAttribute('uv', g.attributes.uv);
+  ng.setIndex(tri);
+  const m = new THREE.SkinnedMesh(ng, mat); m.bind(body.skeleton, body.bindMatrix); m.frustumCulled = false; return m;
+}
+
 class Fighter {
   constructor(o = {}) {
     Object.assign(this, {
@@ -738,6 +789,73 @@ class Fighter {
       addMesh(foot, geoCache.foot || (geoCache.foot = new THREE.BoxGeometry(0.11, 0.08, 0.27)), c.shoe, [0, -0.02, -0.06]);
       this.limbs.push({ g: foot, foot: s });
     }
+    if (this.useModel && HERO.ready) this.attachHero();
+  }
+  // ---- skinned model: swap the primitive body for the rigged hero, dressed in this fighter's colours
+  attachHero() {
+    this.visual.traverse(o => { if (o.isMesh) o.visible = false; });   // primitives stay (gear and weapons hang off them) but are not drawn
+    const c = this.colors, src = HERO.gltf.scene, rig = THREE.SkeletonUtilsClone(src);
+    const bone = {}; let body = null, bodyN = 0;
+    rig.traverse(o => { if (o.isBone) bone[o.name] = o; if (o.isSkinnedMesh) { o.frustumCulled = false; const n = o.geometry.attributes.position.count; if (n > bodyN) { bodyN = n; body = o; } } });
+    rig.updateMatrixWorld(true);
+    const rest = {}, wp = new THREE.Vector3(), wp2 = new THREE.Vector3();
+    for (const [name, child] of HERO_MAP) {
+      const b = bone[name]; if (!b) continue;
+      const q = b.getWorldQuaternion(new THREE.Quaternion()), d = new THREE.Vector3(0, 1, 0);
+      if (child && bone[child]) d.copy(bone[child].getWorldPosition(wp2)).sub(b.getWorldPosition(wp)).normalize();
+      rest[name] = { q, d };
+    }
+    for (const n in bone) if (!rest[n]) rest[n] = { q: bone[n].getWorldQuaternion(new THREE.Quaternion()) };
+    // materials: toon-lit versions of the model's textures
+    const toonOf = (m, extra) => new THREE.MeshToonMaterial(Object.assign({ map: m.map || null, normalMap: null, gradientMap: grad, color: 0xffffff, transparent: !!m.transparent, alphaTest: m.alphaTest || 0 }, extra));
+    rig.traverse(o => { if (!o.isSkinnedMesh) return; const m = o.material;
+      if (o === body) { o.material = toonOf(m, { color: new THREE.Color(1, 1, 1).lerp(new THREE.Color(c.skin), this.skinTint || 0) }); o.userData.skin = true; }
+      else if (/hair|brow/i.test(m.name)) o.material = toonOf(m, { color: c.hair, alphaTest: 0.4 });
+      else o.material = toonOf(m, {}); });
+    if (body) {
+      const ol = new THREE.SkinnedMesh(body.geometry, heroOutline(0.006)); ol.bind(body.skeleton, body.bindMatrix); ol.frustumCulled = false; body.parent.add(ol);
+      const hipY = bone.pelvis.getWorldPosition(wp).y, kneeY = bone.calf_l.getWorldPosition(wp2).y, ankY = bone.foot_l.getWorldPosition(new THREE.Vector3()).y;
+      const dress = (pred, off, col) => { const m = heroShell(body, pred, off, toon(col)); if (m) body.parent.add(m); };
+      const isTorso = n => /^(spine_0[123]|clavicle_[lr])$/.test(n);
+      dress((n, v) => (isTorso(n) && v.y > hipY + 0.02) || (n === 'upperarm_l' || n === 'upperarm_r') && Math.abs(v.x) < 0.3, 0.007, c.top);                     // sleeveless top with shoulder caps
+      dress((n, v) => /^(pelvis|thigh_[lr]|calf_[lr])$/.test(n) && v.y > ankY + 0.1, 0.006, c.pants);                  // trousers
+      dress((n, v) => /^(foot_[lr]|ball_)/.test(n) || (/^calf_[lr]$/.test(n) && v.y < ankY + 0.13), 0.008, c.shoe);                                       // boots
+      dress((n, v) => /^hand_[lr]$/.test(n) || (/^lowerarm_[lr]$/.test(n) && Math.abs(v.x) > 0.62), 0.006, c.wrap);                                             // wrapped hands
+      dress((n, v) => n === 'pelvis' && v.y > hipY + 0.07 && v.y < hipY + 0.13, 0.009, c.band);                                                                  // belt
+    }
+    // headband
+    if (bone.Head) {
+      const hp = bone.Head.getWorldPosition(wp), tor = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.011, 6, 20), toon(c.band));
+      const hq = rest.Head.q, up = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
+      tor.quaternion.copy(hq.clone().invert().multiply(up)); tor.position.copy(bone.Head.worldToLocal(hp.clone().add(new THREE.Vector3(0, 0.125, 0.0))));
+      bone.Head.add(tor);
+    }
+    // closed fists: curl every finger toward the palm (palms face down in the T-pose)
+    const palm = new THREE.Vector3(0, -1, 0);
+    for (const n in bone) { const m = /^(index|middle|ring|pinky)_0([123])_[lr]$/.exec(n); if (!m) continue;
+      const b = bone[n], ch = b.children.find(k => k.isBone); if (!ch) continue;
+      const dd = ch.getWorldPosition(wp2).sub(b.getWorldPosition(wp)).normalize();
+      const ax = new THREE.Vector3().crossVectors(dd, palm).normalize().applyQuaternion(rest[n].q.clone().invert());
+      b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, [0, 1.35, 1.7, 1.2][+m[2]])); }
+    const lens = n => bone[n].getWorldPosition(wp).distanceTo(bone[n === 'thigh_l' ? 'calf_l' : 'foot_l'].getWorldPosition(wp2));
+    const modelLeg = lens('thigh_l') + lens('calf_l'), li = bi_('hip_l', 'kn_l'), lj = bi_('kn_l', 'an_l');
+    const holder = new THREE.Group(); holder.rotation.y = Math.PI; holder.add(rig); this.visual.add(holder);
+    this.rig = { holder, rig, bone, rest, scale: (BONE_LEN[li] + BONE_LEN[lj]) / modelLeg, pelvis: bone.pelvis.getWorldPosition(new THREE.Vector3()), q: new THREE.Quaternion(), qa: new THREE.Quaternion(), cache: {}, D: new THREE.Vector3(), E: new THREE.Vector3() };
+    holder.scale.setScalar(this.rig.scale);
+  }
+  poseHero() {
+    const R = this.rig, d = this.cur.d, jp = this.jp, cache = R.cache, D = R.D, E = R.E;
+    const gi = {}; const dir = (nm, out) => { let i = gi[nm]; if (i === undefined) { const [a, b] = nm.split('>'); i = gi[nm] = bi_(a, b) * 3; } return out.set(-d[i], d[i + 1], -d[i + 2]); };   // game space -> model space (model faces +z)
+    for (const [name, , gb] of HERO_MAP) {
+      const b = R.bone[name]; if (!b) continue;
+      D.set(0, 0, 0); for (const nm of gb) { const nn = HERO.swapSides ? nm.replace(/_([lr])\b/g, (m, x) => '_' + (x === 'l' ? 'r' : 'l')) : nm; D.add(dir(nn, E)); }
+      if (D.lengthSq() < 1e-8) continue; D.normalize();
+      const rs = R.rest[name], pq = cache[b.parent.name] || R.rest[b.parent.name].q;
+      R.q.setFromUnitVectors(rs.d, D).multiply(rs.q); cache[name] = R.q.clone();
+      b.quaternion.copy(R.qa.copy(pq).invert().multiply(R.q));
+    }
+    const s = R.scale, p = R.pelvis;
+    R.holder.position.set(jp[0] + p.x * s, jp[1] - p.y * s, jp[2] + p.z * s);   // holder is turned 180 deg about y, so the pelvis offset flips in x and z
   }
   // ---- animation player with cross-fades
   // ---- inertialized blending
@@ -900,6 +1018,7 @@ class Fighter {
     const right = new THREE.Vector3().crossVectors(_b, _a);
     if (right.lengthSq() < 1e-6) right.copy(rs);
     this.orient(this.head, this.J('head', tmpF), up3[0], up3[1], up3[2], right.x, right.y, right.z);
+    if (this.rig) this.poseHero();
   }
   tipWorld(limb, out) {
     // hits are judged on the raw mocap pose so blending never costs reach or timing
@@ -1535,7 +1654,7 @@ function levelUpFx(p, mv) {
 
 class Player extends Fighter {
   constructor() {
-    super({ name: 'You', team: 0 });
+    super({ name: 'You', team: 0, useModel: true });
     this.xp = 0; this.xpNext = xpForLevel(1); this.tank = true; this.stick = { x: 0, y: 0 };
     this.unlocked = new Set(); this.canJumpAttack = true; this.buffs = {};
     this.base = { atk: 10, def: 10, maxHp: 100 }; this.gear = { head: null, body: null, hands: null, feet: null };
@@ -3864,6 +3983,9 @@ fetch('mocap.json').then(async r => {
   return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
 }).then(j => {
   MOCAP = j; BONE_LEN = BONES.map(([a, b]) => j.rig[a + '>' + b]); buildMoves();
+  loadEl.textContent = 'Loading character…';
+  return HERO.load();
+}).then(() => {
   boot();
   requestAnimationFrame(frame);
   go.disabled = false; go.textContent = 'Tap to fight'; loadEl.textContent = ''; renderDojo();

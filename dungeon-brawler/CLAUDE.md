@@ -13,3 +13,5 @@ Mocap pipeline (`mocap-pipeline/`): `bvh.py` parses BVH, `canon.py` maps joints,
 Tests (`tests/`): Playwright + headless Chrome; the page exposes `window.__game` hooks. Serve three.js locally in tests (route the CDN URL to a local three.min.js).
 
 Published as a Claude artifact: https://claude.ai/artifact/PQ6MJSNiDYmko39W8zSCPA
+
+Hero model: the player is a skinned Quaternius Universal Base Characters male (CC0, free Standard pack) in `models/superhero_male/`, loaded with `three-addons.js` (GLTFLoader + SkeletonUtils.clone from three r150, converted to classic scripts). `Fighter.attachHero/poseHero` aim each model bone along the mocap bone directions. Clothing (top, trousers, boots, wraps, belt, headband) is cut from the body mesh by bone weight and recoloured from `colors`, so gear colours still apply. Enemies still use the primitive body. The model has no facial expressions yet. Character previews for choosing models are in `reference/`.
