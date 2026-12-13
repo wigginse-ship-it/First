@@ -175,12 +175,17 @@ function press(a) {
   if (game.killCine && a !== 'mute' && a !== 'gear') endKillCam();
   if (a === 'gear') { if (game.player) game.menu = !game.menu; return; }   // inventory / moves screen (pauses)
   if (a === 'mute') { setMuted(!audio.muted); hud.flash(audio.muted ? 'Sound off' : 'Sound on'); return; }
-  if (DIR_V[a] && !input.held[a]) { input.dirDown = input.dirDown || {}; input.dirDown[a] = performance.now(); }
+  if (DIR_V[a] && !input.held[a]) { input.dirDown = input.dirDown || {}; input.dirDown[a] = performance.now(); input.dirRun = input.dirRun || {}; input.dirRun[a] = playerRunning(); }
   if (!input.held[a]) input.taps[a] = true; input.held[a] = true;
 }
 const DIR_V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+// a dodge tap only counts from standing or walking; tapping a direction while already running just steers
+function playerRunning() {
+  const p = game.player; if (!p || !p.pos || !p.prev) return false;
+  return Math.hypot(p.pos.x - p.prev.x, p.pos.z - p.prev.z) / FIXED > 2.5 || Math.hypot(p.stick ? p.stick.x : 0, p.stick ? p.stick.y : 0) > 0.6;
+}
 function release(a) {
-  if (DIR_V[a] && input.held[a] && input.dirDown && performance.now() - (input.dirDown[a] || 0) < 200) input.tapDir = { x: DIR_V[a][0], y: DIR_V[a][1] };
+  if (DIR_V[a] && input.held[a] && input.dirDown && performance.now() - (input.dirDown[a] || 0) < 200 && !(input.dirRun && input.dirRun[a])) input.tapDir = { x: DIR_V[a][0], y: DIR_V[a][1] };
   input.held[a] = false;
 }
 function consume(a) { if (input.taps[a]) { input.taps[a] = false; return true; } return false; }
@@ -3209,7 +3214,7 @@ ui.addEventListener('pointerdown', e => {
     const rest = joyRest(), R = JOY_R * UIS, onPad = Math.hypot(e.clientX - rest.x, e.clientY - rest.y) < R * 1.25;
     // touching the pad itself acts like a d-pad (direction from the pad's centre); elsewhere the stick floats under your thumb
     touch.base = onPad ? rest : { x: e.clientX, y: e.clientY }; touch.knob = { x: e.clientX, y: e.clientY };
-    touch.tap = { t: performance.now(), x: e.clientX, y: e.clientY, onPad, moved: 0 };
+    touch.tap = { t: performance.now(), x: e.clientX, y: e.clientY, onPad, moved: 0, run: playerRunning() };
     if (onPad) { let vx = (e.clientX - rest.x) / R, vy = (e.clientY - rest.y) / R; const l = Math.hypot(vx, vy); if (l > 1) { vx /= l; vy /= l; } input.touchMove = l > 0.12 ? { x: vx, y: vy } : { x: 0, y: 0 }; }
   }
   else touch.roles[e.pointerId] = 'cam';
@@ -3238,7 +3243,7 @@ function endPointer(e) {
   else if (role === 'joy') {
     touch.joyId = null; input.touchMove = { x: 0, y: 0 };
     const T = touch.tap; touch.tap = null;
-    if (T && T.onPad && performance.now() - T.t < 230 && T.moved < 18 * UIS) {
+    if (T && T.onPad && !T.run && performance.now() - T.t < 230 && T.moved < 18 * UIS) {
       const rest = joyRest(), R = JOY_R * UIS, dx = (T.x - rest.x) / R, dy = (T.y - rest.y) / R, l = Math.hypot(dx, dy);
       if (l > 0.25) input.tapDir = { x: dx / l, y: dy / l };
     }
