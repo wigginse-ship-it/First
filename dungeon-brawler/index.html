@@ -3041,6 +3041,7 @@ function updateGibs(dt) {
 }
 function clearGibs() { for (const b of gibs) scene.remove(b.g); gibs.length = 0; }
 // kill cam: a quick slow-motion angle on every regular kill (under a second, HUD stays up)
+const KILLCAM_ON = false;   // per-kill slow-motion camera, off for now (boss kills keep their own cinematic)
 function startKillCam(f) {
   const p = game.player; if (!p || game.cine || game.bossCine || game.killCine) return;
   for (const o of fighters) if (o !== f && o.team === 1 && o.state === S.ATTACK && o.pos.distanceTo(p.pos) < 5) return;   // never steal the view mid-fight
@@ -3834,7 +3835,7 @@ const game = {
         const c = f.pos.clone(); blastFx(c, 0xff7a1a, 5); ringFx(c, 0xffb43a, 2.6); cam.shake = Math.max(cam.shake, 0.35);
         areaHit(c, this.player, 2.6, { ...EXPLODE, dmg: EXPLODE.dmg + this.floor * 2, noProc: true }, f);
       }, 450);
-      if (!f.boss && !f.reaper) startKillCam(f);
+      if (KILLCAM_ON && !f.boss && !f.reaper) startKillCam(f);
       if (f.boss) {
         this.bossAlive = false; this.bossFight = null; unsealStairs();
         setTimeout(() => hud.flash('The seal breaks! The stairs are open.'), 4300);
