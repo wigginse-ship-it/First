@@ -84,7 +84,7 @@ for i in range(nb):
         v = Db[i, b] * (1 - w) + pa[b] * w; Db[i, b] = v / np.linalg.norm(v)
 base['d'] = [round(float(x), 3) for x in Db.reshape(-1)]
 base['impact'] = APEX; base['tip'] = 'hd_r'; base['src'] += ' + arms from e_haymaker, lunge_punch'
-M['clips']['jump_punch'] = base
+# (reverted to the original 56_06 clip in export.py) M['clips']['jump_punch'] = base
 rm = np.array(base['rm']).reshape(-1, 2); print('jump_punch', nb, 'impact', APEX, 'travel', round(float(np.linalg.norm(rm[-1] - rm[0])), 2), 'to impact', round(float(np.linalg.norm(rm[APEX] - rm[0])), 2))
 # dodge counter: spinning back kick (Mixamo "Mma Spinning Back Kick", exported as Collada, no skin). The fighter spins a half turn and the heel goes back into the target.
 from mixamo import canon_dae
