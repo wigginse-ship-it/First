@@ -1490,18 +1490,19 @@ class Fighter {
     }
     if (this === game.player) for (const d of fighters) if (d.mech === 'doppel' && d.aggro && d.state !== S.KO && MOVES[n] && MOVES[n].clip && !MOVES[n].throw && !MOVES[n].projectile && !n.startsWith('jump')) d.copyQueue = { move: n, t: 22 };
     this.setState(S.ATTACK);
-    const t = this.target || this.nearestEnemy(3.5);
+    const t = this.target || this.nearestEnemy(this.atkData.dodgeAtk ? 6 : 3.5);
     if (t) { const dx = t.pos.x - this.pos.x, dz = t.pos.z - this.pos.z; if (Math.hypot(dx, dz) > 0.01) this.rotY = this.prevRot = yawOf(dx, dz); }
     if (this.atkData.clip) this.play(this.atkData.clip, this.atkData.speed, chained ? 0.1 : 0.12, true);
     if (this.atkData.rmScale) this.rmScale = this.atkData.rmScale;
     // step-in: with an enemy in range, slide in during start-up so the strike lands at the right spacing
     this.stepIn = null;
     if (this === game.player && !this.atkData.throw && !this.atkData.projectile) {
-      const tt = this.target || this.nearestEnemy(3.0);
+      const dg = this.atkData.dodgeAtk;   // a dodge counter homes in: it looks farther and slides farther, so it connects
+      const tt = this.target || this.nearestEnemy(dg ? 6 : 3.0);
       if (tt) {
         const d = Math.hypot(tt.pos.x - this.pos.x, tt.pos.z - this.pos.z), ideal = 0.75 + (tt.hurtR || 0.3) * 0.5;
-        const fr = Math.max(3, (this.atkData.startup || 8) - 1);
-        if (d > ideal && d < 3.0) this.stepIn = { t: tt, ideal, left: Math.min(1.9, d - ideal), fr, v: Math.min(9, 1.6 * Math.min(1.9, d - ideal) / (fr * FIXED)) };
+        const fr = Math.max(3, (this.atkData.startup || 8) - 1), cap = dg ? 4.5 : 1.9;
+        if (d > ideal && d < (dg ? 6 : 3.0)) this.stepIn = { t: tt, ideal, left: Math.min(cap, d - ideal), fr, v: Math.min(dg ? 14 : 9, 1.6 * Math.min(cap, d - ideal) / (fr * FIXED)) };
       }
     }
     if (this === game.player && this.atkData.special) {
@@ -1523,6 +1524,10 @@ class Fighter {
   stateAttack() {
     if (this.windup > 0) { this.windup--; this.sf--; if (this.windup === 0 && this.anim) this.anim.speed = this.atkData.speed; return { x: 0, z: 0 }; }
     const a = this.atkData, f = this.sf;
+    if (a.dodgeAtk && this === game.player && f <= a.startup) {   // keep the kick/punch aimed at them until it fires
+      const ht = this.target || this.nearestEnemy(6);
+      if (ht) this.faceDir(ht.pos.x - this.pos.x, ht.pos.z - this.pos.z, 0.6);
+    }
     if (f === a.startup - 2) sfx('whoosh', this === game.player ? 0.9 : 0.5);
     if (a.projectile && f === a.startup && game.player) {
       const hand = this.tipWorld(a.limb || 'hd_r', new THREE.Vector3()), tgt = game.player.pos.clone().setY(1.2);
@@ -3114,7 +3119,7 @@ function cineJolt(C, base, label) {
   V.impulse(0, -1, 1.8); V.cineFace = 'hit'; V.faceT = 0.45;
   cam.shake = Math.max(cam.shake, 0.45); C.hold = 5; sfx('hit'); addStyle(30); if (label) hud.pop(label);
 }
-const LAND = { heave: ['v_flip', 40], drag: ['ko', 999], smash: ['ko_fwd', 999], spin: ['v_side', 999] };
+const LAND = { heave: ['v_flip', 40], drag: ['ko', 999], smash: ['ko_fwd', 999], spin: ['ko', 999] };
 function cineLand(C, skipped) {
   const { A, V } = C;
   V.cineHold = false; V.pos.y = 0; V.projT = 0;
@@ -3126,6 +3131,7 @@ function cineLand(C, skipped) {
   tmpV.copy(V.pos); tmpV.y = 0.4;
   const landDmg = { heave: 16, drag: 20, smash: C.wall ? 30 : 22, spin: 24 }[C.kind];
   V.takeHit(A, { ...MOVES.throw, dmg: landDmg, cine: true, ko: { clip: 'ko', knock: 0, launch: 0, speed: 1, slow: true } }, tmpV.clone());
+  if (C.slide) { V.knock.set(C.dir.x * C.slide, 0, C.dir.z * C.slide); V.koRM = false; }   // skid along the ground (and off the wall) after the swing
   cam.shake = Math.max(cam.shake, 0.7); ringFx(V.pos, 0xd8c08a, 2.4); sfx('heavy'); sfx('throw');
   tmpV.copy(V.pos); tmpV.y = 0.15; spark(tmpV, true, true);
   addStyle(150); hud.pop(C.kind === 'smash' && C.wall ? 'WALL SMASH!' : { heave: 'DEVASTATING!', drag: 'SLAMMED!', smash: 'FACE PLANT!', spin: 'SENT FLYING!' }[C.kind]);
@@ -3348,8 +3354,9 @@ function cineStepMore(C, dt, fw, ai) {
     if (k > 0.3 && V.anim.name !== 'ko') { V.play('ko', 0.12, 0.25, true); V.anim.t = 0.35; V.cineFace = 'ko'; }
     if (ai >= 37) {
       const dir = C.tan && C.tan.lengthSq() > 1e-6 ? C.tan.normalize().multiplyScalar(0.6).add(new THREE.Vector3(nx, 0, nz).multiplyScalar(0.8)) : new THREE.Vector3(nx, 0, nz);
-      V.play('v_side', 0.75, 0.1, true);
-      launchVictim(C, dir, 3.6, { t0: 3, t1: 16, h: 1.0 });
+      V.play('ko', 0.8, 0.1, true); V.cineFace = 'ko';   // let go: they tumble back, hit the floor and skid, no feet landing
+      launchVictim(C, dir, 3.2, { t0: 0, t1: 24, h: 0.9 });
+      C.slide = 6.5;
     }
   }
 }
