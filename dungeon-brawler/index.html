@@ -1760,15 +1760,15 @@ class Fighter {
     if (att === P && tag === 'open' && this.whiffT > 0) { this.whiffT = 0; hud.pop('PUNISH!'); addStyle(60); }
     const heavy = a.dmg >= 12;
     // hitstop by weight (fighting-game style): guard taps barely pause, clean reads freeze hard
-    const hs = blocked ? 5 : tag === 'guard' ? 3 : tag === 'finisher' ? 20 : tag === 'open' ? 14 : tag === 'counter' ? 12 : heavy ? 9 : 5;
+    const hs = blocked ? 3 : tag === 'guard' ? 2 : tag === 'finisher' ? 12 : tag === 'open' ? 8 : tag === 'counter' ? 7 : heavy ? 5 : 3;
     // bosses shrug off two of every three light hits (no stagger)
     const armored = this.invincible || (this.boss && !blocked && a.dmg < 12 && this.hp - dmg > 0 && tag !== 'open' && tag !== 'counter' && (++this.armorCount % 3 !== 0));
-    if (!isDot) { att.hitstop = Math.max(att.hitstop, hs); this.hitstop = armored ? 3 : hs; }
+    if (!isDot) { att.hitstop = Math.max(att.hitstop, hs); this.hitstop = armored ? 2 : hs; }
     if (armored) { /* flinch only */ }
     else if (blocked) {
       dmg *= att === P ? (a.special ? 0.3 : 0.05) : 0.15; this.setState(S.BLOCKSTUN); this.stun = a.blockstun;
       if (att === P && a.special && this.maxPoise) { this.poise -= a.dmg * 2; this.poiseT = 1.6; if (this.poise <= 0) { hud.pop('GUARD CRUSH!'); setTimeout(() => this.state !== S.KO && this.makeDizzy(), 50); } }
-      if (att === P) { att.hitstop = Math.max(att.hitstop, 6); const k2 = 2.2; att.knock && att.knock.set(tx * k2, 0, tz * k2); }
+      if (att === P) { att.hitstop = Math.max(att.hitstop, 4); const k2 = 2.2; att.knock && att.knock.set(tx * k2, 0, tz * k2); }
       const k = (a.push || 1.5) * 1.4; this.knock.set(-tx * k, 0, -tz * k);
     } else {
       this.setState(S.HITSTUN); this.stun = a.hitstun;
@@ -1829,7 +1829,7 @@ class Fighter {
       const sx = -tz, sz = tx, side = k.side || 0;
       this.knock.set(-tx * k.knock + sx * side, 0, -tz * k.knock + sz * side);
       this.vel.y = k.launch || 0; this.spin = k.spin || 0; this.koRM = !!k.rm; this.bounced = 0;
-      this.hitstop = att.hitstop = 10;
+      this.hitstop = att.hitstop = 6;
       if (this.anim && !a.cine) this.play(k.clip, k.speed || 1.2, 0.06, true);
       if (a.cine) { this.knock.set(0, 0, 0); this.vel.y = 0; this.spin = 0; }
       if (this.mech === 'splitter' && (this.lastLimb || '').startsWith('hd') && !this.mini) {
