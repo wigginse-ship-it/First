@@ -2957,7 +2957,7 @@ function updateSpikes(dt) {
     const warn = ph > 1.6 && ph <= 2.0;
     s.spikes.position.y = up ? lerp(s.spikes.position.y, 0.02, 0.5) : warn ? -0.36 + Math.sin(s.t * 60) * 0.02 : lerp(s.spikes.position.y, -0.45, 0.2);
     if (up && !s.up) {
-      sfx('spike', 0.6);
+
       for (const f of fighters.slice()) {
         if (f.state === S.THROWN || f.invincible) continue;
         if (Math.abs(f.pos.x - s.pos.x) < CELL * 0.48 && Math.abs(f.pos.z - s.pos.z) < CELL * 0.48 && f.pos.y < 0.3) {
