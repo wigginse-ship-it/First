@@ -1024,8 +1024,8 @@ class Fighter {
     this.head.add(this.face);
     this.blinkT = rnd(1, 4);
     for (const s of ['l', 'r']) {
-      limb('chest', 'sh_' + s, 0.1, c.top);                       // shoulder yoke: a continuous rounded bridge from the chest out to the shoulder joint
-      ball('sh_' + s, 0.105, c.top);
+      limb('chest', 'sh_' + s, 0.082, c.top);                       // shoulder yoke: a continuous rounded bridge from the chest out to the shoulder joint
+      ball('sh_' + s, 0.078, c.top, [1, 0.95, 1]);
       limb('sh_' + s, 'el_' + s, 0.068, c.skin);
       limb('el_' + s, 'wr_' + s, 0.059, c.skin, 0, 0.75);
       limb('el_' + s, 'wr_' + s, 0.062, c.wrap, 0.7, 1);
