@@ -1837,7 +1837,13 @@ class Player extends Fighter {
     // P and K within a few frames of each other count as "P + K together"
     const pT = consume('punch'), kT = consume('kick');
     this.lastP = pT ? 0 : (this.lastP ?? 99) + 1; this.lastK = kT ? 0 : (this.lastK ?? 99) + 1;
-    if ((pT && this.lastK <= 5) || (kT && this.lastP <= 5)) {
+    // P and Guard pressed together (either order, within a few frames) = grab, same as guard-then-P
+    if ((pT && this.blockTap <= 5) || (this.blockTap === 0 && this.lastP <= 5 && !pT)) {
+      this.lastP = 99; this.blockTap = 99;
+      if (this.state === S.FREE || this.state === S.BLOCK) { if (this.anim) this.startAttack('throw'); }
+      else if (this.state === S.ATTACK && this.sf <= 7 && !(this.atkData && (this.atkData.special || this.atkData.throw))) this.startAttack('throw', true);
+      else this.buffer('P');
+    } else if ((pT && this.lastK <= 5) || (kT && this.lastP <= 5)) {
       if (this.state === S.ATTACK && this.sf <= 7 && !(this.atkData && this.atkData.special)) this.startAttack(this.attackFor('PK'), true); else this.buffer('PK');
       this.lastP = this.lastK = 99;
     } else { if (pT) this.buffer('P'); if (kT) this.buffer('K'); }
