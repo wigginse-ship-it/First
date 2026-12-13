@@ -542,11 +542,11 @@ function updateDoor(dt) { if (stairsPad && stairsPad.userData && stairsPad.userD
 // burn in the rooms while corridors stay dark. A handful of real lights (some cast shadows) are handed to whichever sources are
 // nearest the player, so every room can hold several coloured lights without paying for all of them.
 const THEME_FX = {
-  'Stone Keep': { pal: [0xff8a3a, 0x1f55ff, 0xffb050], kinds: ['brazier', 'lantern', 'beam', 'brazier'] },
-  'Mossy Crypt': { pal: [0x6aff8a, 0xffc04a, 0x9affd0], kinds: ['fungus', 'brazier', 'lantern', 'beam'] },
+  'Stone Keep': { pal: [0xff8a3a, 0x1f55ff, 0xffb050], kinds: ['brazier', 'lantern', 'brazier', 'brazier'] },
+  'Mossy Crypt': { pal: [0x6aff8a, 0xffc04a, 0x9affd0], kinds: ['fungus', 'brazier', 'lantern', 'fungus'] },
   'Lava Forge': { pal: [0xff3a10, 0xffa030, 0xff6a20], kinds: ['brazier', 'rune', 'brazier', 'lantern'] },
-  'Frozen Caverns': { pal: [0x7ae8ff, 0xb08aff, 0xffffff], kinds: ['crystal', 'beam', 'crystal', 'lantern'] },
-  'Golden Temple': { pal: [0xffc04a, 0xff6a3a, 0xfff0a0], kinds: ['brazier', 'rune', 'lantern', 'beam'] },
+  'Frozen Caverns': { pal: [0x7ae8ff, 0xb08aff, 0xffffff], kinds: ['crystal', 'lantern', 'crystal', 'lantern'] },
+  'Golden Temple': { pal: [0xffc04a, 0xff6a3a, 0xfff0a0], kinds: ['brazier', 'rune', 'lantern', 'brazier'] },
   'Void Sanctum': { pal: [0xc04aff, 0x2a5cff, 0xff4ad0], kinds: ['crystal', 'rune', 'storm', 'crystal'] },
 };
 const NSHADOW = SHADOWS ? (matchMedia('(pointer: coarse)').matches ? 1 : 2) : 0, NPLAIN = 4;
