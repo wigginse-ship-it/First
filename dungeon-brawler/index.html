@@ -859,7 +859,7 @@ const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _a = new THREE.Vect
 // The CMU skeleton has a short trunk and head on long legs, and short forearms: torso (hip to neck) 0.36 m against a human's ~0.52 for
 // these legs, forearm 0.22 against ~0.27. HUMAN_PROPS (or ?human in the URL) stretches those bones to human ratios; leg lengths stay so
 // the feet still plant on the mocap's hip height.
-const HUMAN_PROPS = /[?&]human/.test(location.search);
+const HUMAN_PROPS = !/[?&]nohuman/.test(location.search);   // on by default; ?nohuman restores the raw CMU rig proportions
 function humanize() {
   const k = { 'hips>spine': 1.45, 'spine>chest': 1.45, 'chest>neck': 1.45, 'neck>head': 1.3, 'head>headtop': 1.35 };
   for (const sd of ['l', 'r']) { k['el_' + sd + '>wr_' + sd] = 1.25; k['wr_' + sd + '>hd_' + sd] = 1.3; }
