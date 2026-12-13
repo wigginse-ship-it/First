@@ -232,6 +232,9 @@ scene.add(sun);
 const grad = new THREE.DataTexture(new Uint8Array([70, 150, 255]), 3, 1, THREE.RedFormat);
 grad.minFilter = grad.magFilter = THREE.NearestFilter;
 grad.needsUpdate = true;
+// the dungeon itself (floor, walls) uses a smooth ramp instead of three hard steps, so light falls off as a gradient and not as visible rings
+const gradSoft = new THREE.DataTexture(new Uint8Array(Array.from({ length: 64 }, (_, i) => { const x = i / 63, k = Math.min(1, Math.max(0, (x - 0.12) / 0.76)); return Math.round(255 * (0.27 + 0.73 * k * k * (3 - 2 * k))); })), 64, 1, THREE.RedFormat);
+gradSoft.minFilter = gradSoft.magFilter = THREE.LinearFilter; gradSoft.needsUpdate = true;
 const matCache = {};
 // rim light: a coloured edge glow, tinted by the nearest light source, that separates characters from dark backgrounds
 const RIM = { col: { value: new THREE.Color(0x6a7aff) }, k: { value: 0.3 } };
@@ -258,7 +261,7 @@ function aoify(m) {
 const glowTex = canvasTex(128, 128, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); for (let i = 0; i <= 12; i++) { const t = i / 12; r.addColorStop(t, 'rgba(255,255,255,' + (Math.pow(1 - t, 2.6) * (1 - Math.pow(t, 6))).toFixed(4) + ')'); } g.fillStyle = r; g.fillRect(0, 0, w, h); }, 1, 1);   // smooth quadratic-ish falloff, no visible edge
 // soft ring (runes) and a vertical fade (moonbeams): gradients instead of hard-edged geometry
 const ringTex = canvasTex(128, 128, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); for (let i = 0; i <= 16; i++) { const t = i / 16; r.addColorStop(t, 'rgba(255,255,255,' + Math.max(0, Math.exp(-Math.pow((t - 0.8) / 0.09, 2)) * (1 - Math.pow(t, 12))).toFixed(4) + ')'); } g.fillStyle = r; g.fillRect(0, 0, w, h); }, 1, 1);
-const beamTex = canvasTex(8, 128, (g, w, h) => { const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, 'rgba(255,255,255,0.0)'); r.addColorStop(0.35, 'rgba(255,255,255,0.35)'); r.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }, 1, 1);
+const beamTex = canvasTex(8, 128, (g, w, h) => { const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, 'rgba(255,255,255,0.0)'); r.addColorStop(0.3, 'rgba(255,255,255,0.45)'); r.addColorStop(0.62, 'rgba(255,255,255,0.35)'); r.addColorStop(0.9, 'rgba(255,255,255,0.06)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }, 1, 1);
 const blobTex = canvasTex(128, 128, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, 'rgba(0,0,0,0.7)'); r.addColorStop(0.55, 'rgba(0,0,0,0.35)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }, 1, 1);
 function toon(color, opts = {}) {
   const key = color + JSON.stringify(opts);
@@ -555,7 +558,21 @@ for (let i = 0; i < NSHADOW + NPLAIN; i++) {
 }
 let lightSources = [], lightTick = 0, nearestSrc = null;
 const addBasic = (parent, geo, col, pos, extra = {}) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ color: col, fog: false, toneMapped: false }, extra))); if (pos) m.position.set(pos[0], pos[1], pos[2]); parent.add(m); return m; };
-const addHalo = (parent, col, size, y, op = 0.5) => { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: op, fog: false, toneMapped: false })); h.scale.set(size, size, 1); h.position.y = y; parent.add(h); return h; };
+// Halo sprites are camera-facing discs, so any disc that pokes through a wall or the floor gets cut off with a hard edge. Each halo fades out
+// toward the wall plane next to its light and toward the floor, so it looks like light spreading over the surface instead of a clipped disc.
+const haloCam = { value: camera.matrixWorld };
+const addHalo = (parent, col, size, y, op = 0.5) => {
+  const mat = new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: op, fog: false, toneMapped: false });
+  const wall = { value: new THREE.Vector3(0, 0, 99) };   // (nx, nz, k): distance from the wall = nx * x + nz * z + k; k large = no wall nearby
+  mat.userData.wall = wall;
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uCam = haloCam; sh.uniforms.uWall = wall;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform mat4 uCam;\nvarying vec3 vHW;\nvoid main() {').replace('#include <fog_vertex>', '#include <fog_vertex>\n vHW = (uCam * mvPosition).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 uWall;\nvarying vec3 vHW;\nvoid main() {')
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n diffuseColor.a *= smoothstep(0.0, 0.9, uWall.x * vHW.x + uWall.y * vHW.z + uWall.z) * smoothstep(0.0, 0.7, vHW.y);');
+  };
+  const h = new THREE.Sprite(mat); h.scale.set(size, size, 1); h.position.y = y; parent.add(h); return h;
+};
 function addSource(kind, x, z, col, I) {
   const c = new THREE.Color(col), node = new THREE.Group(); node.position.set(x, 0, z); level.add(node);
   const dark = 0x1c1a1e, src = { kind, x, y: 1.0, z, col: c, I, node, ph: Math.random() * 100, d: 0, ox: 0, oz: 0, fl: 1, dark: false, room: -1 };
@@ -613,6 +630,10 @@ function lightRooms(T, shift) {
         x = c.x + (sd === 1 ? off : sd === 3 ? -off : 0); z = c.z + (sd === 2 ? off : sd === 0 ? -off : 0);
       }
       const src = addSource(kind, x, z, pal[(i + k) % pal.length], kind === 'brazier' ? I * 1.25 : I); src.room = i;
+      if (src.halo && !(kind === 'lantern' || kind === 'beam' || kind === 'rune' || kind === 'storm')) {   // wall-mounted: tell the halo where the wall is
+        const W = sd === 1 ? x + 0.55 : sd === 3 ? x - 0.55 : sd === 2 ? z + 0.55 : z - 0.55;
+        src.halo.material.userData.wall.value.set(sd === 1 ? -1 : sd === 3 ? 1 : 0, sd === 2 ? -1 : sd === 0 ? 1 : 0, sd === 1 ? W : sd === 3 ? -W : sd === 2 ? W : -W);
+      }
     }
   });
 }
@@ -701,8 +722,8 @@ function buildLevel(floorNum) {
   const T = themeFor(floorNum); world.theme = T;
   // deeper loops through the themes shift the hue so no two floors look alike
   const shift = c => { const col = new THREE.Color(c); if (T.cycle) { const hsl = {}; col.getHSL(hsl); col.setHSL((hsl.h + 0.08 * T.cycle) % 1, hsl.s, hsl.l * Math.pow(0.9, T.cycle)); } return col; };
-  const floorMat = new THREE.MeshToonMaterial({ color: shift(T.floorCol), gradientMap: grad, map: T.floorTex });
-  const wallMat = aoify(new THREE.MeshToonMaterial({ color: shift(T.wallCol), gradientMap: grad, map: T.wallTex }));
+  const floorMat = new THREE.MeshToonMaterial({ color: shift(T.floorCol), gradientMap: gradSoft, map: T.floorTex });
+  const wallMat = aoify(new THREE.MeshToonMaterial({ color: shift(T.wallCol), gradientMap: gradSoft, map: T.wallTex }));
   scene.background.set(shift(T.fog)); scene.fog.color.set(shift(T.fog)); scene.fog.near = T.fogNear; scene.fog.far = T.fogFar;
   ambient.color.set(shift(T.amb)); ambient.intensity = T.ambI * 0.22; hemi.color.set(shift(T.amb)).lerp(new THREE.Color(0xffffff), 0.25); _fogBase.copy(scene.fog.color);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(N * CELL, N * CELL), floorMat);
