@@ -876,20 +876,44 @@ class Fighter {
     const holder = new THREE.Group(); holder.rotation.y = Math.PI; holder.add(rig); this.visual.add(holder);
     this.rig = { holder, rig, bone, rest, scale: (BONE_LEN[li] + BONE_LEN[lj]) / modelLeg, pelvis: bone.pelvis.getWorldPosition(new THREE.Vector3()), q: new THREE.Quaternion(), qa: new THREE.Quaternion(), cache: {}, D: new THREE.Vector3(), E: new THREE.Vector3() };
     holder.scale.setScalar(this.rig.scale);
+    const armL = (x, y) => bone[x].getWorldPosition(wp).distanceTo(bone[y].getWorldPosition(wp2));
+    Object.assign(this.rig, { arm: { L1: armL('upperarm_l', 'lowerarm_l'), L2: armL('lowerarm_l', 'hand_l') }, v1: new THREE.Vector3(), v2: new THREE.Vector3(), v3: new THREE.Vector3(), v4: new THREE.Vector3() });
   }
   poseHero() {
     const R = this.rig, d = this.cur.d, jp = this.jp, cache = R.cache, D = R.D, E = R.E;
     const gi = {}; const dir = (nm, out) => { let i = gi[nm]; if (i === undefined) { const [a, b] = nm.split('>'); i = gi[nm] = bi_(a, b) * 3; } return out.set(-d[i], d[i + 1], -d[i + 2]); };   // game space -> model space (model faces +z)
-    for (const [name, , gb] of HERO_MAP) {
-      const b = R.bone[name]; if (!b) continue;
-      D.set(0, 0, 0); for (const nm of gb) { const nn = HERO.swapSides ? nm.replace(/_([lr])\b/g, (m, x) => '_' + (x === 'l' ? 'r' : 'l')) : nm; D.add(dir(nn, E)); }
-      if (D.lengthSq() < 1e-8) continue; D.normalize();
+    const aim = name => {   // swing the bone from its rest direction onto D (model space)
+      const b = R.bone[name]; if (!b) return;
       const rs = R.rest[name], pq = cache[b.parent.name] || R.rest[b.parent.name].q;
       R.q.setFromUnitVectors(rs.d, D).multiply(rs.q); cache[name] = R.q.clone();
       b.quaternion.copy(R.qa.copy(pq).invert().multiply(R.q));
-    }
+    };
+    const fromGame = gb => { D.set(0, 0, 0); for (const nm of gb) D.add(dir(nm, E)); if (D.lengthSq() < 1e-8) return false; D.normalize(); return true; };
+    for (const [name, , gb] of HERO_MAP) { if (/^(upperarm|lowerarm|hand)_/.test(name) || !R.bone[name]) continue; if (fromGame(gb)) aim(name); }
     const s = R.scale, p = R.pelvis;
     R.holder.position.set(jp[0] + p.x * s, jp[1] - p.y * s, jp[2] + p.z * s);   // holder is turned 180 deg about y, so the pelvis offset flips in x and z
+    // arms: put the wrist where the mocap has it relative to the shoulder (scaled to this model's arm) and solve the elbow with a
+    // two-bone solve, using the mocap elbow as the pole, so punches reach and elbows sit where they should
+    R.holder.updateMatrixWorld(true);
+    const v1 = R.v1, v2 = R.v2, v3 = R.v3, v4 = R.v4;
+    for (const sd of ['l', 'r']) {
+      const up = R.bone['upperarm_' + sd]; if (!up) continue;
+      const L1 = R.arm.L1 * s, L2 = R.arm.L2 * s, S = this.visual.worldToLocal(up.getWorldPosition(v1));
+      const a = JI['sh_' + sd] * 3, e = JI['el_' + sd] * 3, w = JI['wr_' + sd] * 3;
+      v2.set(jp[w] - jp[a], jp[w + 1] - jp[a + 1], jp[w + 2] - jp[a + 2]);                       // mocap shoulder -> wrist
+      const gameReach = BONE_LEN[bi_('sh_' + sd, 'el_' + sd)] + BONE_LEN[bi_('el_' + sd, 'wr_' + sd)];
+      const dist = clamp(v2.length() * (L1 + L2) / gameReach, 0.06, (L1 + L2) * 0.995);
+      v2.normalize();                                                                              // reach direction u
+      v3.set(jp[e] - jp[a], jp[e + 1] - jp[a + 1], jp[e + 2] - jp[a + 2]); v3.addScaledVector(v2, -v3.dot(v2));   // mocap elbow, off the reach line
+      if (v3.lengthSq() < 1e-6) v3.set(0, -1, 0).addScaledVector(v2, v2.y);
+      v3.normalize();
+      const ax = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, L1 * L1 - ax * ax));
+      v4.copy(v2).multiplyScalar(ax).addScaledVector(v3, h);                                       // elbow relative to the shoulder
+      D.set(-v4.x, v4.y, -v4.z).normalize(); aim('upperarm_' + sd);
+      E.copy(v2).multiplyScalar(dist).sub(v4);                                                     // elbow -> wrist
+      D.set(-E.x, E.y, -E.z).normalize(); aim('lowerarm_' + sd);
+      if (fromGame(['wr_' + sd + '>hd_' + sd])) aim('hand_' + sd);
+    }
   }
   // ---- animation player with cross-fades
   // ---- inertialized blending
