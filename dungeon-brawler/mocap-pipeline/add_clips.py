@@ -63,6 +63,23 @@ for k, v in new.items():
     settle(v, CUT[k]); M['clips'][k] = v
     n = v['n']; D = np.array(v['d']).reshape(n, NB, 3)[-1]; P = fk(v['hips'][-1], D)
     print(k, n, 'rest heights', {j: round(float(P[j][1]), 2) for j in ('head', 'hd_l', 'hd_r', 'kn_l', 'kn_r', 'an_l', 'an_r', 'chest', 'hips')})
-new2 = segment('jump_punch', C + '056/56_06.bvh', 'cmu', 667 * 4, 710 * 4, impact=705 * 4, impact_tip='hd_r'); M['clips']['jump_punch'] = new2; print('jump_punch', new2['n'], new2['impact'])
+# flying punch: CMU 75_03 run-and-leap supplies the body and the airtime; both arms come from the player's mocap haymaker ('power') timed so its
+# impact lands at the top of the leap. Per-bone layering of two mocap clips, nothing hand-keyed.
+base = segment('jump_punch', C + '075/075_03.bvh'.replace('075/075', '075/75'), 'cmu', 13 * 4, 37 * 4, impact=0)
+pw = M['clips']['e_haymaker']; nb = base['n']; APEX = 13
+Db = np.array(base['d']).reshape(nb, NB, 3); Dp = np.array(pw['d']).reshape(pw['n'], NB, 3)
+ARM = list(range(5, 13))
+def smooth(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
+kk = min(1.0, pw['impact'] / 9.0)
+for i in range(nb):
+    w = smooth((i - 3) / 5) * (1 - smooth((i - (APEX + 5)) / 5))                # arms follow the punch from just before the leap to just after the landing starts
+    tp = min(pw['n'] - 1, max(0, pw['impact'] + (i - APEX) * kk))
+    i0 = int(tp); i1 = min(pw['n'] - 1, i0 + 1); fr = tp - i0
+    pa = Dp[i0] * (1 - fr) + Dp[i1] * fr
+    for b in ARM:
+        v = Db[i, b] * (1 - w) + pa[b] * w; Db[i, b] = v / np.linalg.norm(v)
+base['d'] = [round(float(x), 3) for x in Db.reshape(-1)]
+base['impact'] = APEX; base['tip'] = 'hd_r'; base['src'] += ' + arms from e_haymaker'
+M['clips']['jump_punch'] = base; print('jump_punch', nb, 'impact', APEX)
 M['clips'].pop('ko_drop', None)
 json.dump(M, open(MJ, 'w'), separators=(',', ':'))
