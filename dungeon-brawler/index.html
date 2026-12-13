@@ -679,11 +679,13 @@ const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _a = new THREE.Vect
 
 // ------------------------------------------------------------ skinned hero model (Quaternius Universal Base Characters, CC0)
 // The game's mocap gives a direction per bone; each model bone is swung from its rest direction onto that direction.
+const HERO_ON = false;   // skinned Quaternius hero for the player; off = the original primitive brawler
 const HERO = {
   ready: false, gltf: null, swapSides: false,
   // Loads the glTF. If its geometry is embedded as a base64 data URI (the published single-folder build), decode it here
   // and hand the loader a binary glTF, because pages may not fetch() data: URLs.
   load() {
+    if (!HERO_ON) return Promise.resolve(false);
     const url = 'models/superhero_male/Superhero_Male_FullBody.gltf', L = new THREE.GLTFLoader();
     const done = (res, g) => { HERO.gltf = g; HERO.ready = true; res(true); }, fail = (res, e) => { HERO.err = String(e && e.message || e); res(false); };
     return new Promise(res => {
@@ -1712,7 +1714,7 @@ function levelUpFx(p, mv) {
 
 class Player extends Fighter {
   constructor() {
-    super({ name: 'You', team: 0, useModel: true });
+    super({ name: 'You', team: 0, useModel: HERO_ON });
     this.xp = 0; this.xpNext = xpForLevel(1); this.tank = true; this.stick = { x: 0, y: 0 };
     this.unlocked = new Set(); this.canJumpAttack = true; this.buffs = {};
     this.base = { atk: 10, def: 10, maxHp: 100 }; this.gear = { head: null, body: null, hands: null, feet: null };
