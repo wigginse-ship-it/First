@@ -206,7 +206,8 @@ function press(a) {
   if (game.killCine && a !== 'mute' && a !== 'gear') endKillCam();
   if (a === 'gear') { if (game.player) game.menu = !game.menu; return; }   // inventory / moves screen (pauses)
   if (a === 'mute') { setMuted(!audio.muted); hud.flash(audio.muted ? 'Sound off' : 'Sound on'); return; }
-  if (DIR_V[a] && !input.held[a]) { input.dirDown = input.dirDown || {}; input.dirDown[a] = performance.now(); input.dirRun = input.dirRun || {}; input.dirRun[a] = playerRunning(); }
+  if (DIR_V[a] && !input.held[a]) { const now = performance.now(); input.lastPress = input.lastPress || {}; if (input.lastPress[a] && now - input.lastPress[a] < 330) input.runOn = a; input.lastPress[a] = now;   // double-tap and hold = run
+    input.dirDown = input.dirDown || {}; input.dirDown[a] = performance.now(); input.dirRun = input.dirRun || {}; input.dirRun[a] = playerRunning(); }
   if (!input.held[a]) input.taps[a] = true; input.held[a] = true;
 }
 const DIR_V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -996,7 +997,7 @@ function heroShell(body, pred, off, mat, smooth = 0) {
 class Fighter {
   constructor(o = {}) {
     Object.assign(this, {
-      name: 'Fighter', team: 0, level: 1, maxHp: 100, atk: 10, def: 10, walkSpeed: 1.3, runSpeed: 4.6,
+      name: 'Fighter', team: 0, level: 1, maxHp: 100, atk: 10, def: 10, walkSpeed: 1.3, runSpeed: 4.6, jogSpeed: 2.3,
       hurtH: 1.8, hurtR: 0.42, xpValue: 10, radius: 0.32,
       colors: { skin: 0xb07a4f, top: 0x217a80, pants: 0x2b2b38, wrap: 0xf2f2e6, hair: 0x140f0f, band: 0xd92626, shoe: 0x472e21 },
     }, o);
@@ -1491,7 +1492,7 @@ class Fighter {
     const dx = this.moveInput.x / this.moveInput.length(), dz = this.moveInput.z / this.moveInput.length();
     if (this.tank && !this.target) {
       const fw = this.forward(), ahead = dx * fw.x + dz * fw.z > 0;
-      const sp = (ahead ? this.runSpeed : this.walkSpeed * 0.8) * (this.buffMul ? this.buffMul('spd') : 1) * (this.spdMul || 1);
+      const sp = (ahead ? (this.noRun ? this.jogSpeed : this.runSpeed) : this.walkSpeed * 0.8) * (this.buffMul ? this.buffMul('spd') : 1) * (this.spdMul || 1);
       return { x: dx * sp * amt, z: dz * sp * amt };
     }
     if (this.target) {
@@ -1499,15 +1500,16 @@ class Fighter {
       const td = Math.hypot(this.target.pos.x - this.pos.x, this.target.pos.z - this.pos.z);
       const tl = { x: (this.target.pos.x - this.pos.x) / (td || 1), z: (this.target.pos.z - this.pos.z) / (td || 1) }, toward = dx * tl.x + dz * tl.z;
       const rs = this.runSpeed * (this.buffMul ? this.buffMul('spd') : 1) * (this.spdMul || 1);
-      if (amt > 0.7 && td > 2.0 && toward > 0.6) { this.faceTarget(0.25); return { x: dx * rs * amt, z: dz * rs * amt }; }
-      if (amt > 0.7 && toward < -0.6) { this.faceDir(dx, dz, 0.22); return { x: dx * rs * amt, z: dz * rs * amt }; }
+      if (!this.noRun && amt > 0.7 && td > 2.0 && toward > 0.6) { this.faceTarget(0.25); return { x: dx * rs * amt, z: dz * rs * amt }; }
+      if (!this.noRun && amt > 0.7 && toward < -0.6) { this.faceDir(dx, dz, 0.22); return { x: dx * rs * amt, z: dz * rs * amt }; }
       this.faceTarget(0.25);
       // sideways shuffles are slower than stepping in or out
       const loc = this.localOf({ x: dx, z: dz }), lat = Math.abs(loc.x) > Math.abs(loc.z) ? 0.6 : 1;
       return { x: dx * this.walkSpeed * amt * lat, z: dz * this.walkSpeed * amt * lat };
     }
     this.faceDir(dx, dz, 0.22);
-    return { x: dx * this.runSpeed * amt, z: dz * this.runSpeed * amt };
+    const fs = this.noRun ? this.jogSpeed : this.runSpeed;   // keyboard: walk at a jog until you double-tap and hold to run
+    return { x: dx * fs * amt, z: dz * fs * amt };
   }
   // pick the mocap clip for the current state
   chooseAnim() {
@@ -2085,6 +2087,9 @@ class Player extends Fighter {
     vx += (input.held.cam_right ? 1 : 0) - (input.held.cam_left ? 1 : 0) + (pad.cx || 0);
     vx = clamp(vx, -1, 1);
     this.stick = { x: vx, y: vy };
+    { const analog = Math.max(Math.hypot(input.touchMove.x || 0, input.touchMove.y || 0), Math.hypot(pad.x || 0, pad.y || 0));   // touch pad / gamepad stick keeps its own speed control
+      if (!(input.held.up || input.held.down || input.held.left || input.held.right)) input.runOn = null;
+      this.noRun = analog < 0.01 && !input.runOn; }
     // dodge: a quick tap on a direction (touch pad or keyboard)
     if (input.tapDir) {
       if (this.state === S.FREE || this.state === S.BLOCK) { this.dodgeStick = { x: input.tapDir.x, y: input.tapDir.y }; this.wantDodge = true; }
@@ -3110,11 +3115,25 @@ function pickupProp(f, k) {
   f.heldQ = null; sfx('loot', 0.5); hud.flash(ITEMS[k.kind].name);
 }
 // held item sits in the right hand: pointing along the forearm while swinging, held up and ready otherwise
-const _hq = new THREE.Quaternion(), _hv = new THREE.Vector3(), _he = new THREE.Vector3(), _hd = new THREE.Vector3();
+const _hq = new THREE.Quaternion(), _hv = new THREE.Vector3(), _he = new THREE.Vector3(), _hd = new THREE.Vector3(), _hl = new THREE.Vector3(), _hr = new THREE.Vector3(), _hm = new THREE.Matrix4(), _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3();
+const TWO_HANDED = { plank: 'club', pipe: 'club', chair: 'club', crate: 'box', barrel: 'box' };   // too big for one hand; vases and bottles are held in the right hand only
 function placeHeld(f) {
   const h = f.held; if (!h) return;
-  f.J('hd_r', _hv); f.J('el_r', _he);
-  _hd.copy(_hv).sub(_he).normalize();
+  const mode = TWO_HANDED[h.kind];
+  if (mode === 'box') {
+    // carried between both hands: the box sits across the line joining them
+    f.J('hd_l', _hl); f.J('hd_r', _hr); _hv.copy(_hl).add(_hr).multiplyScalar(0.5);
+    _hx.copy(_hr).sub(_hl); _hx.y *= 0.3; if (_hx.lengthSq() < 1e-4) _hx.set(1, 0, 0); _hx.normalize();
+    _hy.set(0, 1, 0).addScaledVector(_hx, -_hx.y).normalize(); _hz.crossVectors(_hx, _hy);
+    _hm.makeBasis(_hx, _hy, _hz); _hq.setFromRotationMatrix(_hm);
+    if (!f.heldQ) f.heldQ = _hq.clone(); else f.heldQ.slerp(_hq, 0.5);
+    h.mesh.quaternion.copy(f.heldQ); h.mesh.position.copy(_hv).addScaledVector(_hy, -(h.kind === 'barrel' ? 0.3 : 0.25));
+    return;
+  }
+  if (mode === 'club') {   // gripped with both hands, pointing along the forearms
+    f.J('hd_l', _hl); f.J('hd_r', _hr); f.J('el_l', _he); f.J('el_r', _hd);
+    _hv.copy(_hl).add(_hr).multiplyScalar(0.5); _he.add(_hd).multiplyScalar(0.5); _hd.copy(_hv).sub(_he).normalize();
+  } else { f.J('hd_r', _hv); f.J('el_r', _he); _hd.copy(_hv).sub(_he).normalize(); }
   _hq.setFromUnitVectors(UPV, _hd);
   if (!f.heldQ) f.heldQ = _hq.clone(); else f.heldQ.slerp(_hq, f.state === S.ATTACK ? 1 : 0.3);
   h.mesh.quaternion.copy(f.heldQ); h.mesh.position.copy(_hv);
@@ -4169,7 +4188,7 @@ const game = {
       // set dressing: traps, barrels, shrines, dark rooms
       if (Math.random() < 0.38) { const n = rint(1, 3); for (let k = 0; k < n; k++) { const c = [rint(r.x + 1, r.x + r.w - 2), rint(r.y + 1, r.y + r.h - 2)]; if (!pillarCells(r).some(q => q[0] === c[0] && q[1] === c[1])) spawnSpikes(c[0], c[1]); } }
       // (exploding barrels removed)
-      if (Math.random() < 0.7) { const n = rint(1, 3); for (let k = 0; k < n; k++) spawnProp(ITEM_KEYS[rint(0, ITEM_KEYS.length - 1)], this.roomSpot(r)); }
+      if (Math.random() < 0.16) spawnProp(ITEM_KEYS[rint(0, ITEM_KEYS.length - 1)], this.roomSpot(r));   // rare, about as often as food
       if (LOOT_ON && Math.random() < 0.28) spawnShrine(this.roomSpot(r));
       if (this.mod === 'darkness') this.darkRooms.add(i);   // every room keeps its own light sources; only the Darkness modifier blacks them out (no random dark rooms with a torch popping on)
     });
