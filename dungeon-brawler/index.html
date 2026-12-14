@@ -4070,6 +4070,7 @@ function stepEnding(dt) {
   E.black = E.phase === 'story' ? Math.max(0, 1 - E.t / 3) : E.black;
   if (s >= 6) E.white = Math.min(0.55, E.white + dt * 0.02);   // a cold, clinical white creeps in
   if (s >= 3 && E.ghosts.length) { const a = clamp((E.t - E.t3) / 6, 0, 1) * 0.6 * (E.phase === 'final' ? 1 - clamp((E.t - E.tF) / 8, 0, 1) * 0.3 : 1); setGhostA(E, a); for (const g of E.ghosts) g.visual.visible = a > 0.01; }
+  stepSun(E, dt);
   // heart monitor
   E.ecgA = 0;
   if (s >= 6 && !E.flat) { E.beatT += dt; E.ecgP = E.phase === 'final' ? lerp(E.ecgP, 0.55, dt * 0.4) : s < 9 ? 1.5 : s < 11 ? lerp(E.ecgP, 1.0, dt * 0.2) : lerp(E.ecgP, 0.8, dt * 0.2);   // a slow heartbeat: the sun, waking
@@ -4088,7 +4089,26 @@ function stepEnding(dt) {
   if (E.phase === 'card') { E.cardT += dt; E.black = Math.min(1, E.black + dt * 0.7); }
   if (E.phase === 'final' && E.fin) E.black = Math.min(1, E.black + dt * (E.choice === 'B' ? 0.2 : 0.5) * (E.t - E.fin > (E.choice === 'B' ? 3 : 1) ? 1 : 0));
 }
+function endSun(E, p) {   // the narrator, finally visible: a small, restless sun hanging in the air
+  const g = new THREE.Group(), fw = new THREE.Vector3(Math.sin(p.rotY), 0, Math.cos(p.rotY));
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff1b0, fog: false, toneMapped: false })); g.add(core);
+  const corona = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.35, fog: false, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(corona);
+  const gl = glowSpr(0xffb040, 5); gl.material.opacity = 0.8; g.add(gl);
+  const gl2 = glowSpr(0xfff0c0, 2.2); gl2.material.opacity = 0.9; g.add(gl2);
+  const rays = []; for (let k = 0; k < 10; k++) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 2.6), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0.28, fog: false, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); r.rotation.z = k / 10 * Math.PI * 2; g.add(r); rays.push(r); }
+  g.position.set(p.pos.x + fw.x * 2.4, 1.5, p.pos.z + fw.z * 2.4); g.scale.setScalar(0.01); scene.add(g);
+  E.sun = { g, core, corona, gl, gl2, rays, base: g.position.clone() };
+}
+function stepSun(E, dt) {
+  const S = E.sun; if (!S) return; const t = E.t, s = E.stage;
+  const sz = s < 4 ? 0 : E.phase === 'final' ? 1 + clamp((t - E.tF) / 20, 0, 1) * 9 : s < 6 ? 0.6 : s < 9 ? 0.8 : 1.0;
+  S.g.scale.setScalar(lerp(S.g.scale.x, Math.max(0.01, sz * (1 + (E.pulse || 0) * 0.22)), 1 - Math.exp(-3 * dt)));
+  S.g.position.set(S.base.x, S.base.y + Math.sin(t * 1.3) * 0.12, S.base.z);
+  S.rays.forEach((r, k) => { r.rotation.z += dt * (k % 2 ? 0.25 : -0.18); r.material.opacity = 0.2 + 0.16 * (E.pulse || 0) + 0.06 * Math.sin(t * 3 + k); });
+  spiritLight.position.copy(S.g.position); spiritLight.color.setHex(0xffc060); spiritLight.intensity = lerp(spiritLight.intensity, s >= 4 ? 5 + (E.pulse || 0) * 3 + (E.phase === 'final' ? 6 : 0) : spiritLight.intensity, 0.2); spiritLight.distance = 16;
+}
 function endStage(E, p, i) {
+  if (i === 4) endSun(E, p);
   if (i === 3) { E.t3 = E.t; endGhosts(E, p); }
   if (i === 6) { E.t6 = E.t; }
   if (i === 9) { E.t9 = E.t; E.ghosts.forEach((g, k) => setTimeout(() => { if (game.ending && g.anim) g.play('ko', 0.5, 0.3, true); }, 1500 + k * 2200)); }
@@ -4140,10 +4160,15 @@ function drawEnding() {
       g2.fillStyle = '#ffe2a0'; g2.font = `700 ${Math.round(22 * sc)}px Georgia,serif`; g2.fillText('WAKE THE SUN', b.x + b.w / 2, b.y + b.h * 0.46); g2.font = `600 ${Math.round(12 * sc)}px system-ui,sans-serif`; g2.fillStyle = 'rgba(255,255,255,0.6)'; g2.fillText('punch, kick or tap', b.x + b.w / 2, b.y + b.h * 0.78); }
     g2.restore();
   }
+  // the Hunger, watching: two pale eyes open in the dark as it speaks
+  if (s >= 15 && E.phase !== 'card') { const k = clamp((t - (E.t15 || (E.t15 = t))) / 1.6, 0, 1); if (k > 0) { g2.save(); g2.globalAlpha = Math.min(1, k * 1.4); g2.fillStyle = '#000'; g2.fillRect(0, 0, W, H); g2.globalAlpha = k * 0.95; g2.fillStyle = '#e8f0ff'; g2.shadowColor = '#bcd8ff'; g2.shadowBlur = 30 * sc;
+    for (const sx of [-1, 1]) { g2.beginPath(); g2.ellipse(W / 2 + sx * 70 * sc, H * 0.4, 26 * sc, 9 * sc * k, sx * -0.18, 0, Math.PI * 2); g2.fill(); }
+    g2.fillStyle = '#000'; for (const sx of [-1, 1]) { g2.beginPath(); g2.ellipse(W / 2 + sx * 70 * sc, H * 0.4, 4 * sc, 8 * sc * k, 0, 0, Math.PI * 2); g2.fill(); } g2.restore(); } }
   // fades
   if (E.black > 0) { g2.fillStyle = `rgba(0,0,0,${E.black})`; g2.fillRect(0, 0, W, H); }
   if (E.phase === 'card') {
     const u = E.cardT, line = (txt, t0, y, size, col, wide) => { const k = clamp((u - t0) / 1.6, 0, 1); if (k <= 0) return; g2.save(); g2.globalAlpha = k; g2.textAlign = 'center'; g2.font = `${wide ? '900' : 'italic 600'} ${Math.round(size * sc)}px system-ui,sans-serif`; g2.fillStyle = col; g2.shadowColor = col; g2.shadowBlur = 18 * sc; if (wide) g2.letterSpacing = Math.round(9 * sc) + 'px'; g2.fillText(txt, W / 2, y); g2.restore(); };
+    { const k = clamp((u - 6) / 4, 0, 1); if (k > 0) { g2.save(); g2.translate(W / 2, H * 0.46 + 110 * sc); g2.globalAlpha = k * 0.35; for (let r = 0; r < 18; r++) { g2.rotate(Math.PI * 2 / 18); g2.fillStyle = '#ffd070'; g2.beginPath(); g2.moveTo(0, 0); g2.lineTo(-10 * sc, -W * 0.5); g2.lineTo(10 * sc, -W * 0.5); g2.closePath(); g2.fill(); } g2.restore(); } }
     line('THE DESCENT', 1.5, H * 0.46, 46, '#ffe9b0', true);
     line('is over', 4, H * 0.46 + 54 * sc, 22, '#d8c89a', false);
     line('THE ASCENT', 8, H * 0.46 + 120 * sc, 40, '#ffd070', true);
@@ -4153,6 +4178,7 @@ function drawEnding() {
 function endEnding() {
   const p = game.player; const E = game.ending;
   if (E) for (const g of E.ghosts) g.remove();
+  if (E && E.sun) { scene.remove(E.sun.g); E.sun = null; }
   game.ending = null; if (p) { p.invuln = false; }
   voice.q.length = 0; voice.cur = null; hud.caption = null; spiritLight.distance = 10;
   meta.shards += 200; saveMeta();
@@ -5693,7 +5719,7 @@ go.addEventListener('click', () => {
 document.getElementById('devT').addEventListener('click', e => { e.preventDefault(); const d = document.getElementById('devP'); d.style.display = d.style.display === 'none' ? '' : 'none'; });
 if (/[?&]dev\b/.test(location.search)) document.getElementById('devP').style.display = '';
 window.__lights = () => lightSources; window.__ROLES = ROLES; window.__MODELS = MODELS; window.__world = world;
-window.__game = { startEnding, startCine, pickupProp, endIntroCine, narr, voice, hud, grantSpirit, clearSpirits, spawnSpirit, SPIRITS, say, spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
+window.__game = { startEnding, endStage, endChoose, startCine, pickupProp, endIntroCine, narr, voice, hud, grantSpirit, clearSpirits, spawnSpirit, SPIRITS, say, spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
 }
 </script>
 </body>
