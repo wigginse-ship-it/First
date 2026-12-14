@@ -37,7 +37,8 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
     <div id="dojo"></div>
     <button id="go" disabled>Loading…</button>
     <div id="dev" style="margin-top:14px;font:13px system-ui;color:#aaa;text-align:center"><a href="#" id="devT" style="color:#888">dev mode</a>
-      <div id="devP" style="display:none;margin-top:8px">Start floor <input id="devF" type="number" min="1" max="30" value="1" style="width:52px"> &nbsp; Level <input id="devL" type="number" min="1" max="60" value="1" style="width:52px"></div></div>
+      <div id="devP" style="display:none;margin-top:8px">Start floor <input id="devF" type="number" min="1" max="30" value="1" style="width:52px"> &nbsp; Level <input id="devL" type="number" min="1" max="60" value="1" style="width:52px">
+        <br><span style="display:inline-block;margin-top:6px">Start <select id="devM"><option value="normal">at the start of the floor</option><option value="boss">at that floor's boss</option><option value="asc">The Ascent (Long Stair)</option><option value="ascboss">Ascent: the Hunger (final boss)</option><option value="summit">Summit cutscene</option></select></span></div></div>
     <div id="load">Loading 3D engine…</div>
     <p class="keys" style="margin-top:18px;font-size:12px">Motion capture: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu).</p>
   </div>
@@ -5938,7 +5939,14 @@ go.addEventListener('click', () => {
     p.xp = 0; p.xpNext = xpForLevel(p.level); p.recalc(); p.hp = p.maxHp;
     if (dF > 1) { game.floor = dF; game.build(); }
   }
-  if (game.floor === 1) startIntroCine();
+  const dM = document.getElementById('devP').style.display !== 'none' ? document.getElementById('devM').value : 'normal';
+  if (dM !== 'normal') {
+    const p = game.player, toBoss = () => { const r = world.rooms[world.stairs]; const c = roomCenter(r); p.place(cellPos(c[0], r.y + 1)); cam.snap(); };
+    if (dM === 'boss') toBoss();
+    else if (dM === 'asc' || dM === 'ascboss') { game.floor = 6; beginAscent(); if (dM === 'ascboss') toBoss(); }
+    else if (dM === 'summit') { window.__asc = true; startSummit(); }
+  }
+  if (game.floor === 1 && dM === 'normal') startIntroCine();
   running = true; last = performance.now();
   const el = document.documentElement;
   if (el.requestFullscreen && matchMedia('(pointer: coarse)').matches) el.requestFullscreen().catch(() => {});
