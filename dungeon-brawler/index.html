@@ -2198,7 +2198,7 @@ class Player extends Fighter {
     if (consume('dodge')) this.wantDodge = true;
   }
   gainXp(n) {
-    this.xp += n;
+    n = Math.round(n * 1.4); this.xp += n;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext; this.level++; this.xpNext = xpForLevel(this.level);
       this.base.maxHp += 12; this.base.atk += 1.5; this.base.def += 1; this.recalc(); this.hp = this.maxHp;
