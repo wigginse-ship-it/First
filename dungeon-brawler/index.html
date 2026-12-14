@@ -2420,8 +2420,6 @@ class Enemy extends Fighter {
     this.phase2 = true; this.maxPoise *= 1.3; this.poise = this.maxPoise;
     hud.bossIntro = { t: 2.2, name: this.name + ' is enraged', title: 'Phase 2' }; game.slowmo = Math.max(game.slowmo || 0, 0.6);
     ringFx(this.pos, 0xff2a1a, 4); sfx('boss'); cam.shake = 0.5;
-    const aura = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.16, depthWrite: false, fog: false }));
-    aura.scale.set(1, 1.35, 1); aura.position.y = 1; this.visual.add(aura);
     const ri = roomAt(this.pos.x, this.pos.z), r = world.rooms[ri >= 0 ? ri : world.stairs];
   }
   onKoTick() { if (this.koFrames > 150 && !this.corpse) { this.corpse = true; const i = fighters.indexOf(this); if (i >= 0) fighters.splice(i, 1); this.removed = true; game.corpses.push(this); } }
@@ -3622,12 +3620,19 @@ function cineStepMore(C, dt, fw, ai) {
     V.rotY = V.prevRot = C.rot0 + ly;
     if (C.hits === 0 && ai > 22) cineJolt(C, 6, 'YANK!');
     if (C.hits === 1 && ai > 48) cineJolt(C, 7, 'YANK!');
-    if (ai >= n - 3) {
-      // whip them past you: they go flying in the direction they were being dragged
-      const q = Math.max(0, i0 - 6), qx = C.o.x + P[q * 3] * c + P[q * 3 + 1] * sn, qz = C.o.z - P[q * 3] * sn + P[q * 3 + 1] * c;
-      const dir = new THREE.Vector3(V.pos.x - qx, 0, V.pos.z - qz); if (dir.lengthSq() < 1e-4) dir.copy(fw);
-      V.play('ko', 1.0, 0.1, true); V.cineFace = 'ko';
-      launchVictim(C, dir, 3.0, { t0: 0, t1: 20, h: 0.7 });
+    if (C.line) {
+      // clothesline finisher: they're stood up in front of you, the arm comes round and sends them spinning
+      V.pos.set(A.pos.x + fw.x * 0.85, 0, A.pos.z + fw.z * 0.85); V.rotY = V.prevRot = A.rotY + Math.PI;
+      if (ai >= MOCAP.clips.clothesline.impact) {
+        C.line = false; cineJolt(C, 9, 'CLOTHESLINE!'); C.hold = 0;
+        V.play('ko', 0.9, 0.05, true); V.cineFace = 'ko';
+        launchVictim(C, fw, 3.4, { t0: 0, t1: 22, h: 1.1 });
+        impact.fov(5); cam.shake = Math.max(cam.shake, 0.8); sfx('heavy'); ringFx(V.pos, 0xffd070, 2.6);
+      }
+    } else if (ai >= n - 3) {
+      // hook them with the arm as the drag ends, then swing the clothesline
+      C.line = true; A.play('clothesline', 1.25, 0.1, true); A.cineFace = 'attack';
+      V.play('v_bent', 1, 0.1, true); C.hold = 0;
     }
   } else if (C.kind === 'smash') {
     // grab and shove them face-first into the floor (CMU 56_02; victim 19_05 then 90_16)
