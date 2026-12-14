@@ -33,7 +33,6 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <div id="intro">
   <div>
     <h1>The Descent</h1>
-    <p>Fight your way down through the dungeon with fists and kicks. Chain combos, block, sidestep, grab items and level up.</p>
     <p class="keys">Touch: joystick on the left, stick left/right turns, up runs, down backs off, drag the right side to tilt the view, buttons for punch, kick, block, jump, dodge and lock-on.<br>Keyboard: W/S forward and back, A/D turn (tap any direction to dodge), J guard, K punch, L kick, Space jump, Tab auto lock-on. Combos: J+K grab, J+L kick special, K+L punch special.<br>Enemies guard: yellow flash = tap Block right before the hit to PARRY, red flash = dodge through it. Parries, perfect dodges, counters and guard breaks open them up.<br>Mash P or K to chain left-right strikes, mix them for named combos (P P K, K P K...), Block + P throws. Jump then P or K for jumping attacks. Level up or find scrolls to learn new moves. GEAR (or I) shows your gear and moves.</p>
     <div id="dojo"></div>
     <button id="go" disabled>Loading…</button>
@@ -5135,8 +5134,8 @@ const game = {
       setTimeout(() => {
         const shards = this.floor * 10 + this.kills + (this.bestStyle || 0) * 5;
         meta.shards += shards; saveMeta();
-        this.runOver = { floor: this.floor, kills: this.kills, style: STYLE_RANKS[this.bestStyle || 0][0], level: p.level, shards };
-        showDojo();
+        // no run over: wake at the start of the floor you fell on, with everything you had
+        p.revive(); p.hp = p.maxHp; p.usedUndying = false; this.combo = 0; this.build(); hud.flash('AGAIN'); cam.snap();
       }, 2600);
     } else {
       this.kills++;
