@@ -84,7 +84,7 @@ const MOVES = {
   roundhouse: { ko: { clip: 'ko', knock: 4, side: 4.5, launch: 5, spin: 11, speed: 1.0, slow: true }, clip: 'roundhouse', speed: 1.0, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.26, push: 2.0, knockback: 5, next: { K: 'roundhouse_l', P: 'straight_l' } },
   // mirrored versions: mashing a button alternates left and right
   straight_l: { ko: { clip: 'ko', knock: 4.5, launch: 2.5, speed: 1.2 }, clip: 'straight_l', speed: 1.05, dmg: 8, hitstun: 20, blockstun: 11, radius: 0.4, lunge: 1.8, push: 1.6, next: { P: 'power', K: 'front_kick_l' } },
-  front_kick_l: { ko: { clip: 'ko', knock: 9, launch: 3, speed: 1.2, slow: true }, clip: 'front_kick_l', speed: 1.05, dmg: 9, hitstun: 20, blockstun: 11, radius: 0.24, push: 2.4, next: { K: 'roundhouse', P: 'power' } },
+  front_kick_l: { ko: { clip: 'ko', knock: 9, launch: 3, speed: 1.2, slow: true }, clip: 'front_kick_l', speed: 1.05, dmg: 9, hitstun: 20, blockstun: 11, radius: 0.24, push: 2.4, next: { K: 'high_kick', P: 'power' } },
   roundhouse_l: { ko: { clip: 'ko', knock: 4, side: -4.5, launch: 5, spin: -11, speed: 1.0, slow: true }, clip: 'roundhouse_l', speed: 1.0, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.26, push: 2.0, knockback: 5, next: { K: 'front_kick', P: 'power' } },
   // throw: Block + P. Grab, lift and slam; can't be blocked
   throw: { ko: { clip: 'ko', knock: 6, launch: 4, speed: 1.0, slow: true }, clip: 'throw', speed: 1.7, dmg: 22, hitstun: 40, blockstun: 0, radius: 0.5, throw: true, unblockable: true, knockdown: true, push: 6.5, knockback: 5, launch: 4, next: {} },
@@ -92,7 +92,8 @@ const MOVES = {
   jump_punch: { ko: { clip: 'ko', knock: 4, launch: 8, speed: 0.9, slow: true }, clip: 'power', speed: 1.2, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, push: 2.5, knockback: 3.5, lunge: 6.5, lunge_from: 0, next: {} },   // a sliding uppercut: the fighter skids forward through the punch
   // P+K specials (punches) and K+G special kicks; specials crush guards. tier 2 = flashiest, late unlocks
   sp_upper: { ko: { clip: 'ko', knock: 3, launch: 10, speed: 0.9, slow: true }, clip: 'power', speed: 0.95, dmg: 15, hitstun: 36, blockstun: 16, radius: 0.45, push: 1.6, launch: 6.5, special: 1, next: {} },
-  sp_crescent: { ko: { clip: 'ko', knock: 5, side: 5, launch: 5, spin: 12, speed: 1.0, slow: true }, clip: 'e_high_kick', speed: 1.1, dmg: 16, hitstun: 32, blockstun: 15, radius: 0.36, push: 2.6, knockback: 4, special: 1, next: {} },
+  sp_crescent: { ko: { clip: 'ko', knock: 6, side: 5, launch: 7, spin: 16, speed: 1.0, slow: true }, clip: 'kick_fancy_a', speed: 1.1, dmg: 19, hitstun: 34, blockstun: 16, radius: 0.4, lunge: 2.2, lunge_from: 4, push: 2.8, knockback: 4.5, special: 1, next: {} },   // K+G: a leaping aerial crescent kick (Mixamo)
+  high_kick: { ko: { clip: 'ko', knock: 5, side: 5, launch: 5, spin: 12, speed: 1.0, slow: true }, clip: 'e_high_kick', speed: 1.1, dmg: 14, hitstun: 30, blockstun: 14, radius: 0.36, push: 2.6, knockback: 4, next: { K: 'roundhouse', P: 'power' } },   // the old K+G kick, now the finisher of the front-kick combo
   sp_spin: { ko: { clip: 'ko', knock: 5, side: 5, launch: 6, spin: 14, speed: 1.0, slow: true }, clip: 'spin_kick', speed: 1.05, dmg: 19, hitstun: 34, blockstun: 16, radius: 0.38, push: 2.5, knockback: 5, special: 1, next: {} },
   sp_mantis: { ko: { clip: 'ko', knock: 11, launch: 3, speed: 1.1, slow: true }, clip: 'e_lunge', speed: 1.25, dmg: 16, hitstun: 30, blockstun: 14, radius: 0.5, lunge: 2.4, push: 4, special: 1, next: {} },
   sp_tornado: { ko: { clip: 'ko', knock: 8, side: 6, launch: 8, spin: 18, speed: 0.9, slow: true }, clip: 'tornado', speed: 1.0, dmg: 25, hitstun: 40, blockstun: 18, radius: 0.42, push: 3, knockback: 6, launch: 4, special: 2, rmScale: { x: 0.15, z: 0.5 }, next: {} },
@@ -379,6 +380,19 @@ const facePatch = (r, t0, t1) => new THREE.SphereGeometry(r, 18, 12, Math.PI * 1
 // ------------------------------------------------------------ dungeon
 const CELL = 2, N = 33, SLOT = 11, WALL_H = 3.4;
 const world = { grid: new Uint8Array(N * N), pillars: [], rooms: [], start: 0, stairs: 0 };
+// minimap: nothing is known at first; cells near the player (in sight) and whole rooms you walk into fill in
+const explored = new Uint8Array(N * N);
+function updateExplore(p) {
+  const cx = Math.floor(p.x / CELL), cy = Math.floor(p.z / CELL), g = world.grid;
+  if (cx < 0 || cy < 0 || cx >= N || cy >= N) return;
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= N || y >= N || dx * dx + dy * dy > 10 || !g[y * N + x]) continue;
+    let ok = true; const n = Math.max(Math.abs(dx), Math.abs(dy));   // nothing solid in between
+    for (let k = 1; k < n && ok; k++) { const mx = Math.round(cx + dx * k / n), my = Math.round(cy + dy * k / n); if (!g[my * N + mx]) ok = false; }
+    if (ok) explored[y * N + x] = 1;
+  }
+  for (const r of world.rooms) if (cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) explored[y * N + x] = 1;
+}
 const isFloor = (x, y) => x >= 0 && x < N && y >= 0 && y < N && world.grid[y * N + x] === 1;
 const cellPos = (cx, cy) => new THREE.Vector3((cx + 0.5) * CELL, 0, (cy + 0.5) * CELL);
 const roomCenter = r => [r.x + (r.w >> 1), r.y + (r.h >> 1)];
@@ -1824,7 +1838,7 @@ class Fighter {
       ringFx(hitPos.clone().setY(0.1), t2 ? 0xffd23a : 0xc58aff, t2 ? 3 : 1.8); blastFx(hitPos, t2 ? 0xfff2a0 : 0xe0c0ff, t2 ? 2.4 : 1.4);
       if (a.clip === 'e_haymaker' && t2) for (let k = 0; k < 4; k++) { const top = hitPos.clone().add(new THREE.Vector3(rnd(-0.6, 0.6), 4, rnd(-0.6, 0.6))); boltFx(top, hitPos); }
       if (t2) { game.slowmo = Math.max(game.slowmo || 0, 0.35); sfx('thump'); }
-      const spn = TECH[att.atkName] ? TECH[att.atkName].name : ({ sp_upper: 'Rising Uppercut', sp_crescent: 'Crescent Kick' }[att.atkName] || 'Special');
+      const spn = TECH[att.atkName] ? TECH[att.atkName].name : ({ sp_upper: 'Rising Uppercut', sp_crescent: 'Aerial Crescent' }[att.atkName] || 'Special');
       hud.pop(spn.toUpperCase() + '!');
     }
     if (!isDot && !armored) {
@@ -3715,6 +3729,21 @@ const hud = {
   pops: [],
   pop(t) { this.pops.push({ t: 0, text: t }); if (this.pops.length > 2) this.pops.shift(); },
   num(pos, v, col, crit) { if (v < 0.5 && !crit) return; this.nums.push({ x: pos.x, y: pos.y, z: pos.z, v: Math.max(1, Math.round(v)), col, crit, t: 0, dx: rnd(-14, 14) }); if (this.nums.length > 40) this.nums.shift(); },
+  minimap(p) {
+    const cp = Math.max(3, Math.round(4 * UIS)), sz = N * cp, x0 = W - sz - 12, y0 = Math.round(112 * UIS), g = world.grid, ex = explored;
+    g2.fillStyle = 'rgba(8,6,16,0.55)'; g2.fillRect(x0 - 3, y0 - 3, sz + 6, sz + 6); g2.strokeStyle = 'rgba(255,255,255,0.25)'; g2.lineWidth = 1; g2.strokeRect(x0 - 3, y0 - 3, sz + 6, sz + 6);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x;
+      if (g[i]) { if (ex[i]) { g2.fillStyle = 'rgba(205,214,238,0.78)'; g2.fillRect(x0 + x * cp, y0 + y * cp, cp, cp); } }
+      else {   // walls show only where they border ground you've seen
+        let seen = false; for (let dy = -1; dy <= 1 && !seen; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < N && yy < N && ex[yy * N + xx] && g[yy * N + xx]) { seen = true; break; } }
+        if (seen) { g2.fillStyle = 'rgba(70,64,98,0.9)'; g2.fillRect(x0 + x * cp, y0 + y * cp, cp, cp); }
+      }
+    }
+    const st = game.stairs; if (st) { const sx = Math.floor(st.x / CELL), sy = Math.floor(st.z / CELL); if (ex[sy * N + sx]) { g2.fillStyle = '#80f0ff'; g2.fillRect(x0 + sx * cp - 1, y0 + sy * cp - 1, cp + 2, cp + 2); } }
+    const px = x0 + (p.pos.x / CELL) * cp, py = y0 + (p.pos.z / CELL) * cp, f = p.forward(), r = cp * 1.1;
+    g2.fillStyle = '#ffb040'; g2.beginPath(); g2.moveTo(px + f.x * r * 1.6, py + f.z * r * 1.6); g2.lineTo(px - f.z * r - f.x * r * 0.6, py + f.x * r - f.z * r * 0.6); g2.lineTo(px + f.z * r - f.x * r * 0.6, py - f.x * r - f.z * r * 0.6); g2.closePath(); g2.fill();
+  },
   panel(x, y, w, h, border) { g2.fillStyle = 'rgba(14,10,22,0.88)'; g2.fillRect(x, y, w, h); g2.strokeStyle = border || 'rgba(255,255,255,0.3)'; g2.lineWidth = 2; g2.strokeRect(x, y, w, h); },
   text(t, x, y, size, col, weight = 600, align = 'left') { g2.font = `${weight} ${size}px system-ui,sans-serif`; g2.fillStyle = col; g2.textAlign = align; g2.fillText(t, x, y); g2.textAlign = 'left'; },
   extras(dt, p, s) {
@@ -3747,6 +3776,7 @@ const hud = {
         g2.font = `700 ${Math.round(fs * 0.24)}px system-ui,sans-serif`; g2.fillStyle = 'rgba(255,255,255,0.75)'; g2.fillText('STYLE', x, y + 26); g2.textAlign = 'left';
       } }
     if (game.mod) this.text(`${MODS[game.mod].name}: ${MODS[game.mod].desc}`, 18, H - 14, Math.round(12 * s), 'rgba(255,200,120,0.85)', 600);
+    this.minimap(p);
     // weapon timer
     let y = 16 + 78 * s + Object.values(p.buffs).filter(b => b.t > 0).length * 18 * s;
     if (p.weapon) {
@@ -4173,7 +4203,7 @@ const game = {
     const pool = Object.keys(ROLES).filter(k => this.floor >= 2 || !['bomber', 'doppel'].includes(k));
     for (let i = pool.length - 1; i > 0; i--) { const j = rint(0, i); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     this.mechPool = pool;
-    pickups.length = 0; props.length = 0; if (this.player && this.player.held) discardHeld(this.player);
+    pickups.length = 0; props.length = 0; explored.fill(0); if (this.player && this.player.held) discardHeld(this.player);
     hud.lastEnemy = null;
     generate();
     this.stairs = buildLevel(this.floor);
@@ -4316,7 +4346,7 @@ const game = {
     }
     updatePickups(dt);
     const p = this.player;
-    updateProjectiles(dt); updateProps(dt); updateSpikes(dt); updateBarrels(); updateShrines(dt); updateAmbush(dt);
+    updateProjectiles(dt); updateProps(dt); updateExplore(this.player.pos); updateSpikes(dt); updateBarrels(); updateShrines(dt); updateAmbush(dt);
     if (!this.ambush && this.ambushRooms.length) {
       const ri = roomAt(p.pos.x, p.pos.z), r = world.rooms[ri];
       if (ri >= 0 && this.ambushRooms.includes(ri)) {
