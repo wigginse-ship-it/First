@@ -23,6 +23,7 @@ Revealed only at the very end of the game; the narrator never says any of it ear
 - Above, the sky has been black for ten thousand years. The Hunger waits at the top of the stairs, practising his voice. Its last words are his: "Welcome back. You took so long."
 - The ending leads into "The Ascent": the unfolding of the Archive, everything inside running up the stairs behind the sun and Aurel. The Hunger is implied to be a part of him.
 
-## The Ascent (post-game)
+## The Ascent (post-game): the Long Stair
 
-After the ending the sun is lit and follows him up. Floors 7 to 12 are the six themes in reverse, void first and stone keep last. Everything on them wears the Hunger (ink-black, cold-lamp eyes). The sun heals him on arrival and flares when he is swarmed or low. The last floor's boss is the Hunger itself. At the summit the Hunger is revealed as the part of Aurel he cut away; he takes it back, the sun rises, everything saved pours up out of the stairs into the first weather in ten thousand years. A sting after the credits says the Hunger was not the only one.
+After the ending the sun is lit and follows him up. The climb is one long level, the Long Stair, that walks through every world he saved, void first and stone last: the enemy cast, the fog and the light change with how far in he is. Everything on it wears the Hunger (ink-black, cold-lamp eyes). Pale memories of the six who loved him stand in rooms while the sun tells who they were. The sun heals and flares when he is swarmed or low. Halfway the Hunger stirs. The boss is the Hunger itself. At the summit it is revealed as the part of Aurel he cut away; he takes it back, the sun rises, everything saved pours up out of the stairs into the first weather in ten thousand years. A sting after the credits says the Hunger was not the only one.
+The six-floor version is still in the code (ASC_FLOORS = 6) and in git history.
