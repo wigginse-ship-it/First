@@ -215,6 +215,7 @@ const input = { held: {}, taps: {}, move: { x: 0, y: 0 }, touchMove: { x: 0, y: 
 const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyJ: 'block', KeyK: 'punch', KeyL: 'kick', Space: 'jump', ShiftLeft: 'dodge', ShiftRight: 'dodge', Tab: 'lock', KeyQ: 'cam_left', KeyE: 'cam_right', KeyI: 'gear', Escape: 'gear', KeyP: 'gear', KeyM: 'mute' };
 function press(a) {
   if (game.cine && game.cine.phase !== 'hold' && a !== 'mute' && game.cine.t > 0.3) { game.cine.skip = true; return; }
+  if (game.introCine && a !== 'mute') { if (game.introCine.t > 1.0) endIntroCine(); return; }
   if (game.bossCine && a !== 'mute') { if (game.bossCine.t > 0.5) endBossCine(); return; }
   if (game.killCine && a !== 'mute' && a !== 'gear') endKillCam();
   if (a === 'gear') { if (game.player) game.menu = !game.menu; return; }   // inventory / moves screen (pauses)
@@ -2136,7 +2137,7 @@ class Player extends Fighter {
   }
   buffMul(k) { const b = this.buffs[k]; return b && b.t > 0 ? b.mul : 1; }
   think() {
-    if (game.bossCine || (game.descendCine && !game.descendCine.built)) { if (!game.descendCine) this.moveInput.set(0, 0, 0); this.wantBlock = false; return; }
+    if (game.introCine || game.bossCine || (game.descendCine && !game.descendCine.built)) { if (!game.descendCine) this.moveInput.set(0, 0, 0); this.wantBlock = false; return; }
     let vx = (input.held.right ? 1 : 0) - (input.held.left ? 1 : 0), vy = (input.held.down ? 1 : 0) - (input.held.up ? 1 : 0);
     const kl = Math.hypot(vx, vy); if (kl > 1) { vx /= kl; vy /= kl; }
     const pad = input.pad || { x: 0, y: 0, cx: 0 };
@@ -2887,10 +2888,10 @@ function voicePack() {   // every line lives in one file (audio/voice/pack.mp3 +
   if (!voice.packP) voice.packP = fetch('audio/voice/pack.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(idx => fetch('audio/voice/pack.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => ({ b, idx }))).catch(() => null);
   return voice.packP;
 }
-function voiceLoad(id) {
+function voiceLoad(id, single) {
   if (!audio.ctx || voice.buf[id] || voice.loading[id]) return;
   voice.loading[id] = true;
-  voicePack().then(P => P && P.idx[id] ? P.b.slice(P.idx[id][0], P.idx[id][0] + P.idx[id][1]) : fetch('audio/voice/' + id + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))
+  (single ? Promise.resolve(null) : voicePack()).then(P => P && P.idx[id] ? P.b.slice(P.idx[id][0], P.idx[id][0] + P.idx[id][1]) : fetch('audio/voice/' + id + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))
     .then(b => new Promise((ok, no) => audio.ctx.decodeAudioData(b, ok, no))).then(d => { voice.buf[id] = d; }).catch(() => { voice.buf[id] = null; });
 }
 // say('id'): once-only lines are remembered between sessions; pass {again:true} for lines that may repeat (with a cooldown in seconds)
@@ -3702,8 +3703,9 @@ const cam = {
   yaw: 0, pitch: -0.3, shake: 0, pos: new THREE.Vector3(), LOCK_OFFSET: 0.18,
   snap() { this.yaw = game.player.rotY; this.pos.copy(game.player.pos); },
   update(dt) {
-    if ((game.cine || game.bossCine) && this.heroFaded) { this.heroFaded = false; game.player.visual.visible = true; }
+    if ((game.cine || game.bossCine || game.introCine) && this.heroFaded) { this.heroFaded = false; game.player.visual.visible = true; }
     if (game.cine && game.cine.phase !== 'hold') { input.camDelta = { x: 0, y: 0 }; cineCamera(dt); return; }
+    if (game.introCine) { input.camDelta = { x: 0, y: 0 }; introCamera(dt); return; }
     if (game.bossCine) { input.camDelta = { x: 0, y: 0 }; bossCamera(dt); return; }
     if (game.killCine) { input.camDelta = { x: 0, y: 0 }; killCamera(dt); if (game.killCine) return; }
     if (game.descendCine && !game.descendCine.built) {
@@ -3895,6 +3897,61 @@ function startBossCine(boss) {
   game.slowmo = Math.max(game.slowmo || 0, 2.4); sfx('finisher'); sfx('thump');
   impact.fov(5); ringFx(boss.pos, 0xffd23a, 4); cam.shake = Math.max(cam.shake, 0.3);
   if (p.state === S.ATTACK || p.state === S.FREE) p.invuln = true;
+}
+// ------------------------------------------------------------ opening cinematic: you wake on the floor of the Keep, remembering nothing
+function startIntroCine() {
+  const p = game.player; if (!p) return;
+  voice.q.length = 0; voice.cur = null; hud.caption = null;
+  game.introCine = { t: 0, dur: 16.5, up: false, beats: 0, ring: null };
+  p.setState(S.CINE); p.cineHold = true; p.invuln = true; p.vel.set(0, 0, 0);
+  p.play('getup', 0.0001, 0, true); p.anim.t = 0; p.pos.y = -0.09; p.sinking = true;
+  game.introCine.yaw0 = p.rotY + 0.7;
+  for (const [id, d] of [['intro1', 1.6], ['intro2', 6.6], ['intro3', 11.0]]) { voice.q.push({ id, delay: d }); voiceLoad(id, true); }
+  if (audio.ctx && !audio.muted) { const o = audio.ctx.createOscillator(), g = audio.ctx.createGain(); o.frequency.value = 3200; g.gain.setValueAtTime(0.0, audio.ctx.currentTime); g.gain.linearRampToValueAtTime(0.05, audio.ctx.currentTime + 0.4); g.gain.exponentialRampToValueAtTime(0.0008, audio.ctx.currentTime + 5.5); o.connect(g); g.connect(audio.master); o.start(); o.stop(audio.ctx.currentTime + 5.6); }
+}
+function stepIntro(dt) {
+  const K = game.introCine, p = game.player; K.t += dt;
+  // a heartbeat that quickens as you come round
+  const period = K.t < 7 ? lerp(1.15, 0.7, K.t / 7) : 0.7;
+  if (K.t < 11 && K.t > K.beats * period + 0.5) { K.beats++; if (audio.ctx && !audio.muted) { tone(52, 0.22, 'sine', 0.55, 0.5); tone(46, 0.2, 'sine', 0.4, 0.5, 0.17); } cam.shake = Math.max(cam.shake, 0.06); }
+  if (K.t >= 6.5 && !K.up) { K.up = true; p.pos.y = 0; p.sinking = false; p.play('getup', 2.1, 0.1, true); }
+  if (K.t >= 11.4 && p.state === S.CINE) { p.setState(S.FREE); p.cineHold = false; p.play('idle', 1, 0.3); }
+  if (K.t >= K.dur) endIntroCine();
+}
+function endIntroCine() {
+  const p = game.player; game.introCine = null;
+  if (p) { p.sinking = false; if (p.pos.y < 0) p.pos.y = 0; if (p.state === S.CINE) { p.setState(S.FREE); p.play('idle', 1, 0.3); } p.cineHold = false; p.invuln = false; p.anim && (p.anim.speed = 1); }
+  cam.blendT = 0.8; cam.blendFrom = camera.position.clone(); cam.blendQ = camera.quaternion.clone();
+}
+function introCamera(dt) {
+  const K = game.introCine, p = game.player, t = K.t, pp = p.obj.position; let eye, look;
+  if (t < 6.5) {   // low, beside the face, drifting; the room swims
+    const a = K.yaw0 + t * 0.07, r = 1.5 - t * 0.03;
+    eye = new THREE.Vector3(pp.x + Math.sin(a) * r, 0.28 + 0.03 * Math.sin(t * 1.3), pp.z + Math.cos(a) * r); look = new THREE.Vector3(pp.x, 0.22, pp.z);
+  } else {          // rising with you, then settling behind your shoulder
+    const u = clamp((t - 6.5) / 5.5, 0, 1), e = u * u * (3 - 2 * u), a = K.yaw0 + 6.5 * 0.07 - e * 0.9, r = lerp(1.45, 3.4, e);
+    eye = new THREE.Vector3(pp.x + Math.sin(a) * r, lerp(0.3, 1.55, e), pp.z + Math.cos(a) * r); look = new THREE.Vector3(pp.x, lerp(0.25, 1.05, e), pp.z);
+  }
+  if (!camClear(eye, 0.15)) eye.copy(look).add(new THREE.Vector3(0, 0.8, 0)).addScaledVector(eye.clone().sub(look).setY(0).normalize(), 1.2);
+  camera.position.lerp(eye, 1 - Math.exp(-9 * dt)); if (!K.init) { camera.position.copy(eye); K.init = true; } camera.lookAt(look);
+  camera.rotateZ(t < 6.5 ? 0.12 * Math.sin(t * 0.9) : 0.12 * Math.sin(6.5 * 0.9) * (1 - clamp((t - 6.5) / 3, 0, 1)));
+  cam.yaw = lerpAngle(cam.yaw, p.rotY, 1 - Math.exp(-3 * dt)); cam.pos.copy(pp);
+}
+function drawIntro() {
+  const K = game.introCine, t = K.t, sc = clamp(Math.min(W / 900, H / 420), 0.6, 1.3);
+  // eyes opening: black → blurred dark → clear
+  const a = t < 1.6 ? 1 : 1 - clamp((t - 1.6) / 3.4, 0, 1) * 0.92, a2 = t > 4.8 ? 1 - clamp((t - 4.8) / 2.0, 0, 1) : 1;
+  g2.fillStyle = `rgba(0,0,0,${t < 1.6 ? 1 : a * a2})`; g2.fillRect(0, 0, W, H);
+  const vg = g2.createRadialGradient(W / 2, H / 2, H * 0.15, W / 2, H / 2, H * 0.85); const va = t < 11 ? 0.75 : 0.75 * (1 - clamp((t - 11) / 3, 0, 1)); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${va})`); g2.fillStyle = vg; g2.fillRect(0, 0, W, H);
+  const line = (txt, t0, t1, y, size, col, wide) => {
+    const k = clamp((t - t0) / 0.8, 0, 1) * clamp((t1 - t) / 0.8, 0, 1); if (k <= 0) return;
+    g2.save(); g2.globalAlpha = k; g2.textAlign = 'center'; g2.font = `${wide ? '900' : 'italic 600'} ${Math.round(size * sc)}px system-ui,sans-serif`; g2.fillStyle = col; g2.shadowColor = col; g2.shadowBlur = 18 * sc;
+    if (wide) { g2.letterSpacing = Math.round(9 * sc) + 'px'; }
+    g2.fillText(txt, W / 2, y); g2.restore();
+  };
+  line('…', 0.6, 2.8, H * 0.5, 40, '#b8b8d8'); line('Where…', 3.8, 6.0, H * 0.24, 30, '#c8c8e8'); line('Who…', 7.0, 9.4, H * 0.24, 30, '#c8c8e8');
+  line('WHO ARE YOU?', 12.2, 16.2, H * 0.46, 46, '#ffe9b0', true); line('DUNGEON BRAWLER', 13.4, 16.2, H * 0.46 + 38 * sc, 17, '#9fa8d8', true);
+  g2.save(); g2.textAlign = 'right'; g2.font = `600 ${Math.round(12 * sc)}px system-ui,sans-serif`; g2.fillStyle = 'rgba(255,255,255,0.35)'; g2.fillText('tap to skip', W - 18, H - 14); g2.restore();
 }
 function endBossCine() {
   game.bossCine = null; game.slowmo = 0; game.player.invuln = false;
@@ -4443,6 +4500,7 @@ const hud = {
   draw(dt) {
     g2.clearRect(0, 0, W, H);
     if (game.bossCine) return;   // the boss cinematic owns the screen; banners wait until it ends
+    if (game.introCine) { this.drawCaption(); return; }
     this.t = Math.max(0, this.t - dt);
     const p = game.player, s = clamp(W / 1100, 0.7, 1);
     g2.textBaseline = 'alphabetic';
@@ -4536,6 +4594,9 @@ const hud = {
       g2.fillStyle = `rgba(255,235,153,${a})`; g2.fillText(this.msg, W / 2, H * 0.32);
       g2.textAlign = 'left';
     }
+    this.drawCaption();
+  },
+  drawCaption() {
     const cp = this.caption;
     if (cp && cp.t > 0) {   // the Voice: ghostly subtitles
       cp.t -= 1 / 60; const a = Math.min(1, cp.t * 2, (cp.dur - cp.t) * 3), fs = Math.round(clamp(W / 50, 15, 24) * 1);
@@ -5065,12 +5126,14 @@ function frame(now) {
   if (!game.player) return;
   impact.update(realDt);
   if (game.killCine) { game.killCine.t += realDt; if (game.killCine.t >= game.killCine.dur) endKillCam(); }
+  if (game.introCine) stepIntro(realDt);
   if (game.bossCine) { game.bossCine.t += realDt; if (game.bossCine.t < 3.0) game.slowmo = Math.max(game.slowmo, 0.1); else game.slowmo = 0; if (game.bossCine.t >= game.bossCine.dur) endBossCine(); }
   cam.update(dt);
   updateLights(realDt, now / 1000);
   renderer.render(scene, camera);
   hud.draw(dt);
-  hud.cineBars = lerp(hud.cineBars || 0, (game.cine && game.cine.phase !== 'hold') || game.bossCine || (game.descendCine && !game.descendCine.built) ? 1 : 0, 1 - Math.exp(-10 * realDt));
+  hud.cineBars = lerp(hud.cineBars || 0, (game.cine && game.cine.phase !== 'hold') || game.bossCine || game.introCine || (game.descendCine && !game.descendCine.built) ? 1 : 0, 1 - Math.exp(-10 * realDt));
+  if (game.introCine) drawIntro();
   if (game.descendCine) {
     const K = game.descendCine, a = K.built ? 1 - clamp(K.fadeIn / 0.7, 0, 1) : clamp((K.t - 1.1) / 0.8, 0, 1);
     if (a > 0) { g2.fillStyle = `rgba(0,0,0,${a})`; g2.fillRect(0, 0, W, H); }
@@ -5130,10 +5193,10 @@ fetch('mocap.json').then(async r => {
 go.addEventListener('click', () => {
   introEl.style.display = 'none';
   audioInit(); if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
-  say('intro1', { delay: 1.5 }); say('intro2'); say('intro3');
   if (game.runOver || started) game.newRun();
   else { const U = meta.up, p = game.player; p.base.maxHp += 10 * U.hp; p.base.atk += U.atk; p.recalc(); p.hp = p.maxHp; ['lunge_punch', 'side_kick', 'spin_kick'].slice(0, U.tech).forEach(m => p.unlocked.add(m)); if (U.relic) setTimeout(() => grantRelic(p), 800); }
   started = true;
+  startIntroCine();
   running = true; last = performance.now();
   const el = document.documentElement;
   if (el.requestFullscreen && matchMedia('(pointer: coarse)').matches) el.requestFullscreen().catch(() => {});
