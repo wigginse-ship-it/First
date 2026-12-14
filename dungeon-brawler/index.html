@@ -3039,7 +3039,6 @@ const narr = (() => {
       if (deaths === 1) main = ['dn_first'];
       else if (game.bossAlive && game.bossFight && Math.random() < 0.4) main = ['dn_boss'];
       else if (game.floor === 1 && Math.random() < 0.3) main = ['dn_floor1'];
-      else if (Math.random() < 0.8 && deaths <= 30) main = ['dn_a', 'n' + deaths, deaths === 1 ? 'dn_b1' : 'dn_b', pick(ids('dn_c', 5))];
       else main = [pick(['dead1', 'dead2', 'dead3'])];
       utter(main, { pri: 3, delay: 1.3, bare: true });
     },
