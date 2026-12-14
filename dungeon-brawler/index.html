@@ -2883,8 +2883,8 @@ function voiceChain() {
   lp.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet);
   return voice.fx = inp;
 }
-function voicePack() {   // every line lives in one file (audio/voice/pack.bin + pack.json offsets); single files are the fallback
-  if (!voice.packP) voice.packP = fetch('audio/voice/pack.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(idx => fetch('audio/voice/pack.bin').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => ({ b, idx }))).catch(() => null);
+function voicePack() {   // every line lives in one file (audio/voice/pack.mp3 + pack.json offsets); single files are the fallback
+  if (!voice.packP) voice.packP = fetch('audio/voice/pack.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(idx => fetch('audio/voice/pack.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => ({ b, idx }))).catch(() => null);
   return voice.packP;
 }
 function voiceLoad(id) {
