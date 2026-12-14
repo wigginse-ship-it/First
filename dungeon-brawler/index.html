@@ -3906,7 +3906,7 @@ function cineStepMore(C, dt, fw, ai) {
     V.pos.set(A.pos.x + fw.x * reach, 0, A.pos.z + fw.z * reach);
     if (C.hits === 0 && ai > rel * 0.45) cineJolt(C, 6, 'HEADLOCK!');
     if (ai >= rel) {
-      V.play('ko_plant', 1.0, 0.08, true); V.rotY = V.prevRot = A.rotY; V.cineFace = 'ko';   // driven face-first into the floor (tail of CMU 90_16's forward dive)
+      V.play('ko_plant', 1.7, 0.08, true); V.rotY = V.prevRot = A.rotY; V.cineFace = 'ko';   // driven face-first into the floor (tail of CMU 90_16's forward dive)
       launchVictim(C, fw, 0.9, { t0: 0, t1: 14, h: 0 });
     }
   } else if (C.kind === 'spin') {
