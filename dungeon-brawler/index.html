@@ -1631,7 +1631,7 @@ class Fighter {
     this.pdTriggered = false; this.unblockableAtk = false; this.windup = 0;
     if (this.team === 1 && (this.anim || this instanceof Beast)) {
       const m = this.atkData;
-      this.windup = this.quickTell ? 9 : chained ? 12 : this.phase2 ? 12 : game.mod === 'frenzy' ? 14 : (this.boss || this.keeper) ? 20 : 22;
+      this.windup = this.quickTell ? 9 : chained ? (this.keeper ? 18 : 12) : this.phase2 ? 12 : game.mod === 'frenzy' ? 14 : (this.boss || this.keeper) ? (this.keeper ? 26 : 20) : 22;
       this.quickTell = false; sfx('tell');
       this.unblockableAtk = !!m.throw || ((m.dmg >= 9) && Math.random() < (this.phase2 ? 0.6 : this.boss ? 0.4 : 0.28));
       if (m.projectile) this.unblockableAtk = false;
@@ -4964,15 +4964,15 @@ const CREATURE = {   // model, height in metres, and clip quirks
 };
 const M_MOVES = {
   mb_bite: { startup: 14, active: 7, recovery: 24, dmg: 11, push: 3, lunge: 6, lunge_from: 14, lunge_to: 21 },
-  mb_slam: { startup: 22, active: 8, recovery: 34, dmg: 15, push: 4.5, lunge: 3, lunge_from: 22, lunge_to: 28, knockback: 2 },
+  mb_slam: { startup: 24, active: 8, recovery: 36, dmg: 15, push: 4.5, lunge: 3, lunge_from: 22, lunge_to: 28, knockback: 2 },
   mb_sting: { startup: 16, active: 6, recovery: 24, dmg: 9, push: 2, lunge: 7, lunge_from: 16, lunge_to: 22 },
-  mb_lunge: { startup: 18, active: 9, recovery: 30, dmg: 13, push: 3.5, lunge: 12, lunge_from: 16, lunge_to: 28, radius: 0.5 },   // a long charging rush
+  mb_lunge: { startup: 24, active: 9, recovery: 34, dmg: 13, push: 3.5, lunge: 12, lunge_from: 16, lunge_to: 28, radius: 0.5 },   // a long charging rush
   mb_leap: { startup: 28, active: 8, recovery: 38, dmg: 15, push: 4, lunge: 9, lunge_from: 20, lunge_to: 34, act: 'jump', quake: 2.4, knockback: 2 },   // spring and land with a shockwave
-  mb_sweep: { startup: 20, active: 11, recovery: 32, dmg: 12, push: 4.5, radius: 1.25, lunge: 1.5, lunge_from: 20, lunge_to: 28 },   // a wide arc
-  mb_quake: { startup: 32, active: 4, recovery: 42, dmg: 14, push: 4, radius: 0.5, quake: 3.6, knockback: 3 },   // ground slam, shockwave all round
-  mb_flurry: { startup: 11, active: 5, recovery: 5, dmg: 6, push: 1.5, lunge: 3, lunge_from: 11, lunge_to: 16, chain: 'mb_flurry2' },   // three quick strikes
-  mb_flurry2: { startup: 7, active: 5, recovery: 5, dmg: 6, push: 1.5, lunge: 3, lunge_from: 7, lunge_to: 12, chain: 'mb_flurry3' },
-  mb_flurry3: { startup: 9, active: 6, recovery: 30, dmg: 11, push: 4, lunge: 4, lunge_from: 9, lunge_to: 15, knockback: 2 },
+  mb_sweep: { startup: 26, active: 9, recovery: 36, dmg: 12, push: 4.5, radius: 1.0, lunge: 1.5, lunge_from: 20, lunge_to: 28 },   // a wide arc
+  mb_quake: { startup: 40, active: 4, recovery: 46, dmg: 14, push: 4, radius: 0.5, quake: 3.0, knockback: 3 },   // ground slam, shockwave all round
+  mb_flurry: { startup: 16, active: 5, recovery: 8, dmg: 6, push: 1.5, lunge: 3, lunge_from: 11, lunge_to: 16, chain: 'mb_flurry2' },   // three quick strikes
+  mb_flurry2: { startup: 14, active: 5, recovery: 8, dmg: 6, push: 1.5, lunge: 3, lunge_from: 7, lunge_to: 12, chain: 'mb_flurry3' },
+  mb_flurry3: { startup: 16, active: 6, recovery: 38, dmg: 11, push: 4, lunge: 4, lunge_from: 9, lunge_to: 15, knockback: 2 },
   mb_fire: { startup: 26, active: 2, recovery: 36, dmg: 10, projectile: 'fire' }, mb_ice: { startup: 26, active: 2, recovery: 36, dmg: 9, projectile: 'ice' }, mb_void: { startup: 28, active: 2, recovery: 36, dmg: 12, projectile: 'void' },
 };
 for (const k in M_MOVES) MOVES[k] = Object.assign({ ko: { clip: 'ko', knock: 5, launch: 3, speed: 1.2 }, hitstun: 16, blockstun: 10, limb: 'front', radius: 0.4, push: 2, next: {} }, M_MOVES[k]);
