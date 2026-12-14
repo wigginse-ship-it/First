@@ -1,5 +1,5 @@
-# Narration for the mysterious voice: rendered with Piper (free, open-source neural TTS, voice "lessac medium") into audio/voice/<id>.mp3.
-# The game adds the ghostly echo at playback time. Run: python3 voice_lines.py <path to en-us-lessac-medium.onnx>
+# Narration for the mysterious voice: rendered with Kokoro-82M (free, Apache-2.0 neural TTS, via kokoro-onnx; voice af_nicole, a soft intimate voice) into audio/voice/<id>.mp3.
+# The game adds the ghostly echo at playback time. Run: python3 voice_lines.py <kokoro.onnx> <voices.bin> [voice] (model files: github.com/thewh1teagle/kokoro-onnx releases model-files-v1.0)
 import subprocess, sys, json, os
 LINES = {
  'intro1': "Wake up. Please. You have been asleep for such a long time.",
@@ -31,11 +31,12 @@ LINES = {
  'rise': "The dead do not stay down here. You should know that better than anyone.",
  'name': "I wonder what you will do, when you remember. I wonder if you will forgive me.",
 }
-model = sys.argv[1]; out = os.path.join(os.path.dirname(__file__), '..', 'audio', 'voice')
-os.makedirs(out, exist_ok=True)
-for k, t in LINES.items():
-    wav = f'/tmp/tts/{k}.wav'
-    subprocess.run([sys.executable, '-m', 'piper', '-m', model, '-f', wav, '--length-scale', '1.15', '--sentence-silence', '0.35'], input=t.encode(), check=True, capture_output=True)
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', wav, '-ac', '1', '-b:a', '48k', f'{out}/{k}.mp3'], check=True)
+import numpy as np, soundfile as sf
+from kokoro_onnx import Kokoro
+k = Kokoro(sys.argv[1], sys.argv[2]); voice = sys.argv[3] if len(sys.argv) > 3 else 'af_nicole'
+out = os.path.join(os.path.dirname(__file__), '..', 'audio', 'voice'); os.makedirs(out, exist_ok=True); os.makedirs('/tmp/tts', exist_ok=True)
+for key, t in LINES.items():
+    a, sr = k.create(t, voice=voice, speed=0.88, lang='en-us')
+    a = np.concatenate([a, np.zeros(int(sr * 0.15))]); sf.write(f'/tmp/tts/{key}.wav', a, sr)
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', f'/tmp/tts/{key}.wav', '-ac', '1', '-b:a', '56k', f'{out}/{key}.mp3'], check=True)
 json.dump(LINES, open(f'{out}/lines.json', 'w'), indent=0)
-print(len(LINES), 'lines')
