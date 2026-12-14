@@ -5184,7 +5184,9 @@ const game = {
     cam.snap();
     const kr = KEEPERS[(this.floor - 1) % 6], kcand = world.rooms.map((r, i) => i).filter(i => i !== world.start && i !== world.stairs);
     kcand.sort((a, b) => world.rooms[b].w * world.rooms[b].h - world.rooms[a].w * world.rooms[a].h);   // keepers hold the biggest rooms
-    const keeperRoom = kcand.length && MODELS.ready(ROLES[kr].model) ? kcand[rint(0, Math.min(1, kcand.length - 1))] : -1;
+    const sc0 = world.rooms[world.stairs], sd = i => Math.hypot(world.rooms[i].x + world.rooms[i].w / 2 - (sc0.x + sc0.w / 2), world.rooms[i].y + world.rooms[i].h / 2 - (sc0.y + sc0.h / 2));
+    const kpool = kcand.slice(0, 4).sort((x, y) => sd(y) - sd(x));   // large rooms, but never beside the boss's stairs room: take the farthest
+    const keeperRoom = kcand.length && MODELS.ready(ROLES[kr].model) ? kpool[rint(0, Math.min(1, kpool.length - 1))] : -1;
     world.rooms.forEach((r, i) => {
       if (i === keeperRoom) {   // the keeper holds this room alone
         const ke = this.spawnEnemy(r, kr); if (ke) { ke.xpValue *= 6; ke.aggroRange = 8; ke.keeper = true; ke.title = ROLES[kr].title; ke.kidx = (this.floor - 1) % 6 + 1; ke.name = ROLES[kr].name; }
