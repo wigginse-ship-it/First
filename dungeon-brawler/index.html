@@ -80,6 +80,9 @@ const MOVES = {
   straight: { ko: { clip: 'ko', knock: 4.5, launch: 2.5, speed: 1.2 }, clip: 'straight', speed: 1.0, dmg: 8, hitstun: 20, blockstun: 11, radius: 0.4, lunge: 1.8, push: 1.6, next: { P: 'power', K: 'roundhouse' } },
   power: { ko: { clip: 'ko', knock: 3.5, launch: 7.5, speed: 0.9, slow: true }, clip: 'p3_upper', speed: 1.05, dmg: 16, hitstun: 30, blockstun: 13, radius: 0.42, push: 2.0, knockback: 3, lunge: 1.8, cool: 2, next: { K: 'roundhouse_l' } },   // the P P P ender: a hook into a rising uppercut (Mixamo); the chain stops here
   front_kick: { ko: { clip: 'ko', knock: 9, launch: 3, speed: 1.2, slow: true }, clip: 'front_kick', speed: 1.0, dmg: 9, hitstun: 20, blockstun: 11, radius: 0.24, push: 2.4, next: { K: 'front_kick_l', P: 'straight' } },
+  k_fl_a: { cool: 0, ko: { clip: 'ko', knock: 6, side: 5, launch: 8, spin: 18, speed: 1.0, slow: true }, clip: 'kick_fancy_a', speed: 1.15, dmg: 24, hitstun: 36, blockstun: 16, radius: 0.42, lunge: 5, lunge_from: 4, push: 2.8, knockback: 5, special: 1, home: 1, next: {} },   // K K K K finisher: leaping crescent
+  k_fl_b: { ko: { clip: 'ko', knock: 5, side: 6, launch: 7, spin: 22, speed: 1.0, slow: true }, clip: 'spin_kick', speed: 1.1, dmg: 24, hitstun: 36, blockstun: 16, radius: 0.44, lunge: 5, lunge_from: 5, push: 2.6, knockback: 6, special: 1, home: 1, next: {} },   // finisher: full spinning heel
+  k_fl_c: { ko: { clip: 'ko', knock: 10, launch: 4, spin: 14, speed: 1.1, slow: true }, clip: 'spin_back_kick', speed: 1.2, dmg: 24, hitstun: 34, blockstun: 15, radius: 0.44, lunge: 5, lunge_from: 6, push: 3.5, knockback: 6, special: 1, home: 1, next: {} },   // finisher: spinning back kick
   roundhouse: { ko: { clip: 'ko', knock: 4, side: 4.5, launch: 5, spin: 11, speed: 1.0, slow: true }, clip: 'roundhouse', speed: 1.0, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.26, push: 2.0, knockback: 5, next: { K: 'roundhouse_l', P: 'straight_l' } },
   // mirrored versions: mashing a button alternates left and right
   straight_l: { ko: { clip: 'ko', knock: 4.5, launch: 2.5, speed: 1.2 }, clip: 'straight_l', speed: 1.05, dmg: 8, hitstun: 20, blockstun: 11, radius: 0.4, lunge: 1.8, push: 1.6, next: { P: 'power', K: 'front_kick_l' } },
@@ -1570,6 +1573,7 @@ class Fighter {
     else this.loco('walk_fwd', clamp(spd / Math.abs(C.walk_fwd.vel[1]), 0.5, 2));
   }
   startAttack(n, chained = false) {
+    if (n === 'roundhouse' && this === game.player) { const ks = ['k_fl_a', 'k_fl_b', 'k_fl_c'].filter(x => x !== game.lastFinK); n = ks[rint(0, ks.length - 1)]; game.lastFinK = n; setTimeout(() => { if (this.atkName === n) { game.slowmo = Math.max(game.slowmo || 0, 0.35); impact.fov(4); hud.pop('FINISHER KICK!'); ringFx(this.pos, 0xffd23a, 2.8, 0.5); } }, 120); }
     if (this === game.player) {
       const m = MOVES[n], b = m && m.throw ? 'T' : (m && (m.limb || '').startsWith('tt') ? 'K' : 'P');
       game.seq = chained ? (game.seq || '') + b : b; game.seqNamed = false;
