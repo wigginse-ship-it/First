@@ -79,7 +79,7 @@ const MOVES = {
   //     side = sideways speed, spin = yaw spin while airborne (rad/s), rm = keep the fall clip's own travel
   jab: { ko: { clip: 'ko_fwd', knock: 0.6, launch: 0, rm: true, speed: 1.3 }, clip: 'jab', speed: 1.1, dmg: 5, hitstun: 18, blockstun: 10, radius: 0.4, lunge: 1.4, push: 1.2, next: { P: 'straight', K: 'front_kick' } },
   straight: { ko: { clip: 'ko', knock: 4.5, launch: 2.5, speed: 1.2 }, clip: 'straight', speed: 1.0, dmg: 8, hitstun: 20, blockstun: 11, radius: 0.4, lunge: 1.8, push: 1.6, next: { P: 'power', K: 'roundhouse' } },
-  power: { ko: { clip: 'ko', knock: 3.5, launch: 7.5, speed: 0.9, slow: true }, clip: 'power', speed: 1.0, dmg: 13, hitstun: 30, blockstun: 13, radius: 0.4, push: 2.0, knockback: 3, next: { P: 'straight_l', K: 'roundhouse_l' } },
+  power: { ko: { clip: 'ko', knock: 3.5, launch: 7.5, speed: 0.9, slow: true }, clip: 'p3_upper', speed: 1.05, dmg: 16, hitstun: 30, blockstun: 13, radius: 0.42, push: 2.0, knockback: 3, lunge: 1.8, cool: 2, next: { K: 'roundhouse_l' } },   // the P P P ender: a hook into a rising uppercut (Mixamo); the chain stops here
   front_kick: { ko: { clip: 'ko', knock: 9, launch: 3, speed: 1.2, slow: true }, clip: 'front_kick', speed: 1.0, dmg: 9, hitstun: 20, blockstun: 11, radius: 0.24, push: 2.4, next: { K: 'front_kick_l', P: 'straight' } },
   roundhouse: { ko: { clip: 'ko', knock: 4, side: 4.5, launch: 5, spin: 11, speed: 1.0, slow: true }, clip: 'roundhouse', speed: 1.0, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.26, push: 2.0, knockback: 5, next: { K: 'roundhouse_l', P: 'straight_l' } },
   // mirrored versions: mashing a button alternates left and right
@@ -141,6 +141,7 @@ function makeCarryClips(j) {
     const c = j.clips[nm]; if (!c) continue;
     const o = Object.assign({}, c), d = c.d.slice(), n = c.n;
     ARMB.forEach((b, k) => {
+      if (k < 3 && !j.carry[g][k * 3] && !j.carry[g][k * 3 + 1] && !j.carry[g][k * 3 + 2]) return;   // free arm: keeps swinging with the walk
       const mx = [0, 0, 0]; for (let f = 0; f < n; f++) for (let a = 0; a < 3; a++) mx[a] += d[(f * 23 + b) * 3 + a] / n;
       for (let f = 0; f < n; f++) {
         const i = (f * 23 + b) * 3; let x = j.carry[g][k * 3] + 0.35 * (d[i] - mx[0]), y = j.carry[g][k * 3 + 1] + 0.35 * (d[i + 1] - mx[1]), z = j.carry[g][k * 3 + 2] + 0.35 * (d[i + 2] - mx[2]);
@@ -1520,23 +1521,23 @@ class Fighter {
     const dx = this.moveInput.x / this.moveInput.length(), dz = this.moveInput.z / this.moveInput.length();
     if (this.tank && !this.target) {
       const fw = this.forward(), ahead = dx * fw.x + dz * fw.z > 0;
-      const sp = (ahead ? (this.noRun ? this.jogSpeed : this.runSpeed) : this.walkSpeed * 0.8) * (this.buffMul ? this.buffMul('spd') : 1) * (this.spdMul || 1);
+      const sp = (ahead ? (this.noRun ? this.jogSpeed : this.runSpeed) : this.walkSpeed * 0.8) * (this.buffMul ? this.buffMul('spd') : 1) * (this.spdMul || 1) * (this.spiritSpd || 1);
       return { x: dx * sp * amt, z: dz * sp * amt };
     }
     if (this.target) {
       // locked on but still out of reach: full stick lets you run in, or turn and run off
       const td = Math.hypot(this.target.pos.x - this.pos.x, this.target.pos.z - this.pos.z);
       const tl = { x: (this.target.pos.x - this.pos.x) / (td || 1), z: (this.target.pos.z - this.pos.z) / (td || 1) }, toward = dx * tl.x + dz * tl.z;
-      const rs = this.runSpeed * (this.buffMul ? this.buffMul('spd') : 1) * (this.spdMul || 1);
+      const rs = this.runSpeed * (this.buffMul ? this.buffMul('spd') : 1) * (this.spdMul || 1) * (this.spiritSpd || 1);
       if (!this.noRun && amt > 0.7 && td > 2.0 && toward > 0.6) { this.faceTarget(0.25); return { x: dx * rs * amt, z: dz * rs * amt }; }
       if (!this.noRun && amt > 0.7 && toward < -0.6) { this.faceDir(dx, dz, 0.22); return { x: dx * rs * amt, z: dz * rs * amt }; }
       this.faceTarget(0.25);
-      // sideways shuffles are slower than stepping in or out
-      const loc = this.localOf({ x: dx, z: dz }), lat = Math.abs(loc.x) > Math.abs(loc.z) ? 0.6 : 1;
-      return { x: dx * this.walkSpeed * amt * lat, z: dz * this.walkSpeed * amt * lat };
+      // locked on: full stick keeps your running speed in every direction (circling, stepping in, backing off); a light touch still walks
+      const sp2 = amt > 0.7 ? rs : this.walkSpeed;
+      return { x: dx * sp2 * amt, z: dz * sp2 * amt };
     }
     this.faceDir(dx, dz, 0.22);
-    const fs = this.noRun ? this.jogSpeed : this.runSpeed;   // keyboard: walk at a jog until you double-tap and hold to run
+    const fs = (this.noRun ? this.jogSpeed : this.runSpeed) * (this.spiritSpd || 1);   // keyboard: walk at a jog until you double-tap and hold to run
     return { x: dx * fs * amt, z: dz * fs * amt };
   }
   // pick the mocap clip for the current state
@@ -1827,7 +1828,7 @@ class Fighter {
     if (this.invincible) { dmg = 0; if (!this.immuneT || this.immuneT < performance.now()) { hud.pop('IMMUNE'); this.immuneT = performance.now() + 1500; } }
     this.lastEnv = !!a.env;
     let crit = false;
-    if (!isDot && !a.noProc && att.critChance && Math.random() < att.critChance) { crit = true; dmg *= 2; }
+    if (!isDot && !a.noProc && (att.critChance || att.spirits) && Math.random() < (att.critChance || 0) + (att.spirits ? spiritVal(att, 'crit') : 0)) { crit = true; dmg *= 2; }
     if (att === P && tag === 'open' && this.whiffT > 0) { this.whiffT = 0; hud.pop('PUNISH!'); addStyle(60); }
     const heavy = a.dmg >= 12;
     // hitstop by weight (fighting-game style): guard taps barely pause, clean reads freeze hard
@@ -1850,6 +1851,7 @@ class Fighter {
       if (this.anim && !a.cine) this.play('hit', clamp(this.clipDur('hit') * 60 / this.stun, 0.6, 2.2), 0.08, true);
     }
     this.hp = Math.max(0, this.hp - dmg);
+    if (!isDot && att === game.player && !blocked && dmg > 0 && !a.noProc && !a.env && att.spirits) spiritHit(att, this, hitPos, dmg);
     if (!isDot && this === game.player && !blocked && dmg > 0 && att.team === 1) {   // some enemies leave a lingering effect
       if (att.dotHit) { const d = att.dotHit; for (let i = 1; i <= 3; i++) setTimeout(() => applyDot(this, att, d.dmg + game.floor * 0.6, d.col), 600 * i); hud.pop(d.label); }
       if (att.slowHit) { this.slowT = Math.max(this.slowT || 0, 2.2); hud.pop('CHILLED'); }
@@ -1923,7 +1925,7 @@ class Fighter {
       }
       if (this.rise && !this.risen && !this.boss) {   // zombies get back up once
         this.risen = true;
-        setTimeout(() => { if (this.removed || this.corpse || this.state !== S.KO) return; this.revive(); this.hp = this.maxHp * 0.45; this.armorCount = 0; hud.pop('RISES AGAIN!'); ringFx(this.pos, 0x7aff6a, 2); sfx('boss', 0.4); }, 1500);
+        say('rise', { delay: 0.8 }); setTimeout(() => { if (this.removed || this.corpse || this.state !== S.KO) return; this.revive(); this.hp = this.maxHp * 0.45; this.armorCount = 0; hud.pop('RISES AGAIN!'); ringFx(this.pos, 0x7aff6a, 2); sfx('boss', 0.4); }, 1500);
       } else game.onDied(this, k);
     }
   }
@@ -2033,14 +2035,15 @@ class Player extends Fighter {
     this.hp = clamp(ratio * this.maxHp, 1, this.maxHp);
   }
   atkMul(a) {
-    let m = this.buffMul('atk') * (1 + 0.05 * Math.min(8, Math.max(0, (game.seq || '').length - 1)));   // longer chains hit harder
+    let m = this.buffMul('atk') * (1 + 0.05 * Math.min(8, Math.max(0, (game.seq || '').length - 1)));
+    for (const id in (this.spirits || {})) m *= SPIRITS[id].dmg || 1;   // longer chains hit harder
     if (this.rage > 0) m *= 1.5;
     if (this.aff.has('berserk') && this.hp < this.maxHp * 0.35) m *= 1.4;
     const w = this.weapon, limb = (a && a.limb) || '';
     if (w) { if (w.id === 'pipe' && limb.startsWith('hd')) m *= 1.6; if (w.id === 'boots' && limb.startsWith('tt')) m *= 1.8; if (w.id === 'giant') m *= 1.3; }
     return m;
   }
-  radiusBonus(a) { return this.weapon && this.weapon.id === 'pipe' && (a.limb || '').startsWith('hd') ? 0.2 : 0; }
+  radiusBonus(a) { return (this.weapon && this.weapon.id === 'pipe' && (a.limb || '').startsWith('hd') ? 0.2 : 0) + spiritVal(this, 'reach'); }
   offerGear(it) {
     const cur = this.gear[it.slot];
     if (gearScore(it) > gearScore(cur)) {
@@ -2100,6 +2103,7 @@ class Player extends Fighter {
   step(dt) {
     const hadRage = this.rage > 0;
     super.step(dt);
+    spiritTick(this, dt);
     if (this.weapon && this.weapon.t !== undefined) { this.weapon.t -= dt; if (this.weapon.t <= 0) this.dropWeapon(); }
     if (this.rage > 0) { this.rage -= dt; if (!this.aura) this.addAura(); if (this.aura) this.aura.material.opacity = 0.1 + Math.sin(performance.now() / 90) * 0.05; }
     if (hadRage && this.rage <= 0 && this.aura) { this.visual.remove(this.aura); this.aura = null; }
@@ -2281,7 +2285,7 @@ class Enemy extends Fighter {
         }
         return;
       }
-      if (this.rangedT <= 0 && this.state === S.FREE && dist < 11) { this.startAttack({ star: 'shuriken', bomb: 'bomb_lob', fire: 'cast_fire', ice: 'cast_ice', void: 'cast_void', arrow: 'shoot_arrow' }[this.ranged] || 'bomb_lob'); this.rangedT = rnd(2.2, 3.4); if (Math.random() < 0.3) this.strafeSign *= -1; }
+      if (this.rangedT <= 0 && this.state === S.FREE && dist < 11) { this.startAttack(this.moveName || { star: 'shuriken', bomb: 'bomb_lob', fire: 'cast_fire', ice: 'cast_ice', void: 'cast_void', arrow: 'shoot_arrow' }[this.ranged] || 'bomb_lob'); this.rangedT = rnd(2.2, 3.4); if (Math.random() < 0.3) this.strafeSign *= -1; }
       return;
     }
     switch (this.aiMode) {
@@ -2577,6 +2581,13 @@ function spawnPickup(kind, pos) {
   glow.rotation.x = -Math.PI / 2; glow.position.set(pos.x, 0.02, pos.z); level.add(glow);
   pickups.push({ kind: 'food', food: kind, m, glow, base: pos.clone(), t: Math.random() * 6 });
 }
+function spawnSpirit(pos, id) {
+  collideWorld(pos, 0.3);
+  const m = new THREE.Group(); m.add(spiritShape(id)); m.scale.setScalar(1.6); m.position.copy(pos); m.position.y = 0.6; level.add(m);
+  const beam = lootBeam(pos, SPIRITS[id].col);
+  pickups.push({ kind: 'spirit', spirit: id, m, glow: beam, base: pos.clone(), t: Math.random() * 6 });
+  ringFx(pos.clone().setY(0.1), SPIRITS[id].col, 1.6);
+}
 function updatePickups(dt) {
   const p = game.player;
   for (const k in p.buffs) p.buffs[k].t -= dt;
@@ -2606,6 +2617,11 @@ function updatePickups(dt) {
     }
     k.m.position.y = 0.55 + Math.sin(k.t * 3) * 0.08; k.m.rotation.y = k.t * 1.6;
     const near = p.state !== S.KO && Math.hypot(p.pos.x - k.base.x, p.pos.z - k.base.z) < 0.9;
+    if (k.kind === 'spirit') {
+      if (Math.random() < 0.3) mote(k.m.position, SPIRITS[k.spirit].col, 0.25, 0.8, 0.8, 0.25);
+      if (!near) continue;
+      grantSpirit(p, k.spirit); level.remove(k.m); if (k.glow) level.remove(k.glow); pickups.splice(i, 1); continue;
+    }
     if (k.kind !== 'food') {
       if (!near) continue;
       const it = k.item;
@@ -2845,6 +2861,52 @@ function areaHit(center, src, radius, a, except) {
 const EXPLODE = { dmg: 14, hitstun: 22, blockstun: 10, push: 4, knockback: 3, ko: { clip: 'ko', knock: 8, launch: 5, speed: 1.1, slow: true } };
 const QUAKE = { dmg: 6, hitstun: 14, blockstun: 6, push: 3.5, ko: { clip: 'ko', knock: 6, launch: 3, speed: 1.2 } };
 
+
+// ------------------------------------------------------------ the Voice: a woman who seems to know everything about you (lines rendered with Piper TTS, files in audio/voice)
+const VOICE_TEXT = {"intro1": "Wake up. Please. You have been asleep for such a long time.", "intro2": "You do not remember your name. That is alright. I remember it.", "intro3": "There is a way out of this place. Six gates, and six keepers. Climb, and I will tell you who you are.", "f1": "The Keep of Echoes. You have walked these halls before. Your hands remember, even if you do not.", "f2": "Do not be afraid of the ones who rise. They were fighters once. So were you.", "f3": "Something burns here, to melt down old belts and old names. Mind the heat.", "f4": "So cold. You used to say the cold helped you think. You said many things.", "f5": "The gilded ones are watching. Some of them are still listening. Be careful what you say aloud.", "f6": "The last gate. Look at the walls. Names. Do you see yours? Not yet. Soon.", "fx": "Deeper again. The halls change, but they never forget you.", "b1": "Goro. He kept the first gate. He did not know he was dead, either.", "b2": "Kade the Warden. He asked me once to let him sleep. I could not.", "b3": "The Crimson Monk taught you that kick. Do you feel it? That is not a memory. It is a debt.", "b4": "Bruno Bonebreaker. You and he fought for a title once. You lost. Or perhaps he did.", "b5": "Jin. He is the shadow of someone you were. Do not look too closely.", "b6": "Mako, the Dungeon King. Whatever he tells you, he is lying. Or I am. You will have to choose.", "seal": "The seal is broken. Go on. I will be right behind you. I am always right behind you.", "spirit1": "Spirits. The ones who fell here. They lend you strength for a while. Do not ask what they want in return.", "spirit2": "A restless one. It wants to fight again. Let it.", "spirit3": "They remember battles, even when they cannot remember why. Borrow it.", "spirit4": "Take it. It was yours, once. Everything here was.", "low1": "Get up. Please get up. I cannot do this part for you.", "low2": "You are fading. Not yet. There is so much you have not seen.", "dead1": "Again. It is always again. You will remember a little more each time.", "dead2": "Do not be sad. You always come back. That is the cruel part.", "dead3": "Rest. Then we try again. I will not leave.", "rise": "The dead do not stay down here. You should know that better than anyone.", "name": "I wonder what you will do, when you remember. I wonder if you will forgive me."};
+const voice = { buf: {}, loading: {}, q: [], cur: null, curEnd: 0, gap: 0, seen: new Set(), fx: null, cool: {} };
+try { for (const k of JSON.parse(localStorage.getItem('db_voice') || '[]')) voice.seen.add(k); } catch (e) {}
+function voiceRemember() { try { localStorage.setItem('db_voice', JSON.stringify([...voice.seen])); } catch (e) {} }
+function voiceChain() {
+  if (voice.fx || !audio.ctx) return voice.fx;
+  const A = audio.ctx, inp = A.createGain(), dry = A.createGain(), wet = A.createGain(), hp = A.createBiquadFilter(), lp = A.createBiquadFilter(), dl = A.createDelay(0.5), fb = A.createGain(), cv = A.createConvolver();
+  hp.type = 'highpass'; hp.frequency.value = 150; lp.type = 'lowpass'; lp.frequency.value = 4200;
+  const len = Math.floor(A.sampleRate * 2.4), ir = A.createBuffer(2, len, A.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+  cv.buffer = ir; dl.delayTime.value = 0.17; fb.gain.value = 0.32; dry.gain.value = 0.85; wet.gain.value = 0.55;
+  inp.connect(hp); hp.connect(lp); lp.connect(dry); dry.connect(audio.master);
+  lp.connect(cv); cv.connect(wet); wet.connect(audio.master);
+  lp.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet);
+  return voice.fx = inp;
+}
+function voiceLoad(id) {
+  if (!audio.ctx || voice.buf[id] || voice.loading[id]) return;
+  voice.loading[id] = true;
+  fetch('audio/voice/' + id + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => audio.ctx.decodeAudioData(b, ok, no))).then(d => { voice.buf[id] = d; }).catch(() => { voice.buf[id] = null; });
+}
+// say('id'): once-only lines are remembered between sessions; pass {again:true} for lines that may repeat (with a cooldown in seconds)
+function say(id, o = {}) {
+  if (!VOICE_TEXT[id]) return;
+  if (!o.again && voice.seen.has(id)) return;
+  if (o.again) { const now = performance.now() / 1000; if (voice.cool[o.group || id] > now) return; voice.cool[o.group || id] = now + (o.cool || 45); }
+  else { voice.seen.add(id); voiceRemember(); }
+  if (voice.q.length > 3) voice.q.shift();
+  voice.q.push({ id, delay: o.delay || 0 }); voiceLoad(id);
+}
+function voiceUpdate(dt) {
+  const now = performance.now() / 1000;
+  if (voice.cur && now >= voice.curEnd) { voice.cur = null; voice.gap = 0.7; }
+  if (!voice.cur && voice.q.length) {
+    voice.gap -= dt; const nx = voice.q[0]; nx.delay -= dt;
+    if (voice.gap <= 0 && nx.delay <= 0 && (voice.buf[nx.id] !== undefined || !audio.ctx || audio.muted)) {
+      voice.q.shift(); const b = voice.buf[nx.id], dur = b ? b.duration : VOICE_TEXT[nx.id].length * 0.07;
+      voice.cur = nx.id; voice.curEnd = now + dur + 0.5; hud.caption = { id: nx.id, text: VOICE_TEXT[nx.id], t: dur + 0.8, dur: dur + 0.8 };
+      if (b && audio.ctx && !audio.muted) { const src = audio.ctx.createBufferSource(); src.buffer = b; src.connect(voiceChain()); src.start(); }
+    }
+  }
+  if (audio.music) audio.music.gain.value = lerp(audio.music.gain.value, voice.cur ? 0.14 : 0.32, 0.05);
+}
+
 // ------------------------------------------------------------ sound (synthesized with WebAudio, no files)
 const audio = { ctx: null, master: null, music: null, muted: false, beatT: 0, step: 0, intensity: 0 };
 function audioInit() {
@@ -2962,6 +3024,150 @@ const MODS = {
   darkness: { name: 'Darkness', desc: 'Every room is dark; stay near your torch' },
   ironskin: { name: 'Iron Skin', desc: 'Enemy guards are tougher, finishers hit 3x' },
 };
+
+
+// ------------------------------------------------------------ spirits: rare drops from the fallen lend you a temporary attack boon, shown on your body while it lasts
+const SPIRITS = {
+  ember: { name: 'Ember Spirit', desc: '+25% damage, hits set foes alight', col: 0xff6a1a, dmg: 1.25 },
+  frost: { name: 'Frost Spirit', desc: 'Hits chill and slow foes', col: 0x8fe8ff, dmg: 1.1 },
+  storm: { name: 'Storm Spirit', desc: 'Hits arc lightning to a nearby foe', col: 0x9fb8ff, dmg: 1.1 },
+  venom: { name: 'Venom Spirit', desc: 'Hits poison foes', col: 0x7aff6a, dmg: 1.1 },
+  blood: { name: 'Blood Moon', desc: 'Heal from the damage you deal', col: 0xff2a4a, dmg: 1.1, steal: 0.2 },
+  titan: { name: 'Titan Spirit', desc: '+40% damage, hits send foes flying back', col: 0xffd23a, dmg: 1.4 },
+  gale: { name: 'Gale Spirit', desc: 'Move much faster, hit a little harder', col: 0xcfffee, dmg: 1.12, spd: 0.3 },
+  hawk: { name: 'Hawk Spirit', desc: '+30% critical hit chance', col: 0xffe6a0, dmg: 1.05, crit: 0.3 },
+  blade: { name: 'Phantom Blades', desc: 'Longer reach with spectral blades', col: 0xc8a0ff, dmg: 1.15, reach: 0.35 },
+  wolf: { name: 'Wolf Spirit', desc: 'Hits sometimes call a spectral bite', col: 0xbfd8ff, dmg: 1.1 },
+  quake: { name: 'Quake Spirit', desc: 'Hits send out a shockwave', col: 0xb08a5a, dmg: 1.1 },
+  halo: { name: 'Halo Spirit', desc: '+20% damage, hits restore a little life', col: 0xfff0a0, dmg: 1.2, steal: 0.06 },
+};
+const SPIRIT_KEYS = Object.keys(SPIRITS), SPIRIT_TIME = 28;
+function mote(pos, col, size, life, vy = 0.8, spread = 0.2) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+  sp.position.set(pos.x + rnd(-spread, spread), pos.y, pos.z + rnd(-spread, spread)); scene.add(sp);
+  const vx = rnd(-0.25, 0.25), vz = rnd(-0.25, 0.25);
+  effects.push({ custom: true, t: 0, dur: life, update(e, dt) { const k = e.t / e.dur; sp.position.x += vx * dt; sp.position.z += vz * dt; sp.position.y += vy * dt; sp.scale.setScalar(size * (1 - k * 0.6)); sp.material.opacity = 1 - k; if (e.t >= e.dur) { scene.remove(sp); sp.material.dispose(); return true; } } });
+}
+const bmat = (col, op = 1) => new THREE.MeshBasicMaterial({ color: col, transparent: op < 1, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+function glowSpr(col, size) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false })); sp.scale.setScalar(size); return sp; }
+// the little object each spirit leaves behind when it drops, and the body effect while it lasts (built from simple shapes)
+function spiritShape(id) {
+  const col = SPIRITS[id].col, g = new THREE.Group();
+  switch (id) {
+    case 'ember': { const c = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 8), bmat(col)); c.position.y = 0.15; g.add(c); const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 8), bmat(0xffe08a)); c2.position.y = 0.12; g.add(c2); break; }
+    case 'frost': { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), bmat(col, 0.85)); c.scale.y = 1.8; g.add(c); break; }
+    case 'storm': { const pts = [[0.05, 0.28], [-0.05, 0.14], [0.05, 0.14], [-0.06, -0.04]]; for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.17, 0.03), bmat(0xe8f0ff)); l.position.set(pts[i][0] * 0.6, 0.2 - i * 0.12, 0); l.rotation.z = i % 2 ? 0.7 : -0.7; g.add(l); } break; }
+    case 'venom': { const c = new THREE.Mesh(sphGeo(0.12), bmat(col, 0.8)); g.add(c); const d = new THREE.Mesh(sphGeo(0.05), bmat(0xd0ffc0)); d.position.set(0.08, 0.1, 0); g.add(d); break; }
+    case 'blood': { const c = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.2, 20, 1, 0.5, 4.6), bmat(col)); c.material.side = THREE.DoubleSide; g.add(c); break; }
+    case 'titan': { const c = new THREE.Mesh(sphGeo(0.15), bmat(col, 0.9)); c.scale.set(1, 0.9, 1); g.add(c); for (let i = 0; i < 3; i++) { const k = new THREE.Mesh(sphGeo(0.045), bmat(0xfff2b0)); k.position.set(-0.07 + i * 0.07, 0.11, 0.1); g.add(k); } break; }
+    case 'gale': { for (let i = 0; i < 2; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.1 + i * 0.07, 0.015, 6, 20), bmat(col, 0.9)); r.rotation.x = Math.PI / 2; r.position.y = i * 0.05; g.add(r); } break; }
+    case 'hawk': { const b = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 6), bmat(col)); b.rotation.x = Math.PI / 2; g.add(b); for (const sd of [-1, 1]) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.26, 3), bmat(col, 0.8)); w.rotation.z = sd * 1.3; w.position.x = sd * 0.15; g.add(w); } break; }
+    case 'blade': { const b = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.42, 0.012), bmat(col, 0.9)); b.position.y = 0.05; g.add(b); const t = new THREE.Mesh(new THREE.ConeGeometry(0.0175, 0.1, 4), bmat(col, 0.9)); t.position.y = 0.31; g.add(t); const h = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.025, 0.025), bmat(0xffffff, 0.9)); h.position.y = -0.14; g.add(h); break; }
+    case 'wolf': { const b = new THREE.Mesh(sphGeo(0.1), bmat(col, 0.7)); b.scale.set(1, 0.9, 1.5); g.add(b); const hd = new THREE.Mesh(sphGeo(0.07), bmat(col, 0.8)); hd.position.set(0, 0.04, 0.15); g.add(hd); for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 4), bmat(col)); e.position.set(sd * 0.04, 0.12, 0.14); g.add(e); const ey = new THREE.Mesh(sphGeo(0.015), bmat(0xffffff)); ey.position.set(sd * 0.03, 0.06, 0.2); g.add(ey); } break; }
+    case 'quake': { for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06 + i * 0.02), bmat(col, 0.95)); r.position.set(Math.cos(i * 2.1) * 0.1, 0.05 + i * 0.04, Math.sin(i * 2.1) * 0.1); g.add(r); } break; }
+    case 'halo': { const r = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.02, 8, 24), bmat(col)); r.rotation.x = Math.PI / 2; g.add(r); break; }
+  }
+  g.add(glowSpr(col, 0.7)); return g;
+}
+function spiritBodyFx(p, id) {
+  const S = SPIRITS[id], col = S.col, objs = [], hr = new THREE.Vector3(), hl = new THREE.Vector3(), hd = new THREE.Vector3();
+  const add = o => { scene.add(o); objs.push(o); return o; };
+  const aura = add(glowSpr(col, 1.7)); aura.material.opacity = 0.1;
+  const ring = add(new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 28), bmat(col, 0.55))); ring.rotation.x = -Math.PI / 2;
+  let T = 0, mt = 0;
+  const hand = (o, side) => p.tipWorld(side ? 'hd_r' : 'hd_l', o);
+  const orb = [], N = { frost: 4, blade: 3, wolf: 2, quake: 5 }[id] || 0;
+  for (let i = 0; i < N; i++) { const o = add(spiritShape(id)); o.scale.setScalar(id === 'blade' ? 1.5 : 1); orb.push(o); }
+  let solo = null;
+  if (id === 'hawk' || id === 'halo' || id === 'blood') solo = add(spiritShape(id));
+  const hg = [];
+  if (['ember', 'titan', 'storm', 'venom', 'frost'].includes(id)) for (let i = 0; i < 2; i++) { const o = add(id === 'ember' ? spiritShape('ember') : glowSpr(col, id === 'titan' ? 0.9 : 0.55)); if (id === 'titan') { o.material.opacity = 0.7; } hg.push(o); }
+  const arcs = [];
+  if (id === 'storm') for (let i = 0; i < 2; i++) { const ln = add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xdfe8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))); arcs.push(ln); }
+  const rings = [];
+  if (id === 'gale') for (let i = 0; i < 3; i++) { const r = add(new THREE.Mesh(new THREE.TorusGeometry(0.5 - i * 0.08, 0.012, 6, 28), bmat(col, 0.6))); r.rotation.x = Math.PI / 2; rings.push(r); }
+  return {
+    update(dt, left) {
+      T += dt; mt += dt; const px = p.pos.x, pz = p.pos.z, py = p.pos.y, fade = left < 3 ? (Math.sin(T * 14) > 0 ? 1 : 0.3) : 1;
+      aura.position.set(px, py + 0.95, pz); aura.material.opacity = 0.09 * fade; ring.position.set(px, py + 0.04, pz); ring.scale.setScalar(1 + Math.sin(T * 4) * 0.08); ring.material.opacity = 0.5 * fade;
+      orb.forEach((o, i) => {
+        const a = T * (id === 'wolf' ? 2.2 : 1.8) + i * 6.283 / orb.length, r = id === 'quake' ? 0.8 : id === 'wolf' ? 1.1 : 0.75;
+        const y = id === 'frost' ? 1.0 + Math.sin(T * 2 + i) * 0.1 : id === 'blade' ? 1.15 + Math.sin(T * 2 + i * 2) * 0.1 : id === 'wolf' ? 0.35 : 0.2 + Math.abs(Math.sin(T * 3 + i)) * 0.15;
+        o.position.set(px + Math.cos(a) * r, py + y, pz + Math.sin(a) * r);
+        if (id === 'blade') { o.rotation.set(0, -a, 0.15); o.rotation.z = 0.15; } else if (id === 'wolf') o.rotation.y = -a + Math.PI; else o.rotation.set(T + i, T * 1.3, 0);
+      });
+      if (solo) {
+        const a = T * (id === 'hawk' ? 1.6 : 0.8);
+        if (id === 'hawk') { solo.position.set(px + Math.cos(a) * 1.0, py + 2.1 + Math.sin(T * 3) * 0.1, pz + Math.sin(a) * 1.0); solo.rotation.y = -a; solo.children.forEach((c, i) => { if (i > 0 && i < 3) c.rotation.z = (i === 1 ? -1 : 1) * (1.1 + Math.sin(T * 14) * 0.5); }); }
+        else if (id === 'halo') { solo.position.set(px, py + 2.15 + Math.sin(T * 2) * 0.04, pz); solo.rotation.y = T; solo.scale.setScalar(1.6); }
+        else { solo.position.set(px, py + 2.25, pz); solo.rotation.set(0, T * 0.8, Math.sin(T) * 0.1); solo.scale.setScalar(2); }
+      }
+      hg.forEach((o, i) => { hand(hd, i); o.position.copy(hd); if (id === 'ember') o.position.y += 0.05; o.scale.setScalar(id === 'ember' ? 1.5 + Math.sin(T * 30 + i) * 0.25 : id === 'titan' ? 1.1 + Math.sin(T * 6) * 0.1 : 0.7 + Math.random() * 0.25); });
+      arcs.forEach((ln, i) => {
+        if (Math.floor(T * 14) % 2 !== i) return;
+        const a = hand(hl, i), b = p.tipWorld('chest', hr), pts = [];
+        for (let k = 0; k < 5; k++) { const t = k / 4; pts.push(new THREE.Vector3(lerp(a.x, b.x, t) + (k && k < 4 ? rnd(-0.18, 0.18) : 0), lerp(a.y, b.y, t) + (k && k < 4 ? rnd(-0.18, 0.18) : 0), lerp(a.z, b.z, t) + (k && k < 4 ? rnd(-0.18, 0.18) : 0))); }
+        ln.geometry.setFromPoints(pts);
+      });
+      rings.forEach((r, i) => { r.position.set(px, py + 0.25 + i * 0.4, pz); r.rotation.z += dt * (3 + i); r.scale.setScalar(1 + Math.sin(T * 3 + i) * 0.1); });
+      // drifting particles
+      if (mt > 0.07) {
+        mt = 0; const at = new THREE.Vector3(px, py + 0.1, pz);
+        if (id === 'ember') { hand(hd, Math.random() < 0.5); mote(hd, 0xffa040, 0.3, 0.7, 1.3, 0.05); mote(at.setY(py + 1), col, 0.25, 0.9, 0.9, 0.3); }
+        else if (id === 'frost') { mote(at.setY(py + 0.1), 0xdff8ff, 0.5, 1.2, 0.3, 0.45); mote(at.setY(py + 1.2), col, 0.2, 0.9, -0.2, 0.4); }
+        else if (id === 'storm') { if (Math.random() < 0.4) { mote(at.setY(py + 0.5 + Math.random()), 0xe8f0ff, 0.3, 0.25, 0, 0.5); } }
+        else if (id === 'venom') { mote(at.setY(py + 0.2), col, 0.3, 1.0, 0.9, 0.35); hand(hd, Math.random() < 0.5); mote(hd, col, 0.18, 0.7, -1.2, 0.03); }
+        else if (id === 'blood') mote(at.setY(py + 0.5), col, 0.22, 1.2, 1.2, 0.4);
+        else if (id === 'titan') { mote(at.setY(py + 0.05), col, 0.4, 0.6, 0.2, 0.5); }
+        else if (id === 'gale') { mote(at.setY(py + 0.3 + Math.random() * 1.2), 0xffffff, 0.3, 0.5, 0, 0.5); }
+        else if (id === 'hawk') { if (solo) mote(solo.position, 0xffe6a0, 0.2, 0.7, -0.2, 0.05); }
+        else if (id === 'quake') { mote(at.setY(py + 0.05), 0xc8a070, 0.4, 0.8, 0.5, 0.6); }
+        else if (id === 'halo') { mote(at.setY(py + 2.0), col, 0.2, 1.2, -0.6, 0.35); }
+        else if (id === 'wolf' || id === 'blade') { mote(at.setY(py + 0.4), col, 0.25, 0.9, 0.5, 0.5); }
+      }
+    },
+    dispose() { for (const o of objs) { scene.remove(o); } },
+  };
+}
+function spiritTick(p, dt) {
+  p.spirits = p.spirits || {}; p.spiritFx = p.spiritFx || {};
+  let spd = 0;
+  for (const id in p.spirits) {
+    const b = p.spirits[id]; b.t -= dt;
+    if (b.t <= 0) { p.spiritFx[id] && p.spiritFx[id].dispose(); delete p.spiritFx[id]; delete p.spirits[id]; ringFx(p.pos, SPIRITS[id].col, 2); hud.flash(SPIRITS[id].name + ' fades'); continue; }
+    if (!p.spiritFx[id]) p.spiritFx[id] = spiritBodyFx(p, id);
+    if (p.state !== S.KO) p.spiritFx[id].update(dt, b.t);
+    spd += SPIRITS[id].spd || 0;
+  }
+  p.spiritSpd = 1 + spd;
+}
+function clearSpirits(p) { for (const id in (p.spiritFx || {})) p.spiritFx[id].dispose(); p.spiritFx = {}; p.spirits = {}; p.spiritSpd = 1; }
+function grantSpirit(p, id) {
+  const S = SPIRITS[id]; p.spirits = p.spirits || {};
+  p.spirits[id] = { t: SPIRIT_TIME + (p.spirits[id] ? 6 : 0) };
+  if (p.spirits[id].t > SPIRIT_TIME * 1.6) p.spirits[id].t = SPIRIT_TIME * 1.6;
+  hud.card = { t: 4, title: 'SPIRIT', spirit: id }; sfx('shrine', 0.7); ringFx(p.pos, S.col, 3); burstFx(p.pos.clone().setY(1), S.col, 1.3);
+  say('spirit1', { delay: 1.0 }); say('spirit' + rint(2, 4), { again: true, cool: 40, group: 'spirit', delay: 1.0 });
+}
+function spiritVal(p, k) { let v = 0; for (const id in (p.spirits || {})) v += SPIRITS[id][k] || 0; return v; }
+function spiritHit(att, victim, hitPos, dmg) {
+  for (const id in (att.spirits || {})) {
+    const S = SPIRITS[id];
+    if (S.steal) att.hp = Math.min(att.maxHp, att.hp + dmg * S.steal);
+    if (id === 'ember') { victim.burn = { t: 3, tick: 0.5, dmg: Math.max(1, dmg * 0.14), src: att }; burstFx(hitPos.clone(), 0xff7a1a, 0.6); }
+    else if (id === 'frost') { victim.slowT = Math.max(victim.slowT || 0, 2.2); burstFx(hitPos.clone(), 0x9fefff, 0.6); }
+    else if (id === 'venom') { for (let i = 1; i <= 4; i++) setTimeout(() => applyDot(victim, att, Math.max(1, dmg * 0.1), '#7aff6a'), 500 * i); burstFx(hitPos.clone(), 0x7aff6a, 0.5); }
+    else if (id === 'storm') {
+      let best = null, bd = 4.5; for (const o of fighters) if (o !== victim && o.team === 1 && o.state !== S_KO() && o.hp > 0) { const d = Math.hypot(o.pos.x - victim.pos.x, o.pos.z - victim.pos.z); if (d < bd) { bd = d; best = o; } }
+      const top = hitPos.clone(); top.y += 0.3; if (best) { const b = best.pos.clone(); b.y = 1.2; boltFx(top, b); applyDot(best, att, Math.max(2, dmg * 0.6), '#bfd0ff'); spark(b, false, true); } else { const up = hitPos.clone(); up.y += 2.5; boltFx(up, hitPos); }
+    }
+    else if (id === 'titan') { const tx = victim.pos.x - att.pos.x, tz = victim.pos.z - att.pos.z, l = Math.hypot(tx, tz) || 1; victim.knock.x += tx / l * 4; victim.knock.z += tz / l * 4; burstFx(hitPos.clone(), 0xffd23a, 0.9); }
+    else if (id === 'wolf' && Math.random() < 0.35) { const wp = victim.pos.clone(); wp.y = 1.0; burstFx(wp, 0xbfd8ff, 0.8); for (let i = 0; i < 3; i++) mote(wp, 0xffffff, 0.3, 0.5, 0.5, 0.3); applyDot(victim, att, Math.max(2, dmg * 0.7), '#bfd8ff'); hud.pop('SPECTRAL BITE'); sfx('thump', 0.5); }
+    else if (id === 'quake') { const c = victim.pos.clone(); ringFx(c.setY(0.1), 0xc8a070, 3); dustFx(victim.pos, 6, 0xc8a070); cam.shake = Math.max(cam.shake, 0.25); areaHit(victim.pos, att, 2.0, { ...QUAKE, noProc: true }, victim); }
+    else if (id === 'blade' || id === 'hawk' || id === 'gale' || id === 'blood' || id === 'halo') { if (id === 'blood') { const w = hitPos.clone(); mote(w, 0xff2a4a, 0.4, 0.6, 1.5, 0.2); } else burstFx(hitPos.clone(), S.col, 0.4); }
+  }
+}
+const S_KO = () => S.KO;
 
 // ------------------------------------------------------------ projectiles: shuriken and bombs
 const projectiles = [];
@@ -3242,6 +3448,17 @@ const _hq = new THREE.Quaternion(), _hv = new THREE.Vector3(), _he = new THREE.V
 const TWO_HANDED = { plank: 'club', pipe: 'club', chair: 'club', crate: 'box', barrel: 'box' };   // too big for one hand; vases and bottles are held in the right hand only
 function placeHeld(f) {
   const h = f.held; if (!h) return;
+  if (f.state !== S.ATTACK && f.state !== S.CINE) {   // casual carry: the pipe hangs at your side, a crate or barrel is propped on your arm against the hip
+    const k = h.kind; f.J('hd_r', _hv); f.J('chest', _hd); _hd.set(_hv.x - _hd.x, 0, _hv.z - _hd.z); if (_hd.lengthSq() < 1e-4) _hd.set(1, 0, 0); _hd.normalize();   // _hd = out to the right
+    if (k === 'plank' || k === 'pipe') { _hx.set(0.08 * _hd.x, -0.62, -0.78).normalize(); _hq.setFromUnitVectors(UPV, _hx); _hv.addScaledVector(_hx, -0.3); }
+    else if (k === 'crate' || k === 'barrel') { _hq.identity(); const hgt = k === 'barrel' ? 0.3 : 0.25; _hv.addScaledVector(_hd, -0.2); _hv.y += 0.1 - hgt; _hv.z -= 0.04; }
+    else if (k === 'chair') { _hq.setFromAxisAngle(_hx.set(1, 0, 0), -0.3); _hv.addScaledVector(_hd, -0.08); _hv.y -= 0.55; }
+    else { _hq.setFromAxisAngle(_hx.set(0, 0, 1), -_hd.x * 0.3); _hv.y -= 0.02; }
+    if (!f.heldQ) f.heldQ = _hq.clone(); else f.heldQ.slerp(_hq, 0.25);
+    if (!f.heldP) f.heldP = _hv.clone(); else f.heldP.lerp(_hv, 0.5);
+    h.mesh.quaternion.copy(f.heldQ); h.mesh.position.copy(f.heldP); return;
+  }
+  f.heldP = null;
   const mode = TWO_HANDED[h.kind];
   if (mode === 'box') {
     // carried between both hands: the box sits across the line joining them
@@ -3892,7 +4109,7 @@ const hud = {
     if (game.mod) this.text(`${MODS[game.mod].name}: ${MODS[game.mod].desc}`, 18, H - 14, Math.round(12 * s), 'rgba(255,200,120,0.85)', 600);
     this.minimap(p);
     // weapon timer
-    let y = 16 + 78 * s + Object.values(p.buffs).filter(b => b.t > 0).length * 18 * s;
+    let y = 16 + 78 * s + Object.values(p.buffs).filter(b => b.t > 0).length * 18 * s + Object.keys(p.spirits || {}).length * 22 * s;
     if (p.weapon) {
       const W = WEAPONS[p.weapon.id], left = p.weapon.t !== undefined ? Math.ceil(p.weapon.t) + 's' : p.weapon.uses + ' hits';
       this.text(`${W.name}  ${left}`, 18, y, Math.round(13 * s), '#' + W.col.toString(16).padStart(6, '0'), 700); y += 18 * s;
@@ -3950,6 +4167,10 @@ const hud = {
         const Wp = WEAPONS[c.weapon]; this.panel(x, y0, cw, 66, '#ff7a5a');
         this.text('TEMPORARY WEAPON  ·  ' + (Wp.t ? Wp.t + ' seconds' : Wp.uses + ' hits'), x + 12, y0 + 18, 12, '#bbbbbb', 700);
         this.text(Wp.name, x + 12, y0 + 40, 17, '#ff9a7a', 800); this.text(Wp.desc, x + 12, y0 + 58, 13, '#ffffff');
+      } else if (c.spirit) {
+        const Sp = SPIRITS[c.spirit], hx = '#' + Sp.col.toString(16).padStart(6, '0'); this.panel(x, y0, cw, 66, hx);
+        this.text('SPIRIT  ·  ' + SPIRIT_TIME + ' seconds', x + 12, y0 + 18, 12, '#bbbbbb', 700);
+        this.text(Sp.name, x + 12, y0 + 40, 17, hx, 800); this.text(Sp.desc, x + 12, y0 + 58, 13, '#ffffff');
       } else if (c.mech) {
         const R = ROLES[c.mech]; this.panel(x, y0, cw, 76, '#ff9a6a');
         this.text('NEW ENEMY', x + 12, y0 + 18, 12, '#bbbbbb', 700);
@@ -4118,6 +4339,11 @@ const hud = {
       g2.fillStyle = col; g2.font = `600 ${Math.round(13 * s)}px system-ui,sans-serif`;
       g2.fillText(`${{ atk: 'Power', def: 'Guard', spd: 'Speed' }[k]} up  ${Math.ceil(b.t)}s`, 18, by); by += 18 * s;
     }
+    for (const id in (p.spirits || {})) {
+      const b = p.spirits[id], Sp = SPIRITS[id], hx = '#' + Sp.col.toString(16).padStart(6, '0');
+      g2.fillStyle = hx; g2.font = `700 ${Math.round(13 * s)}px system-ui,sans-serif`; g2.fillText(Sp.name, 18, by);
+      g2.fillStyle = 'rgba(0,0,0,0.55)'; g2.fillRect(18, by + 3 * s, 110 * s, 4 * s); g2.fillStyle = hx; g2.fillRect(18, by + 3 * s, 110 * s * clamp(b.t / SPIRIT_TIME, 0, 1), 4 * s); by += 22 * s;
+    }
     if ((!game.cine || game.cine.phase === 'hold') && !game.bossCine && !game.menu && !game.descendCine) {
     // joystick
     const R = JOY_R * UIS, active = touch.joyId !== null;
@@ -4172,6 +4398,16 @@ const hud = {
       g2.font = `800 ${fs}px system-ui,sans-serif`; g2.textAlign = 'center';
       g2.lineWidth = 8; g2.strokeStyle = `rgba(0,0,0,${a})`; g2.strokeText(this.msg, W / 2, H * 0.32);
       g2.fillStyle = `rgba(255,235,153,${a})`; g2.fillText(this.msg, W / 2, H * 0.32);
+      g2.textAlign = 'left';
+    }
+    const cp = this.caption;
+    if (cp && cp.t > 0) {   // the Voice: ghostly subtitles
+      cp.t -= 1 / 60; const a = Math.min(1, cp.t * 2, (cp.dur - cp.t) * 3), fs = Math.round(clamp(W / 50, 15, 24) * 1);
+      g2.font = `italic 600 ${fs}px Georgia,serif`; g2.textAlign = 'center';
+      const words = cp.text.split(' '), maxW = Math.min(W * 0.78, 760); let ln = '', lines = [];
+      for (const w of words) { const t = ln ? ln + ' ' + w : w; if (g2.measureText(t).width > maxW) { lines.push(ln); ln = w; } else ln = t; } lines.push(ln);
+      const y0 = H - (W >= H ? 70 : 230) * UIS - lines.length * fs * 1.3;
+      lines.forEach((l, i) => { g2.lineWidth = 5; g2.strokeStyle = `rgba(10,0,30,${a * 0.9})`; g2.strokeText(l, W / 2, y0 + i * fs * 1.3); g2.fillStyle = `rgba(222,205,255,${a})`; g2.shadowColor = `rgba(170,120,255,${a})`; g2.shadowBlur = 12; g2.fillText(l, W / 2, y0 + i * fs * 1.3); g2.shadowBlur = 0; });
       g2.textAlign = 'left';
     }
   },
@@ -4241,14 +4477,99 @@ Object.assign(ROLES, {
   cultist: { theme: 5, name: 'Void Cultist', hint: 'Hurls void bolts that hit hard. Bat them back.', short: 'bat the bolts back', ranged: 'void', moves: { P: 'e_jab', K: 'e_front_kick' }, hp: 0.8, poise: 0.7, top: 0x3a1a6a, pants: 0x1a1030, band: 0xd06aff, look: 'hood', accent: 0x3a1a6a },
   horror: { theme: 5, name: 'Eldritch Horror', hint: 'Towering, and he regenerates. Burst him down before he heals.', short: 'burst him down', size: 1.45, gait: 'm', speed: 0.7, moves: { P: 'm_down', K: 'm_360' }, hp: 2.3, poise: 2.4, regen: 0.02, skin: 0x5a3a7a, top: 0x2a1a3a, pants: 0x1a1030, band: 0xd06aff, look: 'spikes', accent: 0x8a4ad0 },
 });
+
+// ------------------------------------------------------------ creatures: bats, spiders, wolves, wisps, beetles and floating eyes (no skeleton, so they move procedurally like slimes)
+const BEAST_COL = { bat: 0x4a3a5a, spider: 0x2a2a2a, wolf: 0x8a8a92, frostwolf: 0xdfe8f0, beetle: 0x9a7a2a, wisp: 0xff7a2a, eye: 0xe8e0f0 };
+class Beast extends Enemy {
+  constructor(o) {
+    super(Object.assign({ name: 'Beast', hurtH: 1.0, hurtR: 0.5, blockSkill: 0, comboChance: 0, attackRange: 1.7, walkSpeed: 1.9, runSpeed: 4.4, poise: 10 + game.floor * 2, beast: 'wolf', fly: 0 }, o));
+  }
+  buildBody() {
+    const r = this.rig = new THREE.Group(); this.visual.add(r); const t = this.tint ?? BEAST_COL[this.beast], k = this.beast, M = (geo, col, pos, sc, ol = 0.01) => addMesh(r, geo, col, pos, sc, ol);
+    this.parts = {};
+    if (k === 'bat') {
+      M(sphGeo(0.5), t, [0, 0, 0], [0.34, 0.3, 0.5]); M(sphGeo(0.5), t, [0, 0.06, 0.26], [0.3, 0.28, 0.3]);
+      for (const sd of [-1, 1]) { M(new THREE.ConeGeometry(0.05, 0.14, 4), t, [sd * 0.08, 0.24, 0.26], null, 0.004); M(sphGeo(0.03), 0xff3a3a, [sd * 0.06, 0.09, 0.4], null, 0); }
+      this.parts.wings = [-1, 1].map(sd => { const w = new THREE.Group(); w.position.set(sd * 0.12, 0.04, 0); r.add(w); const sh = new THREE.Shape(); sh.moveTo(0, 0.1); sh.lineTo(sd * 0.7, 0.18); sh.lineTo(sd * 0.55, -0.05); sh.lineTo(sd * 0.35, -0.12); sh.lineTo(sd * 0.15, -0.08); sh.lineTo(0, -0.12); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), toon(0x2a2038)); m.material.side = THREE.DoubleSide; m.rotation.x = Math.PI / 2; w.add(m); w.userData.sd = sd; return w; });
+    } else if (k === 'spider') {
+      M(sphGeo(0.5), t, [0, 0.32, -0.2], [0.5, 0.42, 0.6]); M(sphGeo(0.5), t, [0, 0.3, 0.2], [0.32, 0.28, 0.34]);
+      for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) M(sphGeo(0.025), 0xff2a2a, [sd * 0.05, 0.36, 0.36 + i * 0.03], null, 0);
+      M(new THREE.ConeGeometry(0.03, 0.12, 4), 0xaa2020, [0, 0.55, -0.35], null, 0.004);
+      this.parts.legs = []; const lm = toon(0x1a1a1a);
+      for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) { const lg = new THREE.Group(); lg.position.set(sd * 0.12, 0.3, 0.2 - i * 0.14); r.add(lg); const up = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.4, 5), lm); up.position.set(sd * 0.18, 0.1, 0); up.rotation.z = sd * -1.0; lg.add(up); const lo = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.01, 0.42, 5), lm); lo.position.set(sd * 0.38, -0.1, 0); lo.rotation.z = sd * 0.35; lg.add(lo); lg.userData = { sd, i }; this.parts.legs.push(lg); }
+    } else if (k === 'wolf' || k === 'frostwolf') {
+      M(sphGeo(0.5), t, [0, 0.55, 0], [0.5, 0.48, 1.05]); M(sphGeo(0.5), t, [0, 0.62, 0.42], [0.46, 0.46, 0.5]);
+      const hd = new THREE.Group(); hd.position.set(0, 0.72, 0.68); r.add(hd); this.parts.head = hd;
+      addMesh(hd, sphGeo(0.5), t, [0, 0, 0], [0.36, 0.34, 0.4]); addMesh(hd, sphGeo(0.5), t, [0, -0.04, 0.2], [0.2, 0.18, 0.3]); addMesh(hd, sphGeo(0.03), 0x111111, [0, -0.01, 0.34], null, 0);
+      for (const sd of [-1, 1]) { addMesh(hd, new THREE.ConeGeometry(0.06, 0.16, 4), t, [sd * 0.1, 0.19, -0.04], null, 0.004); addMesh(hd, sphGeo(0.025), k === 'frostwolf' ? 0x66ddff : 0xffd23a, [sd * 0.07, 0.05, 0.14], null, 0); }
+      const tl = M(new THREE.ConeGeometry(0.07, 0.5, 5), t, [0, 0.62, -0.62], null, 0.005); tl.rotation.x = -1.9; this.parts.tail = tl;
+      this.parts.legs = []; for (const [sx, sz] of [[-1, 0.38], [1, 0.38], [-1, -0.34], [1, -0.34]]) { const lg = new THREE.Group(); lg.position.set(sx * 0.17, 0.5, sz); r.add(lg); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.035, 0.5, 6), toon(t)); m.position.y = -0.25; lg.add(m); lg.userData = { sx, sz }; this.parts.legs.push(lg); }
+    } else if (k === 'beetle') {
+      M(sphGeo(0.5), t, [0, 0.32, 0], [0.8, 0.5, 1.05]); M(sphGeo(0.5), 0xd8b84a, [0, 0.45, 0], [0.04, 0.46, 1.0], 0); M(sphGeo(0.5), 0x2a2a2a, [0, 0.28, 0.5], [0.4, 0.3, 0.34]);
+      for (const sd of [-1, 1]) M(new THREE.ConeGeometry(0.035, 0.22, 4), 0xcfcfcf, [sd * 0.1, 0.26, 0.78], null, 0.004).rotation.x = Math.PI / 2;
+      this.parts.legs = []; const lm = toon(0x1a1a1a);
+      for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { const lg = new THREE.Group(); lg.position.set(sd * 0.3, 0.18, 0.2 - i * 0.22); r.add(lg); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, 0.34, 5), lm); m.position.set(sd * 0.12, -0.04, 0); m.rotation.z = sd * -1.1; lg.add(m); lg.userData = { sd, i }; this.parts.legs.push(lg); }
+    } else if (k === 'wisp') {
+      const core = new THREE.Mesh(sphGeo(0.22), new THREE.MeshBasicMaterial({ color: 0xffe0a0 })); r.add(core); this.parts.core = core;
+      const gl = glowSpr(t, 1.7); r.add(gl); this.parts.glow = gl;
+      this.parts.tails = []; for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.14 - i * 0.03, 0.5 + i * 0.1, 8), bmat(t, 0.8)); c.rotation.x = -Math.PI / 2; c.position.set((i - 1) * 0.1, 0, -0.35 - i * 0.12); r.add(c); this.parts.tails.push(c); }
+    } else if (k === 'eye') {
+      M(sphGeo(0.5), t, [0, 0, 0], [0.9, 0.9, 0.9]);
+      const ir = new THREE.Mesh(sphGeo(0.5), toon(0x8a3aff)); ir.scale.set(0.5, 0.5, 0.3); ir.position.set(0, 0, 0.42); r.add(ir); this.parts.iris = ir; const pu = new THREE.Mesh(sphGeo(0.5), toon(0x080010)); pu.scale.set(0.22, 0.22, 0.2); pu.position.set(0, 0, 0.52); r.add(pu);
+      this.parts.tent = []; for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.5, 5), toon(0x7a3a9a)); c.rotation.x = Math.PI; c.position.set(Math.cos(i * 1.256) * 0.22, -0.5, Math.sin(i * 1.256) * 0.22); r.add(c); this.parts.tent.push(c); }
+    }
+    this.faceSet = null; this.face = null;
+  }
+  attackFor() { return this.moveName || 'beast_bite'; }
+  chooseAnim() {}
+  think() { super.think(); if (this.aiMode === 'circle' && !this.ranged) this.setMode('engage', 90); }
+  updateMeshes() {}
+  tipWorld(limb, out) { const f = this.forward(); return out.set(this.pos.x + f.x * 0.55, this.pos.y + 0.5 + (this.fly || 0), this.pos.z + f.z * 0.55); }
+  advanceAnim(dt) {
+    const r = this.rig, P = this.parts, k = this.beast; this.idleTime += dt; const T = this.idleTime, mv = Math.hypot(this.vel.x, this.vel.z), ko = this.state === S.KO;
+    const hover = this.fly ? this.fly + Math.sin(T * (k === 'bat' ? 7 : 2.5)) * (k === 'bat' ? 0.18 : 0.08) : 0;
+    r.position.y = lerp(r.position.y, ko ? 0.05 : hover, 0.2);
+    r.rotation.z = lerp(r.rotation.z, ko ? Math.PI * 0.95 : 0, 0.15);
+    let sx = 1, sy = 1, sz = 1;
+    if (this.state === S.ATTACK) { const su = this.atkData.startup || 12; if (this.sf < su) { const q = this.sf / su; sy = 1 - 0.18 * q; sz = 1 + 0.1 * q; r.rotation.x = lerp(r.rotation.x, -0.35 * q, 0.3); } else r.rotation.x = lerp(r.rotation.x, 0.3, 0.3); }
+    else if (this.state === S.HITSTUN || this.state === S.BLOCKSTUN) { sx = 1.15; sy = 0.85; r.rotation.x = lerp(r.rotation.x, -0.3, 0.3); }
+    else r.rotation.x = lerp(r.rotation.x, k === 'bat' ? 0.15 : 0, 0.2);
+    r.scale.set(lerp(r.scale.x, sx, 0.3), lerp(r.scale.y, sy, 0.3), lerp(r.scale.z, sz, 0.3));
+    const gait = T * (6 + mv * 3);
+    if (P.wings) P.wings.forEach(w => { w.rotation.z = (ko ? -0.3 : Math.sin(T * 22) * 0.9) * w.userData.sd; });
+    if (P.legs && k === 'spider') P.legs.forEach(l => { const u = l.userData; l.rotation.y = u.sd * (0.3 - u.i * 0.2) + Math.sin(gait + u.i * 1.6 + (u.sd > 0 ? Math.PI : 0)) * 0.35 * Math.min(1, mv); l.rotation.z = Math.max(0, Math.sin(gait + u.i * 1.6 + (u.sd > 0 ? Math.PI : 0))) * 0.2 * Math.min(1, mv); });
+    if (P.legs && k === 'beetle') P.legs.forEach(l => { const u = l.userData; l.rotation.y = Math.sin(gait + u.i * 2.1 + (u.sd > 0 ? Math.PI : 0)) * 0.4 * Math.min(1, mv); });
+    if (P.legs && (k === 'wolf' || k === 'frostwolf')) { P.legs.forEach(l => { const u = l.userData; l.rotation.x = Math.sin(gait * 1.2 + (u.sx > 0 ? Math.PI : 0) + (u.sz > 0 ? 0 : Math.PI * 0.5)) * 0.8 * Math.min(1, mv / 2); }); P.tail.rotation.x = -1.9 + Math.sin(T * 5) * 0.15; P.head.rotation.x = Math.sin(T * 2) * 0.05; r.position.y += Math.abs(Math.sin(gait * 1.2)) * 0.04 * Math.min(1, mv / 2); }
+    if (k === 'wisp') { const f = 1 + Math.sin(T * 17) * 0.12; P.core.scale.setScalar(f); P.glow.scale.setScalar(1.7 * f); P.tails.forEach((c, i) => { c.scale.y = 1 + Math.sin(T * 12 + i * 2) * 0.25; }); if (!ko && Math.random() < 0.3) mote(this.pos.clone().setY(this.pos.y + 0.9 + Math.random() * 0.4), this.tint ?? 0xff7a2a, 0.2, 0.7, 0.8, 0.15); }
+    if (k === 'eye') { const p = game.player; if (p && !ko) { const a = Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z) - this.rotY; P.iris.position.x = Math.sin(a) * 0.12; } P.tent.forEach((c, i) => { c.rotation.z = Math.sin(T * 3 + i) * 0.25; }); }
+  }
+}
+const BEAST_MOVES = {
+  beast_bite: { startup: 14, active: 7, recovery: 22, dmg: 10, push: 3, lunge: 8, lunge_from: 14, lunge_to: 21 },
+  bat_dive: { startup: 18, active: 8, recovery: 26, dmg: 9, push: 2, lunge: 9.5, lunge_from: 18, lunge_to: 26 },
+  wolf_bite: { startup: 12, active: 7, recovery: 24, dmg: 13, push: 3.5, lunge: 9, lunge_from: 12, lunge_to: 19 },
+  spider_bite: { startup: 16, active: 6, recovery: 26, dmg: 9, push: 2, lunge: 6.5, lunge_from: 16, lunge_to: 22 },
+  beetle_ram: { startup: 24, active: 8, recovery: 30, dmg: 14, push: 4.5, lunge: 6.5, lunge_from: 24, lunge_to: 32, knockback: 2 },
+  wisp_fire: { startup: 18, active: 2, recovery: 26, dmg: 9, projectile: 'fire' }, wisp_ice: { startup: 18, active: 2, recovery: 26, dmg: 8, projectile: 'ice' }, wisp_void: { startup: 20, active: 2, recovery: 28, dmg: 12, projectile: 'void' },
+};
+for (const k in BEAST_MOVES) MOVES[k] = Object.assign({ ko: { clip: 'ko', knock: 5, launch: 3, speed: 1.2 }, hitstun: 16, blockstun: 10, limb: 'front', radius: 0.32, push: 2, next: {} }, BEAST_MOVES[k]);
+Object.assign(ROLES, {
+  bat: { theme: 0, name: 'Keep Bat', hint: 'Flits about, then dives. Dodge the dive, then swat it.', short: 'dodge the dive', beast: 'bat', move: 'bat_dive', fly: 1.15, size: 0.9, speed: 1.4, hp: 0.5, poise: 0.5 },
+  spider: { theme: 1, name: 'Crypt Spider', hint: 'Fast and low, with a poisonous bite. Stomp it before it pounces.', short: 'poison bite', beast: 'spider', move: 'spider_bite', size: 1.1, speed: 1.3, hp: 0.7, poise: 0.6, dotHit: { dmg: 2.5, col: '#7aff6a', label: 'POISONED' } },
+  cinder: { theme: 2, name: 'Cinder Wisp', hint: 'A drifting flame that lobs fireballs. Block or bat them back.', short: 'bat the fireballs back', beast: 'wisp', tint: 0xff7a2a, move: 'wisp_fire', ranged: 'wfire', fly: 1.0, size: 1, speed: 0.9, hp: 0.5, poise: 0.5 },
+  frostwolf: { theme: 3, name: 'Frost Wolf', hint: 'Pounces fast, and the bite chills. Sidestep the leap.', short: 'sidestep the leap', beast: 'frostwolf', move: 'wolf_bite', size: 1.0, speed: 1.35, hp: 1.0, poise: 0.9, reach: 3, slowHit: true },
+  tombscarab: { theme: 4, name: 'Tomb Scarab', hint: 'A hard shell: fists bounce off. Kick it or throw it.', short: 'kicks and throws only', beast: 'beetle', base: 'ironhide', move: 'beetle_ram', size: 1.1, speed: 0.9, hp: 1.2, poise: 1.4 },
+  watcher: { theme: 5, name: 'Watcher', hint: 'A floating eye that fires void bolts. Bat them back, then pop it.', short: 'bat the bolts back', beast: 'eye', tint: 0xe8e0f0, move: 'wisp_void', ranged: 'wvoid', fly: 1.3, size: 1.1, speed: 0.8, hp: 0.9, poise: 0.7 },
+});
+
 // each floor theme has its own cast: three new types plus three older ones
 const THEME_CAST = [
-  [['halberd', 'archer', 'knight'], ['shield', 'ninja', 'bomber']],
-  [['zombie', 'skeleton', 'ghoul'], ['porcupine', 'phantom', 'splitter']],
-  [['imp', 'brute', 'dasher'], ['bomber', 'berserker', 'bull']],
-  [['wraith', 'yeti', 'mage'], ['counter', 'ironhide', 'shaman']],
-  [['mummy', 'guardian', 'scarab'], ['counter', 'ironhide', 'ninja']],
-  [['voidling', 'cultist', 'horror'], ['phantom', 'doppel', 'shaman']],
+  [['halberd', 'archer', 'knight', 'bat'], ['shield', 'ninja', 'bomber']],
+  [['zombie', 'skeleton', 'ghoul', 'spider'], ['porcupine', 'phantom', 'splitter']],
+  [['imp', 'brute', 'dasher', 'cinder'], ['bomber', 'berserker', 'bull']],
+  [['wraith', 'yeti', 'mage', 'frostwolf'], ['counter', 'ironhide', 'shaman']],
+  [['mummy', 'guardian', 'scarab', 'tombscarab'], ['counter', 'ironhide', 'ninja']],
+  [['voidling', 'cultist', 'horror', 'watcher'], ['phantom', 'doppel', 'shaman']],
 ];
 function decorate(e, look, R) {
   const H = e.head, C = e.chest; if (!H || !C) return;
@@ -4297,6 +4618,7 @@ const game = {
     // roguelite reset: fresh hero with permanent dojo upgrades
     if (this.player) { this.player.remove(); }
     for (const q of projectiles) scene.remove(q.m); projectiles.length = 0;
+    if (this.player) clearSpirits(this.player);
     this.player = new Player(); this.player.alive = true;
     const p = this.player, U = meta.up;
     p.base.maxHp += 10 * U.hp; p.base.atk += U.atk; p.recalc(); p.hp = p.maxHp;
@@ -4329,6 +4651,10 @@ const game = {
     if (role === 'splitter') {
       e = new Slime({ name: 'Splitter', size: 1.3, hurtR: 0.7, hurtH: 1.4, radius: 0.42, maxHp: (34 + 10 * f) * HPM, atk: (8 + f) * DMGM, def: 7 + 0.5 * f, xpValue: 12 + 4 * f, colors: { body: 0xd9c23a } });
       e.mech = 'splitter';
+    } else if (role && ROLES[role].beast) {
+      const R = ROLES[role], b = R.base || role, sz = R.size || 1, sp = R.speed || 1;
+      e = new Beast({ name: R.name, beast: R.beast, tint: R.tint, moveName: R.move, fly: R.fly || 0, size: sz, hurtR: 0.5 * sz, hurtH: (R.fly ? 2.0 : 1.0) * sz, radius: 0.34 * sz, walkSpeed: 1.9 * sp, runSpeed: 4.4 * sp, attackRange: R.reach || (R.ranged ? 1.5 : 1.7), maxHp: (45 + 12 * f) * R.hp * HPM, atk: (8 + f) * 1.35 * DMGM, def: 9 + 0.6 * f, xpValue: 12 + 4 * f, poise: (22 + f * 4) * R.poise });
+      e.mech = b; e.roleKey = role; e.ranged = R.ranged ? 'beast' : null; Object.assign(e, { dotHit: R.dotHit, slowHit: R.slowHit });
     } else if (role) {
       const R = ROLES[role], b = R.base || role, sz = R.size || 1, sp = R.speed || 1;
       const colors = { skin: R.skin || new THREE.Color().setHSL(0.07, rnd(0.3, 0.55), rnd(0.3, 0.72)).getHex(), wrap: 0xf2f2e6, shoe: 0x2e2018, top: R.top, pants: R.pants || 0x2a2a30, band: R.band || 0xaaaaaa, hair: 0x111111 };
@@ -4395,6 +4721,7 @@ const game = {
     // (ambush waves removed: clear what you see, then move on)
     for (const sc of lightSources) { sc.dark = this.darkRooms.has(sc.room); sc.node.visible = !sc.dark || sc.kind === 'storm'; }
     hud.flash('FLOOR ' + this.floor + '  ·  ' + world.theme.name + (this.mod ? '  ·  ' + MODS[this.mod].name : ''));
+    say(this.floor <= 6 ? 'f' + this.floor : 'fx', { delay: 1.6 });
   },
   onHit(att, victim, dmg, blocked, a = {}, isDot = false, heavy = false) {
     const p = this.player;
@@ -4466,7 +4793,7 @@ const game = {
         setTimeout(() => { p.revive(); p.hp = p.maxHp * 0.5; ringFx(p.pos, 0xffd34d, 3.5, 0.6); blastFx(p.pos, 0xffe08a, 3); hud.flash('UNDYING!'); }, 900);
         return;
       }
-      hud.flash('K.O.');
+      hud.flash('K.O.'); say('dead' + rint(1, 3), { again: true, cool: 5, group: 'dead', delay: 1.2 });
       // roguelite: the run ends, shards go to the dojo
       setTimeout(() => {
         const shards = this.floor * 10 + this.kills + (this.bestStyle || 0) * 5;
@@ -4481,6 +4808,7 @@ const game = {
       if (this.mod === 'volatile') afterLanded(f, () => { gib(f); explode(f.pos.clone(), this.player, 2.4, 16 + this.floor * 3, false); });
       this.player.gainXp(f.xpValue); if (!hud.levelUp || hud.levelUp.t <= 0) hud.flash('+' + f.xpValue + ' XP');
       if (LOOT_ON) setTimeout(() => this.dropLoot(f), f.boss ? 1200 : 900);
+      if (f.boss || Math.random() < 0.09 + (f.mech ? 0.04 : 0)) { const sid = SPIRIT_KEYS[rint(0, SPIRIT_KEYS.length - 1)]; setTimeout(() => spawnSpirit(f.pos.clone().setY(0), sid), f.boss ? 1500 : 800); }
       if (this.player.aff.has('combust')) afterLanded(f, () => {
         const c = f.pos.clone(); blastFx(c, 0xff7a1a, 5); ringFx(c, 0xffb43a, 2.6); cam.shake = Math.max(cam.shake, 0.35);
         areaHit(c, this.player, 2.6, { ...EXPLODE, dmg: EXPLODE.dmg + this.floor * 2, noProc: true }, f);
@@ -4488,12 +4816,15 @@ const game = {
       if (KILLCAM_ON && !f.boss) startKillCam(f);
       if (f.boss) {
         this.bossAlive = false; this.bossFight = null; unsealStairs();
+        if (this.floor <= 6) say('b' + this.floor, { delay: 2.5 }); say('seal', { delay: 1 }); if (this.floor === 3) say('name');
         setTimeout(() => hud.flash('The seal breaks! The stairs are open.'), 4300);
         startBossCine(f);
       }
     }
   },
   step(dt) {
+    voiceUpdate(dt);
+    if (this.player && this.player.hp > 0 && this.player.hp < this.player.maxHp * 0.22 && !this.cine) say('low' + rint(1, 2), { again: true, cool: 70, group: 'low' });
     input.pad = pollPad();
     updateGibs(dt); updateDoor(dt);
     if (this.descendCine) { this.stepDescend(dt); if (this.descendCine && !this.descendCine.built) { this.player.step(dt); return; } }
@@ -4658,6 +4989,7 @@ fetch('mocap.json').then(async r => {
 go.addEventListener('click', () => {
   introEl.style.display = 'none';
   audioInit(); if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
+  say('intro1', { delay: 1.5 }); say('intro2'); say('intro3');
   if (game.runOver || started) game.newRun();
   else { const U = meta.up, p = game.player; p.base.maxHp += 10 * U.hp; p.base.atk += U.atk; p.recalc(); p.hp = p.maxHp; ['lunge_punch', 'side_kick', 'spin_kick'].slice(0, U.tech).forEach(m => p.unlocked.add(m)); if (U.relic) setTimeout(() => grantRelic(p), 800); }
   started = true;
@@ -4665,7 +4997,7 @@ go.addEventListener('click', () => {
   const el = document.documentElement;
   if (el.requestFullscreen && matchMedia('(pointer: coarse)').matches) el.requestFullscreen().catch(() => {});
 });
-window.__game = { spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
+window.__game = { grantSpirit, clearSpirits, spawnSpirit, SPIRITS, say, spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
 }
 </script>
 </body>
