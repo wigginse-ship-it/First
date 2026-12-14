@@ -3854,8 +3854,8 @@ function cineStep(dt) {
     const fw = A.forward(); V.pos.set(A.pos.x + fw.x * 0.72, 0, A.pos.z + fw.z * 0.72); V.rotY = V.prevRot = A.rotY + Math.PI;
     const p = consume('punch'), k = consume('kick'), g = consume('block'), pk = consume('pk'), gr = consume('grab');
     const fwd = A.stick ? A.stick.y < -0.5 : false;
-    let pick = (p && k) || pk ? 'smash' : p || gr ? (fwd ? 'smash' : 'heave') : k ? 'spin' : g ? 'drag' : null;
-    if (!pick && C.t > 1.6) pick = 'heave';
+    let pick = null;   // the throw is random whatever you press; any button (or a short beat) releases it
+    if (p || k || g || pk || gr || C.t > 0.5) { const ks = ['heave', 'drag', 'smash', 'spin'].filter(x => x !== game.lastThrow); pick = ks[rint(0, ks.length - 1)]; game.lastThrow = pick; }
     if (pick) beginThrow(C, pick);
     return;
   }
