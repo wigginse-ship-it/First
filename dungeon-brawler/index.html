@@ -4204,8 +4204,8 @@ function sunBuild() {
     const rays = []; for (let k = 0; k < 8; k++) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.8), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0.22, fog: false, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); r.rotation.z = k / 8 * Math.PI * 2; g.add(r); rays.push(r); }
     scene.add(g); sunO = { g, core, gl, rays, ph: 0, flash: 0 };
   }
-  sunO.g.visible = true; const p = game.player; sunO.g.position.set(p.pos.x, 2.2, p.pos.z); sunCd = 8; sunQ = 25;
-  game.memories = []; ascSeen = new Set(); ascT = 0; ascStir = false; ascU = 0; ascStory = ASC_FLOORS === 1 ? ['as2', 'mm1', 'as3', 'mm2', 'mm3', 'as4', 'mm5', 'mm4', 'as5'] : [];
+  sunO.g.visible = true; const p = game.player; sunO.g.position.set(p.pos.x, 2.2, p.pos.z); sunCd = 8; sunQ = 25; tideBuild(); say('tr0', { delay: 1.2 });
+  game.memories = []; ascSeen = new Set(); ascT = 0; ascStir = false; ascU = 0; ascStory = ASC_FLOORS === 1 ? ['as1', 'as2', 'mm1', 'as3', 'mm2', 'mm3', 'as4', 'mm5', 'mm4', 'as5'] : [];
 }
 function sunTick(dt) {
   if (!sunO) return;
@@ -4220,7 +4220,7 @@ function sunTick(dt) {
   sunCd -= dt; sunQ -= dt; ascT += dt;
   if (ASC_FLOORS === 1) {   // one floor tells the whole story: a beat on each new room, the last at the boss's door
     const ri = roomAt(p.pos.x, p.pos.z);
-    if (ri >= 0 && !ascSeen.has(ri)) { ascSeen.add(ri); if (ri === world.stairs) { if (!ascSeen.has('end')) { ascSeen.add('end'); ascStory.length = 0; say('mm6', { delay: 0.6 }); say('as6', { delay: 1.2 }); setTimeout(() => { if (window.__asc && !game.ending) memoryFigure(); }, 1400); } } else if (ascStory.length && !voice.cur && !voice.q.length) { ascT = 0; const sid = ascStory.shift(); say(sid, { delay: 0.8 }); if (sid[0] === 'm') setTimeout(() => { if (window.__asc && !game.ending) memoryFigure(); }, 1400); } }
+    if (ri >= 0 && !ascSeen.has(ri)) { ascSeen.add(ri); if (ri === world.stairs) { if (!ascSeen.has('end')) { ascSeen.add('end'); ascStory.length = 0; say('mm6', { delay: 0.6 }); say('as6', { delay: 1.2 }); setTimeout(() => { if (window.__asc && !game.ending) memoryFigure(); }, 1400); } } else if (ascStory.length && !voice.cur && !voice.q.length) { ascT = 0; const sid = ascStory.shift(); say(sid, { delay: 0.8 }); if (sid[0] === 'm') setTimeout(() => { if (window.__asc && !game.ending) { memoryFigure(); tideHold(); } }, 1400); } }
     if (ascStory.length && ascT > 55 && !voice.cur && !voice.q.length) { ascT = 0; say(ascStory.shift(), { delay: 0.5 }); }
     ascU = Math.min(1, Math.max(ascU, ascSeen.size / Math.max(4, world.rooms.length * 0.8)));
     if (ascU >= 0.5 && !ascStir) { ascStir = true; hud.flash('THE HUNGER STIRS'); cam.shake = Math.max(cam.shake, 0.5); ringFx(p.pos, 0x7a4aff, 9, 1.2); sfx('thump', 0.9); say('ah_2', { delay: 1.2 }); }
@@ -4231,7 +4231,7 @@ function sunTick(dt) {
   // flare: a burst of daylight that hurts and staggers the Hunger when you're swarmed or low
   let near = 0, anyNear = false; for (const f of fighters) { if (f.team === p.team || f.state === S.KO) continue; const d = Math.hypot(f.pos.x - p.pos.x, f.pos.z - p.pos.z); if (d < 4.6) near++; if (d < 7) anyNear = true; }
   if (sunCd <= 0 && (near >= 3 || (p.hp < p.maxHp * 0.35 && anyNear))) {
-    sunCd = 16; sunO.flash = 1; const c = p.pos.clone(); ringFx(c, 0xffe08a, 7, 0.7); ringFx(c, 0xffffff, 4, 0.4); blastFx(c.clone().setY(1), 0xffd070, 5); cam.shake = Math.max(cam.shake, 0.4); sfx('shrine', 0.7);
+    sunCd = 16; sunO.flash = 1; if (tide) tide.R = Math.max(7, tide.R - 5); const c = p.pos.clone(); ringFx(c, 0xffe08a, 7, 0.7); ringFx(c, 0xffffff, 4, 0.4); blastFx(c.clone().setY(1), 0xffd070, 5); cam.shake = Math.max(cam.shake, 0.4); sfx('shrine', 0.7);
     areaHit(c, p, 6.2, { ...EXPLODE, dmg: 18 + game.floor * 2, noProc: true, hitstun: 40, push: 5, knockback: 6 }, null);
     if (p.hp < p.maxHp * 0.5) { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.15); say('ah1', { again: true, cool: 40, group: 'sunl' }); }
     else say(pick(['af1', 'af2', 'af3']), { again: true, cool: 3, group: 'sunf' });
@@ -4253,6 +4253,48 @@ function memoryTick(dt) {
   for (let k = L.length - 1; k >= 0; k--) { const q = L[k]; q.t += dt; try { q.g.step(dt); q.g.syncObj(1); } catch (e) {} const a = clamp(q.t / 2, 0, 1) * clamp((16 - q.t) / 3, 0, 1) * 0.55; for (const m of q.mats) m.opacity = a; q.gl.material.opacity = a * 0.7;
     if (Math.random() < dt * 5) mote(q.g.pos.clone().setY(0.2), 0xffe0a0, 0.14, 2.4, 0.7, 0.35);
     if (q.t > 16) { q.g.remove(); L.splice(k, 1); } }
+}
+// THE TIDE: the final level is a chase. The Hunger comes up the stairs behind you as a black wall; the six hold the door for you
+let tide = null;
+function tideClear() { if (tide) { scene.remove(tide.g); tide = null; } }
+function tideBuild() {
+  tideClear();
+  const sr = world.rooms[world.start], st = world.rooms[world.stairs], a = cellPos(...roomCenter(sr)), b = cellPos(...roomCenter(st)), dir = new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize();
+  const c = a.clone().addScaledVector(dir, -26), D = Math.hypot(b.x - c.x, b.z - c.z), g = new THREE.Group();
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 16, 56, 1, true), new THREE.MeshBasicMaterial({ color: 0x010102, side: THREE.DoubleSide, fog: false })); wall.position.y = 6; g.add(wall);
+  const eyes = []; for (let k = 0; k < 46; k++) { const e = glowSpr(0xe8f4ff, 0.9 + Math.random() * 0.8); e.material.opacity = 0.9; e.material.depthTest = false; g.add(e); eyes.push({ e, a: Math.random() * 6.283, y: 0.4 + Math.random() * 4.4, ph: Math.random() * 6 }); }
+  const top = glowSpr(0x7a4aff, 14); top.material.opacity = 0.35; g.add(top);
+  scene.add(g); tide = { g, wall, eyes, c, D, R: 7, v: (D - 7) / 105, hold: 0, grace: 11, stopped: false, near: false, caught: 0, said: false };
+}
+function tideTick(dt) {
+  if (!tide || !window.__asc) return; const T = tide, p = game.player;
+  if (game.cine || game.bossCine || game.introCine || game.ending || game.menu || game.descendCine || p.hp <= 0) return;
+  const ri = roomAt(p.pos.x, p.pos.z);
+  if (ri === world.stairs && !T.stopped) { T.stopped = true; sfx('thump', 0.8); }
+  if (T.grace > 0) T.grace -= dt; else if (!T.stopped) { if (T.hold > 0) T.hold -= dt; else T.R += T.v * dt; }
+  const d = Math.hypot(p.pos.x - T.c.x, p.pos.z - T.c.z), gap = d - T.R; T.gap = gap;
+  T.wall.scale.set(T.R, 1, T.R); T.g.children[T.g.children.length - 1].position.set(0, 9, 0);
+  for (const e of T.eyes) { e.e.position.set(T.c.x + Math.sin(e.a) * (T.R - 0.1), e.y, T.c.z + Math.cos(e.a) * (T.R - 0.1)); const sc = (0.9 + 0.4 * Math.sin(T.R * 0 + performance.now() / 700 + e.ph)); e.e.scale.set(sc * 1.2, sc * 0.55 + 0.2, 1); }
+  T.wall.position.set(T.c.x, 6, T.c.z);
+  if (gap < 14 && !T.said && T.grace <= 0) { T.said = true; say('tr1', { again: true, cool: 1, group: 'tide', delay: 0.2 }); }
+  if (gap < 0) {   // swallowed: the dark drinks you while you stand in it
+    T.caught += dt; p.hp = Math.max(1, p.hp - p.maxHp * 0.07 * dt); cam.shake = Math.max(cam.shake, 0.18);
+    if (T.caught > 0.1 && !T.sc) { T.sc = true; say('tr2', { again: true, cool: 30, group: 'tide2', delay: 0.1 }); }
+    if (p.hp <= 1.01 && !p.dying) { p.takeHit(p, { raw: 9999, dmg: 9999, hitstun: 20, blockstun: 0, push: 0, noProc: true, env: true, unblockable: true }, p.pos.clone()); }
+  } else T.sc = false;
+  tideBeat = gap;
+}
+let tideBeat = 99;
+function tideHold() { if (!tide) return; tide.hold = 15; tide.R = Math.max(7, tide.R - 6); hud.pop('THEY HOLD THE DOOR'); say('tr3', { again: true, cool: 1, group: 'tide3', delay: 0.2 }); ringFx(game.player.pos, 0xffe0a0, 6, 1.0); tide.said = false; }
+function drawTide() {
+  const T = tide; if (!T || !window.__asc || game.ending) return; const sc = clamp(Math.min(W / 900, H / 420), 0.6, 1.3);
+  const near = clamp(1 - (T.gap + 4) / 18, 0, 1);
+  if (near > 0.02) { const gr = g2.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.55 - near * 0.3), W / 2, H / 2, Math.max(W, H) * 0.75); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(2,0,8,${0.35 + near * 0.6})`); g2.fillStyle = gr; g2.fillRect(0, 0, W, H);
+    if (T.gap < 0) { g2.fillStyle = `rgba(5,0,12,${0.35 + 0.15 * Math.sin(performance.now() / 90)})`; g2.fillRect(0, 0, W, H); } }
+  // how far behind: a thin bar at the top
+  const bw = Math.min(W * 0.4, 360 * sc), x = W / 2 - bw / 2, y = 12 * sc, f = clamp(T.R / Math.max(1, T.D), 0, 1), pf = clamp(Math.hypot(game.player.pos.x - T.c.x, game.player.pos.z - T.c.z) / Math.max(1, T.D), 0, 1);
+  g2.save(); g2.globalAlpha = 0.85; g2.fillStyle = 'rgba(10,6,20,0.7)'; g2.fillRect(x, y, bw, 8 * sc); g2.fillStyle = '#7a4aff'; g2.fillRect(x, y, bw * f, 8 * sc); g2.fillStyle = '#ffd070'; g2.beginPath(); g2.arc(x + bw * pf, y + 4 * sc, 6 * sc, 0, 6.283); g2.fill();
+  g2.font = `700 ${Math.round(10 * sc)}px system-ui,sans-serif`; g2.fillStyle = '#cbb8ff'; g2.textAlign = 'left'; g2.fillText(T.hold > 0 ? 'THE HUNGER (held)' : 'THE HUNGER', x, y + 20 * sc); g2.restore();
 }
 function beginAscent() {   // the way up: the sun lit, floors 7..12 back through the themes in reverse
   window.__asc = true; game.floor = 6;
@@ -4387,7 +4429,7 @@ function endSummit() {
   for (const g of (E.heroEyes || [])) p.head.remove(g);
   if (level) level.visible = true; for (const f of fighters) if (f !== p) f.obj.visible = true;
   game.ending = null; p.invuln = false; voice.q.length = 0; voice.cur = null; hud.caption = null; spiritLight.distance = 10;
-  window.__asc = false; if (sunO) sunO.g.visible = false;
+  window.__asc = false; tideClear(); if (sunO) sunO.g.visible = false;
   meta.shards += 500; meta.ascended = true; saveMeta();
   game.runOver = { floor: 12, level: p.level, kills: game.kills, style: game.bestStyle || 0, shards: 500 };
   game.menu = false; running = false; showDojo();
@@ -5586,7 +5628,7 @@ const game = {
     return e;
   },
   build() {
-    this.ambT = 18;
+    this.ambT = 18; if (!window.__asc) tideClear();
     for (const f of fighters.slice()) if (f !== this.player) f.remove();
     for (const c of this.corpses) scene.remove(c.obj); this.corpses = [];
     this.bossAlive = false; this.bossFight = null; this.bossCine = null; this.killCine = null; if (this.descendCine && !this.descendCine.built) this.descendCine = null; this.player.usedUndying = false; this.combo = 0;
@@ -5615,7 +5657,7 @@ const game = {
     kcand.sort((a, b) => world.rooms[b].w * world.rooms[b].h - world.rooms[a].w * world.rooms[a].h);   // keepers hold the biggest rooms
     const sc0 = world.rooms[world.stairs], sd = i => Math.hypot(world.rooms[i].x + world.rooms[i].w / 2 - (sc0.x + sc0.w / 2), world.rooms[i].y + world.rooms[i].h / 2 - (sc0.y + sc0.h / 2));
     const kpool = kcand.slice(0, 4).sort((x, y) => sd(y) - sd(x));   // large rooms, but never beside the boss's stairs room: take the farthest
-    const keeperRoom = kcand.length && MODELS.ready(ROLES[kr].model) ? kpool[rint(0, Math.min(1, kpool.length - 1))] : -1;
+    const keeperRoom = !window.__asc && kcand.length && MODELS.ready(ROLES[kr].model) ? kpool[rint(0, Math.min(1, kpool.length - 1))] : -1;
     if (window.__asc) {
       for (let q = 0; q < 6; q++) { const c = THEME_CAST[q]; for (const k of c[0].concat(c[1], [KEEPERS[q]])) if (ROLES[k] && ROLES[k].model) MODELS.load(ROLES[k].model); }
       const sr = world.rooms[world.start], cx0 = sr.x + sr.w / 2, cy0 = sr.y + sr.h / 2, ds = world.rooms.map(r => Math.hypot(r.x + r.w / 2 - cx0, r.y + r.h / 2 - cy0)), mx = Math.max(1, ...ds); this.ascDist = ds.map(d => d / mx);
@@ -5643,7 +5685,7 @@ const game = {
     // (ambush waves removed: clear what you see, then move on)
     for (const sc of lightSources) { sc.dark = this.darkRooms.has(sc.room); sc.node.visible = !sc.dark || sc.kind === 'storm'; }
     hud.flash(window.__asc ? (ASC_FLOORS > 1 ? 'ASCENT ' + (this.floor - 6) + ' / ' + ASC_FLOORS + '  ·  ' : 'THE LONG STAIR  ·  ') + world.theme.name : 'FLOOR ' + this.floor + '  ·  ' + world.theme.name + (HAZ.names() ? '  ·  ' + HAZ.names() : '') + (this.mod ? '  ·  ' + MODS[this.mod].name : ''));
-    if (window.__asc) { say('as' + (this.floor - 6), { delay: 1.8 }); sunBuild(); return; }
+    if (window.__asc) { if (ASC_FLOORS > 1) say('as' + (this.floor - 6), { delay: 1.8 }); sunBuild(); return; }
     if (this.floor <= 2 || Math.random() < 0.3) say(this.floor <= 6 ? 'f' + this.floor : 'fx', { delay: 1.6 });
     narr.floor(this.floor);
   },
@@ -5753,7 +5795,7 @@ const game = {
   },
   step(dt) {
     voiceUpdate(dt);
-    if (!this.ending) narr.tick(dt); HAZ.tick(dt); sunTick(dt); memoryTick(dt);
+    if (!this.ending) narr.tick(dt); HAZ.tick(dt); sunTick(dt); memoryTick(dt); tideTick(dt);
     if (this.player && this.player.hp > 0 && this.player.hp < this.player.maxHp * 0.22 && !this.cine) say('low' + rint(1, 2), { again: true, cool: 200, group: 'low' });
     input.pad = pollPad();
     updateGibs(dt); updateDoor(dt);
@@ -5868,7 +5910,7 @@ function frame(now) {
   hud.draw(dt);
   hud.cineBars = lerp(hud.cineBars || 0, (game.cine && game.cine.phase !== 'hold') || game.bossCine || game.introCine || game.ending || (game.descendCine && !game.descendCine.built) ? 1 : 0, 1 - Math.exp(-10 * realDt));
   if (game.introCine) drawIntro();
-  if (game.ending) drawEnding();
+  if (game.ending) drawEnding(); else drawTide();
   if (game.descendCine) {
     const K = game.descendCine, a = K.built ? 1 - clamp(K.fadeIn / 0.7, 0, 1) : clamp((K.t - 1.1) / 0.8, 0, 1);
     if (a > 0) { g2.fillStyle = `rgba(0,0,0,${a})`; g2.fillRect(0, 0, W, H); }

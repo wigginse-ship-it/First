@@ -43,6 +43,10 @@ LINES = {
  'mm5': (SUN, "Brenn. He laughed at all your jokes, even the ones that were not jokes. Oh. I miss the laughing."),
  'mm6': (SUN, "Corvane. The last to go in. She held the door, and said, take your time. It has been ten thousand years, and I think she meant it."),
  'su11': (SUN, "Thank you for carrying me. I was so heavy, and so lonely. And you carried me anyway."),
+ 'tr0': (SUN, "Something is coming up the stairs behind us. Do not look back. Run, Aurel. Run."),
+ 'tr1': (SUN, "It is close. I can feel it breathing on the back of my light. Faster."),
+ 'tr2': (SUN, "No, no, no, do not let it touch you. Go. Go!"),
+ 'tr3': (SUN, "They are holding the door. Oh, you beautiful, stubborn fools. Go. Go, now!"),
  'sx': (HUNGER, "We were not the only one."),
 }
 k = Kokoro('/tmp/kk/kokoro.onnx', '/tmp/kk/voices.bin')
