@@ -29,3 +29,4 @@ After the ending the sun is lit and follows him up. The climb is one long level,
 The six-floor version is still in the code (ASC_FLOORS = 6) and in git history.
 
 The Long Stair is a chase, not a clear-the-rooms level: the Hunger comes up behind you as a black wall with too many eyes. Standing in it drains you. The sun's flare pushes it back, and each of the six memories holds the door for a while ("take your time"). It stops at the boss's room.
+The Long Stair also climbs: the level is sheared into a slope (floors rise ~18 m from start to the boss while walls stay upright) and cloud layers pass by as you rise.

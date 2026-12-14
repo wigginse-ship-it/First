@@ -280,6 +280,13 @@ const SHADOWS = !/[?&]noshadow/.test(location.search);
 renderer.shadowMap.enabled = SHADOWS; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.insertBefore(renderer.domElement, document.getElementById('ui'));
 const scene = new THREE.Scene();
+// Everything in the world lives under worldRoot so the Long Stair can be sheared into a slope (floors rise along the climb, walls stay upright).
+// Game logic stays on the flat plane; only rendering sees the slope.
+const worldRoot = new THREE.Group(); worldRoot.matrixAutoUpdate = false; THREE.Scene.prototype.add.call(scene, worldRoot);
+scene.add = function (...objs) { for (const o of objs) worldRoot.add(o); return this; };
+scene.remove = function (...objs) { for (const o of objs) if (o.parent) o.parent.remove(o); return this; };
+const shear = { on: false, kx: 0, kz: 0, oy: 0 }, shY = (x, z) => shear.on ? shear.kx * x + shear.kz * z + shear.oy : 0;
+let _camSave = null;
 scene.background = new THREE.Color(0x07070c);
 scene.fog = new THREE.Fog(0x07070c, 9, 30);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 70);
@@ -4255,7 +4262,7 @@ function memoryTick(dt) {
     if (q.t > 16) { q.g.remove(); L.splice(k, 1); } }
 }
 // THE TIDE: the final level is a chase. The Hunger comes up the stairs behind you as a black wall; the six hold the door for you
-let tide = null;
+let tide = null, cloudG = null;
 function tideClear() { if (tide) { scene.remove(tide.g); tide = null; } }
 function tideBuild() {
   tideClear();
@@ -4264,6 +4271,8 @@ function tideBuild() {
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 16, 56, 1, true), new THREE.MeshBasicMaterial({ color: 0x010102, side: THREE.DoubleSide, fog: false })); wall.position.y = 6; g.add(wall);
   const eyes = []; for (let k = 0; k < 46; k++) { const e = glowSpr(0xe8f4ff, 0.9 + Math.random() * 0.8); e.material.opacity = 0.9; e.material.depthTest = false; g.add(e); eyes.push({ e, a: Math.random() * 6.283, y: 0.4 + Math.random() * 4.4, ph: Math.random() * 6 }); }
   const top = glowSpr(0x7a4aff, 14); top.material.opacity = 0.35; g.add(top);
+  { const k = 0.3; shear.kx = k * dir.x; shear.kz = k * dir.z; shear.oy = -(shear.kx * a.x + shear.kz * a.z); }
+  if (!cloudG) { cloudG = new THREE.Group(); THREE.Scene.prototype.add.call(scene, cloudG); for (const y of [4, 8.5, 13, 17.5, 22]) for (let k = 0; k < 26; k++) { const sp = glowSpr(0xf2ecff, 22 + Math.random() * 26); sp.material.opacity = 0.22; sp.material.depthWrite = false; sp.position.set(-10 + Math.random() * 100, y + Math.random() * 1.5, -10 + Math.random() * 100); cloudG.add(sp); } }
   scene.add(g); tide = { g, wall, eyes, c, D, R: 7, v: (D - 7) / 105, hold: 0, grace: 11, stopped: false, near: false, caught: 0, said: false };
 }
 function tideTick(dt) {
@@ -4292,7 +4301,7 @@ function drawTide() {
   if (near > 0.02) { const gr = g2.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.55 - near * 0.3), W / 2, H / 2, Math.max(W, H) * 0.75); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(2,0,8,${0.35 + near * 0.6})`); g2.fillStyle = gr; g2.fillRect(0, 0, W, H);
     if (T.gap < 0) { g2.fillStyle = `rgba(5,0,12,${0.35 + 0.15 * Math.sin(performance.now() / 90)})`; g2.fillRect(0, 0, W, H); } }
   // how far behind: a thin bar at the top
-  const bw = Math.min(W * 0.4, 360 * sc), x = W / 2 - bw / 2, y = 12 * sc, f = clamp(T.R / Math.max(1, T.D), 0, 1), pf = clamp(Math.hypot(game.player.pos.x - T.c.x, game.player.pos.z - T.c.z) / Math.max(1, T.D), 0, 1);
+  const bw = Math.min(W * 0.28, 230 * sc), x = 18, y = 92 * sc, f = clamp(T.R / Math.max(1, T.D), 0, 1), pf = clamp(Math.hypot(game.player.pos.x - T.c.x, game.player.pos.z - T.c.z) / Math.max(1, T.D), 0, 1);
   g2.save(); g2.globalAlpha = 0.85; g2.fillStyle = 'rgba(10,6,20,0.7)'; g2.fillRect(x, y, bw, 8 * sc); g2.fillStyle = '#7a4aff'; g2.fillRect(x, y, bw * f, 8 * sc); g2.fillStyle = '#ffd070'; g2.beginPath(); g2.arc(x + bw * pf, y + 4 * sc, 6 * sc, 0, 6.283); g2.fill();
   g2.font = `700 ${Math.round(10 * sc)}px system-ui,sans-serif`; g2.fillStyle = '#cbb8ff'; g2.textAlign = 'left'; g2.fillText(T.hold > 0 ? 'THE HUNGER (held)' : 'THE HUNGER', x, y + 20 * sc); g2.restore();
 }
@@ -4797,7 +4806,7 @@ const hud = {
     for (let i = this.nums.length - 1; i >= 0; i--) {
       const n = this.nums[i]; n.t += dt;
       if (n.t > 0.9) { this.nums.splice(i, 1); continue; }
-      tmpV.set(n.x, n.y, n.z).project(camera); if (tmpV.z > 1) continue;
+      tmpV.set(n.x, n.y + shY(n.x, n.z), n.z).project(camera); if (tmpV.z > 1) continue;
       const sx = (tmpV.x + 1) / 2 * W + n.dx * n.t, sy = (1 - tmpV.y) / 2 * H - 18 - n.t * 55, a = n.t > 0.6 ? 1 - (n.t - 0.6) / 0.3 : 1;
       const fs = n.crit ? 22 : 15;
       g2.font = `${n.crit ? 900 : 700} ${fs}px system-ui,sans-serif`; g2.textAlign = 'center';
@@ -5880,6 +5889,7 @@ let last = performance.now(), acc = 0, running = false, started = false;
 let frameEma = 0.016, lastQ = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (_camSave) { camera.position.copy(_camSave.p); camera.quaternion.copy(_camSave.q); _camSave = null; }
   let dt = Math.min(0.1, (now - last) / 1000); last = now;
   const realDt = dt;
   if (game.slowmo > 0) { game.slowmo -= realDt; dt *= 0.35; }
@@ -5906,6 +5916,15 @@ function frame(now) {
   if (game.bossCine) { game.bossCine.t += realDt; if (game.bossCine.t < 3.0) game.slowmo = Math.max(game.slowmo, 0.1); else game.slowmo = 0; if (game.bossCine.t >= game.bossCine.dur) endBossCine(); }
   cam.update(dt);
   updateLights(realDt, now / 1000);
+  // the climb: shear the world, and render from the matching camera (restored at the start of the next frame)
+  shear.on = !!(window.__asc && tide && !game.ending);
+  worldRoot.matrix.set(1, 0, 0, 0, shear.on ? shear.kx : 0, 1, shear.on ? shear.kz : 0, shear.on ? shear.oy : 0, 0, 0, 1, 0, 0, 0, 0, 1); worldRoot.matrixWorldNeedsUpdate = true;
+  if (shear.on) {
+    _camSave = { p: camera.position.clone(), q: camera.quaternion.clone() };
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), T = camera.position.clone().addScaledVector(f, 20);
+    camera.position.y += shY(camera.position.x, camera.position.z); T.y += shY(T.x, T.z); camera.up.set(0, 1, 0); camera.lookAt(T);
+    if (cloudG) { cloudG.visible = true; cloudG.children.forEach((c, i) => { c.material.opacity = 0.2 + 0.08 * Math.sin(now / 2000 + i); }); }
+  } else if (cloudG) cloudG.visible = false;
   renderer.render(scene, camera);
   hud.draw(dt);
   hud.cineBars = lerp(hud.cineBars || 0, (game.cine && game.cine.phase !== 'hold') || game.bossCine || game.introCine || game.ending || (game.descendCine && !game.descendCine.built) ? 1 : 0, 1 - Math.exp(-10 * realDt));
