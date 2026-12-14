@@ -5127,7 +5127,7 @@ Object.assign(ROLES, {
   drone: MR('robot', 'Archive Drone', 'A cataloguing machine that has begun to catalogue you.', 'fists glance off', { theme: 5, base: 'ironhide', move: 'mb_slam', hp: 1.3, poise: 1.5, tint: 0x6a8aff, speed: 1.0 }),
   lostraptor: MR('raptor', 'Time-lost Raptor', 'Out of its own age and furious about it.', 'dodge the leap', { theme: 5, speed: 1.6, hp: 1.0, size: 1.1, reach: 3, tint: 0xa06aff }),
   // keepers: one per floor
-  k_aldric: MR('knight', 'Sir Aldric the Oathless', 'A knight who swore an oath and forgot to whom.', 'a duellist', { moves: ['mb_oath', 'mb_backhand', 'mb_backhand', 'mb_leap_a'], theme: 0, keeper: 1, title: 'Keeper of the Outer Gate', move: 'mb_slam', atk: 0.65, hp: 3, poise: 3.5, size: 1.1, speed: 1.1 }),
+  k_aldric: MR('knight', 'Sir Aldric the Oathless', 'A knight who swore an oath and forgot to whom.', 'a duellist', { moves: ['mb_oath', 'mb_backhand', 'mb_backhand', 'mb_leap_a'], theme: 0, keeper: 1, title: 'Keeper of the Outer Gate', move: 'mb_slam', atk: 0.45, hp: 2, poise: 2.5, size: 1.1, speed: 1 }),
   k_warden: MR('skeleton', 'The Gravewarden', 'He counts the bones in the crypt. He is one short.', 'relentless', { moves: ['mb_slam', 'mb_sweep', 'mb_quake', 'mb_lunge'], theme: 1, keeper: 1, title: 'Keeper of the Ossuary', move: 'mb_slam', hp: 5, poise: 5, size: 1.1, speed: 1.0, tint: 0xa8c8a0, big: 1.7 }),
   k_tyrant: MR('trex', 'The Furnace Tyrant', 'It has been feeding the forge for a very long time.', 'a charging giant', { moves: ['mb_bite', 'mb_slam', 'mb_quake', 'mb_lunge', 'mb_sweep', 'mb_fire'], theme: 2, keeper: 1, title: 'Keeper of the Foundry', move: 'mb_bite', hp: 6, poise: 6, size: 1.3, speed: 0.9, reach: 2.4, tint: 0xe0602a }),
   k_mare: MR('horse', 'The Pale Mare', 'She was the last thing the rider saw.', 'fast and merciless', { moves: ['mb_slam', 'mb_lunge', 'mb_leap', 'mb_flurry', 'mb_ice'], theme: 3, keeper: 1, title: 'Keeper of the Frost', move: 'mb_slam', hp: 5, poise: 5, size: 1.1, speed: 1.4, reach: 2.6, tint: 0xe0f0ff, big: 1.3 }),
@@ -5275,7 +5275,7 @@ const game = {
     const f = this.floor, B = BOSSES[(f - 1) % BOSSES.length], tier = Math.floor((f - 1) / BOSSES.length);
     const colors = { skin: new THREE.Color().setHSL(0.07, 0.45, 0.42).getHex(), top: B.top, pants: 0x161616, wrap: 0x222222, hair: 0x0a0a0a, band: B.band, shoe: 0x111111 };
     const e = new Enemy({ name: B.name + (tier ? ' ' + 'I'.repeat(tier + 1) : ''), title: B.title, temperOf: B.base, boss: true, size: 1.28, radius: 0.4, hurtR: 0.54, hurtH: 2.3,
-      colors, maxHp: (45 + 12 * f) * 4.2 * 1.5, atk: (8 + f) * 1.35 * 1.3, def: (9 + 0.6 * f) * 1.3, xpValue: (10 + 4 * f) * 6, blockSkill: 0.45, comboChance: 0.6, attackRange: 1.55 });
+      colors, maxHp: (45 + 12 * f) * 4.2 * 1.5, atk: (8 + f) * 1.35 * 1.3, def: (9 + 0.6 * f) * 1.3, xpValue: (10 + 4 * f) * 14, blockSkill: 0.45, comboChance: 0.6, attackRange: 1.55 });
     e.bossMoves = B.moves; e.aggroRange = 7.5;
     e.place(cellPos(...roomCenter(r))); e.rotY = e.prevRot = Math.random() * 6.28;
     this.bossAlive = true;
@@ -5366,7 +5366,7 @@ const game = {
     const keeperRoom = kcand.length && MODELS.ready(ROLES[kr].model) ? kpool[rint(0, Math.min(1, kpool.length - 1))] : -1;
     world.rooms.forEach((r, i) => {
       if (i === keeperRoom) {   // the keeper holds this room alone
-        const ke = this.spawnEnemy(r, kr); if (ke) { ke.xpValue *= 6; ke.aggroRange = 8; ke.keeper = true; ke.title = ROLES[kr].title; ke.kidx = (this.floor - 1) % 6 + 1; ke.name = ROLES[kr].name; }
+        const ke = this.spawnEnemy(r, kr); if (ke) { ke.xpValue *= 14; ke.aggroRange = 8; ke.keeper = true; ke.title = ROLES[kr].title; ke.kidx = (this.floor - 1) % 6 + 1; ke.name = ROLES[kr].name; }
         return;
       }
       if (i === world.start) { if (LOOT_ON && Math.random() < 0.3) spawnPickup(rollFood(), this.roomSpot(r)); return; }
