@@ -22,3 +22,7 @@ Revealed only at the very end of the game; the narrator never says any of it ear
 - The six keepers are six of the Order who loved him, who agreed to forget their own faces and guard him without mercy. The seventh place in the ring is hers.
 - Above, the sky has been black for ten thousand years. The Hunger waits at the top of the stairs, practising his voice. Its last words are his: "Welcome back. You took so long."
 - The ending leads into "The Ascent": the unfolding of the Archive, everything inside running up the stairs behind the sun and Aurel. The Hunger is implied to be a part of him.
+
+## The Ascent (post-game)
+
+After the ending the sun is lit and follows him up. Floors 7 to 12 are the six themes in reverse, void first and stone keep last. Everything on them wears the Hunger (ink-black, cold-lamp eyes). The sun heals him on arrival and flares when he is swarmed or low. The last floor's boss is the Hunger itself. At the summit the Hunger is revealed as the part of Aurel he cut away; he takes it back, the sun rises, everything saved pours up out of the stairs into the first weather in ten thousand years. A sting after the credits says the Hunger was not the only one.
