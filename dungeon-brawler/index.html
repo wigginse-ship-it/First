@@ -2640,6 +2640,9 @@ function spawnSpirit(pos, id) {
 }
 function updatePickups(dt) {
   const p = game.player;
+  { let best = null, bd = 64; for (const k of pickups) if (k.kind === 'spirit' || k.kind === 'relic') { const d = (k.base.x - p.pos.x) ** 2 + (k.base.z - p.pos.z) ** 2; if (d < bd) { bd = d; best = k; } }
+    if (best) { pickLight.color.setHex(best.kind === 'spirit' ? SPIRITS[best.spirit].col : 0xffe0a0); pickLight.position.set(best.base.x, 1.0, best.base.z); }
+    pickLight.intensity = lerp(pickLight.intensity, best ? 1.8 + 0.3 * Math.sin(performance.now() / 180) : 0, 0.12); }
   for (const k in p.buffs) p.buffs[k].t -= dt;
   for (let i = pickups.length - 1; i >= 0; i--) {
     const k = pickups[i]; k.t += dt;
@@ -3321,6 +3324,13 @@ function spiritTick(p, dt) {
     spd += SPIRITS[id].spd || 0;
   }
   p.spiritSpd = 1 + spd;
+  // bright spirits light the room around you
+  const LI = { halo: 2.4, ember: 2.2, titan: 2.0, storm: 2.0, frost: 1.4, venom: 1.2, blood: 1.0, hawk: 1.5, gale: 0.9, blade: 1.2, wolf: 1.0, quake: 0.8 };
+  let I = 0, cr = 0, cg = 0, cb = 0, t = performance.now() / 1000;
+  for (const id in p.spirits) { const w = LI[id] || 1, c = new THREE.Color(SPIRITS[id].col); I += w; cr += c.r * w; cg += c.g * w; cb += c.b * w; }
+  I = Math.min(2.8, I * 0.85) * (1 + 0.08 * Math.sin(t * 9) + 0.04 * Math.sin(t * 23));
+  if (I > 0 && p.state !== S.KO) { const k = Object.keys(p.spirits).reduce((a, id) => a + (LI[id] || 1), 0); spiritLight.color.setRGB(cr / k, cg / k, cb / k).lerp(new THREE.Color(1, 1, 1), 0.25); spiritLight.position.set(p.pos.x, p.pos.y + 1.7, p.pos.z); }
+  spiritLight.intensity = lerp(spiritLight.intensity, I, 0.15);
 }
 function clearSpirits(p) { for (const id in (p.spiritFx || {})) p.spiritFx[id].dispose(); p.spiritFx = {}; p.spirits = {}; p.spiritSpd = 1; }
 function grantSpirit(p, id) {
@@ -3721,6 +3731,8 @@ function updateProps(dt) {
 
 // ------------------------------------------------------------ dark rooms, torch, mimics
 const torch = new THREE.PointLight(0xffc488, 0, 9, 1.6); scene.add(torch);
+const spiritLight = new THREE.PointLight(0xffffff, 0, 10, 1.7); scene.add(spiritLight);   // glow cast by the player's bright spirits
+const pickLight = new THREE.PointLight(0xffffff, 0, 7, 1.8); scene.add(pickLight);   // glow cast by the nearest spirit orb lying on the floor
 function roomAt(x, z) { const cx = Math.floor(x / CELL), cy = Math.floor(z / CELL); return world.rooms.findIndex(r => cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h); }
 class Mimic extends Slime {
   constructor(o) { super(Object.assign({ name: 'Mimic', hurtH: 1.0, hurtR: 0.55, colors: { body: 0x7a4a24 } }, o)); }
