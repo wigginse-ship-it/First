@@ -91,6 +91,7 @@ const MOVES = {
   // jumping attacks: Jump, then P or K
   jump_punch: { cool: 2, slide: true, ko: { clip: 'ko', knock: 4, launch: 8, speed: 0.9, slow: true }, clip: 'power', speed: 1.2, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, push: 2.5, knockback: 3.5, lunge: 6.5, lunge_from: 0, next: {} },   // a sliding uppercut: the fighter skids forward through the punch
   // P+K specials (punches) and K+G special kicks; specials crush guards. tier 2 = flashiest, late unlocks
+  sp_charge: { cool: 2, slide: true, ko: { clip: 'ko', knock: 9, launch: 3.5, spin: 6, speed: 1.0, slow: true }, clip: 'shoulder_charge', speed: 1.2, dmg: 17, hitstun: 34, blockstun: 16, radius: 0.5, push: 3.5, knockback: 5, lunge: 7, lunge_from: 6, special: 1, next: {} },   // P+K: a running shoulder charge (Mixamo)
   sp_upper: { cool: 2, ko: { clip: 'ko', knock: 3, launch: 10, speed: 0.9, slow: true }, clip: 'power', speed: 0.95, dmg: 15, hitstun: 36, blockstun: 16, radius: 0.45, push: 1.6, launch: 6.5, special: 1, next: {} },
   sp_crescent: { cool: 2, ko: { clip: 'ko', knock: 6, side: 5, launch: 7, spin: 16, speed: 1.0, slow: true }, clip: 'kick_fancy_a', speed: 1.1, dmg: 19, hitstun: 34, blockstun: 16, radius: 0.4, lunge: 2.2, lunge_from: 4, push: 2.8, knockback: 4.5, special: 1, next: {} },   // K+G: a leaping aerial crescent kick (Mixamo)
   high_kick: { cool: 1, ko: { clip: 'ko', knock: 5, side: 5, launch: 5, spin: 12, speed: 1.0, slow: true }, clip: 'e_high_kick', speed: 1.1, dmg: 14, hitstun: 30, blockstun: 14, radius: 0.36, push: 2.6, knockback: 4, next: { K: 'roundhouse', P: 'power' } },   // the old K+G kick, now the finisher of the front-kick combo
@@ -1872,7 +1873,7 @@ class Fighter {
       ringFx(hitPos.clone().setY(0.1), t2 ? 0xffd23a : 0xc58aff, t2 ? 3 : 1.8); blastFx(hitPos, t2 ? 0xfff2a0 : 0xe0c0ff, t2 ? 2.4 : 1.4);
       if (a.clip === 'e_haymaker' && t2) for (let k = 0; k < 4; k++) { const top = hitPos.clone().add(new THREE.Vector3(rnd(-0.6, 0.6), 4, rnd(-0.6, 0.6))); boltFx(top, hitPos); }
       if (t2) { game.slowmo = Math.max(game.slowmo || 0, 0.35); sfx('thump'); }
-      const spn = TECH[att.atkName] ? TECH[att.atkName].name : ({ sp_upper: 'Rising Uppercut', sp_crescent: 'Aerial Crescent' }[att.atkName] || 'Special');
+      const spn = TECH[att.atkName] ? TECH[att.atkName].name : ({ sp_upper: 'Rising Uppercut', sp_charge: 'Shoulder Charge', sp_crescent: 'Aerial Crescent' }[att.atkName] || 'Special');
       hud.pop(spn.toUpperCase() + '!');
     }
     if (!isDot && !armored) {
@@ -2120,7 +2121,7 @@ class Player extends Fighter {
     if (this.held && b === 'P') return ITEM_COMBO[this.held.kind][0];
     const fwd = this.stick.y < -0.5, back = this.stick.y > 0.5, U = this.unlocked;
     const running = Math.hypot(this.vel.x, this.vel.z) > 3;
-    if (b === 'PK') return fwd && U.has('sp_mantis') ? 'sp_mantis' : back && U.has('sp_haymaker') ? 'sp_haymaker' : 'sp_upper';
+    if (b === 'PK') return fwd && U.has('sp_mantis') ? 'sp_mantis' : back && U.has('sp_haymaker') ? 'sp_haymaker' : 'sp_charge';
     if (b === 'KG') return fwd && U.has('sp_spin') ? 'sp_spin' : back && U.has('sp_tornado') ? 'sp_tornado' : 'sp_crescent';
     if (b === 'P' && running && U.has('p_mantis')) return 'p_mantis';
     if (b === 'K' && running && U.has('p_dragon')) return 'p_dragon';
