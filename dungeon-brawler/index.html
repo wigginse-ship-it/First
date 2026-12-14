@@ -2024,7 +2024,7 @@ function comboName(seq) {
   if (seq.length >= 5) return `${seq.length}-Hit Chain`;
   return null;
 }
-const xpForLevel = lv => Math.round(36 * Math.pow(lv, 1.5));
+const xpForLevel = lv => Math.round(45 * Math.pow(lv, 1.5));
 // each level brings a bigger, flashier move
 const UNLOCKS = {
   2: { move: 'lunge_punch', name: 'Lunge Punch', input: 'push forward + P' },
@@ -2248,7 +2248,7 @@ class Player extends Fighter {
     if (consume('dodge')) this.wantDodge = true;
   }
   gainXp(n) {
-    n = Math.round(n * 1.4); this.xp += n;
+    this.xp += n;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext; this.level++; this.xpNext = xpForLevel(this.level);
       this.base.maxHp += 12; this.base.atk += 1.5; this.base.def += 1; this.recalc(); this.hp = this.maxHp;
@@ -5170,10 +5170,10 @@ const UPGRADES = {
 // ------------------------------------------------------------ escalating floor mutations: each floor adds a new twist on top of the last ones
 const HAZ = {
   marks: [], hole: null, T: {}, echoes: 0,
-  NAMES: { 2: 'RISING DEAD', 3: 'ERUPTIONS', 4: 'COLD SNAPS', 5: 'ECHOES', 6: 'THE SINGULARITY' },
+  NAMES: { 2: 'RISING DEAD', 4: 'COLD SNAPS', 5: 'ECHOES', 6: 'THE SINGULARITY' },
   has(n) { return game.floor >= n; },
   k() { return 1 + Math.max(0, game.floor - 6) * 0.15; },
-  names() { const a = []; for (let n = 2; n <= 6; n++) if (this.has(n)) a.push(this.NAMES[n]); if (game.floor >= 3) a.push('ELITES'); return a.slice(-3).join(' · '); },
+  names() { const a = []; for (let n = 2; n <= 6; n++) if (this.has(n) && this.NAMES[n]) a.push(this.NAMES[n]); if (game.floor >= 3) a.push('ELITES'); return a.slice(-3).join(' · '); },
   clear() { for (const m of this.marks) scene.remove(m.mesh); this.marks = []; if (this.hole) { scene.remove(this.hole.g); this.hole = null; } },
   reset() {
     this.clear(); this.echoes = 0;
@@ -5199,7 +5199,7 @@ const HAZ = {
       m.mesh.material.opacity = 0.18 + 0.4 * q * (0.6 + 0.4 * Math.sin(q * 40)); m.mesh.scale.setScalar(0.9 + 0.1 * q);
       if (m.t <= 0) { scene.remove(m.mesh); this.marks.splice(i, 1); m.fn(m); }
     }
-    if (this.has(3)) {   // ground eruptions land where you stand
+    if (false) {   // ground eruptions (disabled) land where you stand
       this.T.erupt -= dt * k;
       if (this.T.erupt <= 0) {
         this.T.erupt = Math.max(3.2, 8 - (f - 3) * 0.8) + Math.random() * 2;
