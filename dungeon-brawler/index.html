@@ -2883,10 +2883,15 @@ function voiceChain() {
   lp.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet);
   return voice.fx = inp;
 }
+function voicePack() {   // every line lives in one file (audio/voice/pack.bin + pack.json offsets); single files are the fallback
+  if (!voice.packP) voice.packP = fetch('audio/voice/pack.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(idx => fetch('audio/voice/pack.bin').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => ({ b, idx }))).catch(() => null);
+  return voice.packP;
+}
 function voiceLoad(id) {
   if (!audio.ctx || voice.buf[id] || voice.loading[id]) return;
   voice.loading[id] = true;
-  fetch('audio/voice/' + id + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => audio.ctx.decodeAudioData(b, ok, no))).then(d => { voice.buf[id] = d; }).catch(() => { voice.buf[id] = null; });
+  voicePack().then(P => P && P.idx[id] ? P.b.slice(P.idx[id][0], P.idx[id][0] + P.idx[id][1]) : fetch('audio/voice/' + id + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))
+    .then(b => new Promise((ok, no) => audio.ctx.decodeAudioData(b, ok, no))).then(d => { voice.buf[id] = d; }).catch(() => { voice.buf[id] = null; });
 }
 // say('id'): once-only lines are remembered between sessions; pass {again:true} for lines that may repeat (with a cooldown in seconds)
 function say(id, o = {}) {
