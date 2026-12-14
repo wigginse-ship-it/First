@@ -4428,7 +4428,7 @@ ui.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') touch.isTouch = true;
   if (game.menu) {
     const T = hud.menuTabs || [];
-    for (const t of T) if (e.clientX >= t.x && e.clientX <= t.x + t.w && e.clientY >= t.y && e.clientY <= t.y + t.h) { hud.menuTab = t.id; return; }
+    for (const t of T) if (e.clientX >= t.x && e.clientX <= t.x + t.w && e.clientY >= t.y && e.clientY <= t.y + t.h) { if (t.id === 'title') { game.menu = false; running = false; voice.q.length = 0; showDojo(); return; } hud.menuTab = t.id; return; }
     game.menu = false; return;
   }
   if (game.deal) { const B = hud.dealBtns || []; for (const b of B) if (e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h) resolveDeal(b.accept); return; }
@@ -4655,7 +4655,7 @@ const hud = {
     this.menuTab = this.menuTab || 'moves'; this.menuTabs = [];
     this.text('PAUSED', x + 16, y + 24, fs + 5, '#ffffff', 900);
     let tx = x + 16 + fs * 7;
-    for (const [id, label] of [['moves', 'MOVES'], ['gear', 'GEAR']]) {
+    for (const [id, label] of [['moves', 'MOVES'], ['gear', 'GEAR'], ['title', 'TITLE']]) {
       const w = fs * 6.5, h = fs * 1.9, ty = y + 8, on = this.menuTab === id;
       g2.fillStyle = on ? 'rgba(242,194,48,0.9)' : 'rgba(255,255,255,0.12)'; g2.fillRect(tx, ty, w, h);
       this.text(label, tx + w / 2, ty + h * 0.68, fs, on ? '#1a1a1a' : '#ddd', 800, 'center');
