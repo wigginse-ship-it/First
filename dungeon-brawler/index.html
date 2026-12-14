@@ -2088,8 +2088,10 @@ class Player extends Fighter {
     vx = clamp(vx, -1, 1);
     this.stick = { x: vx, y: vy };
     { const analog = Math.max(Math.hypot(input.touchMove.x || 0, input.touchMove.y || 0), Math.hypot(pad.x || 0, pad.y || 0));   // touch pad / gamepad stick keeps its own speed control
-      if (!(input.held.up || input.held.down || input.held.left || input.held.right)) input.runOn = null;
-      this.noRun = analog < 0.01 && !input.runOn; }
+      const anyDir = input.held.up || input.held.down || input.held.left || input.held.right, now = performance.now();
+      if (anyDir) input.dirIdle = now; else if (input.runOn && now - (input.dirIdle || 0) > 1400) input.runOn = null;   // a run survives a short pause (e.g. to throw a punch)
+      const calm = !this.target && !fighters.some(f => f.team === 1 && f.state !== S.KO && f.hp > 0 && Math.hypot(f.pos.x - this.pos.x, f.pos.z - this.pos.z) < 9);   // nobody near: just run
+      this.noRun = analog < 0.01 && !input.runOn && !calm; }
     // dodge: a quick tap on a direction (touch pad or keyboard)
     if (input.tapDir) {
       if (this.state === S.FREE || this.state === S.BLOCK) { this.dodgeStick = { x: input.tapDir.x, y: input.tapDir.y }; this.wantDodge = true; }
