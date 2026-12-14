@@ -5108,9 +5108,9 @@ const M_MOVES = {
 for (const k in M_MOVES) MOVES[k] = Object.assign({ ko: { clip: 'ko', knock: 5, launch: 3, speed: 1.2 }, hitstun: 16, blockstun: 10, limb: 'front', radius: 0.4, push: 2, next: {} }, M_MOVES[k]);
 const MR = (model, name, hint, short, o) => Object.assign({ name, hint, short, beast: 'model', model, move: 'mb_bite', hp: 1.0, poise: 1.0, size: 1.0, speed: 1.0 }, o);
 Object.assign(ROLES, {
-  rat: MR('rat', 'Keep Rat', 'Quick and vicious. Stomp it before it swarms you.', 'fast and fragile', { theme: 0, speed: 1.5, hp: 0.4, poise: 0.4, size: 0.7 }),
+  rat: MR('rat', 'Keep Rat', 'Quick and vicious, and far larger than any rat has the right to be.', 'fast and vicious', { theme: 0, speed: 1.4, hp: 0.9, poise: 0.9, size: 1.5, big: 2.6, reach: 2.4, atk: 0.9 }),
   frog: MR('frog', 'Bog Toad', 'Leaps at you with a heavy landing. Sidestep the hop.', 'sidestep the hop', { theme: 1, move: 'mb_slam', hp: 0.8, size: 0.9, reach: 3 }),
-  snake: MR('snake', 'Crypt Viper', 'Strikes fast and the venom lingers. Do not stand still.', 'poison bite', { theme: 1, move: 'mb_sting', speed: 1.2, hp: 0.7, size: 0.8, dotHit: { dmg: 2.5, col: '#7aff6a', label: 'POISON' } }),
+  snake: MR('snake', 'Crypt Viper', 'Strikes fast and the venom lingers. Do not stand still.', 'poison bite', { theme: 1, move: 'mb_sting', speed: 1.15, hp: 1.0, poise: 1.0, size: 1.4, big: 2.8, reach: 2.7, dotHit: { dmg: 2.5, col: '#7aff6a', label: 'POISON' } }),
   boneguard: MR('skeleton', 'Bonewalker', 'An old guard that never learned to lie down. A strong combo scatters him.', 'combo him down', { theme: 1, hp: 0.8, size: 1.15, move: 'mb_slam', tint: 0xcfc8a0 }),
   raptor: MR('raptor', 'Ember Raptor', 'Fast and fierce, and it pounces. Dodge the leap.', 'dodge the leap', { theme: 2, speed: 1.5, hp: 1.0, size: 1.1, reach: 3, tint: 0xd8501a }),
   trike: MR('trike', 'Magma Trike', 'Charges with its horns lowered. Sidestep and punish.', 'sidestep the charge', { theme: 2, base: 'bull', speed: 1.0, hp: 1.8, poise: 1.8, size: 1.3, move: 'mb_slam', tint: 0xff7a2a }),
