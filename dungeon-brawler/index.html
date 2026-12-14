@@ -4852,7 +4852,7 @@ class ModelBeast extends Beast {
   }
 }
 const CREATURE = {   // model, height in metres, and clip quirks
-  rat: { h: 0.55 }, frog: { h: 0.8, yaw: Math.PI }, snake: { h: 0.7 }, spider: { h: 0.9 }, wasp: { h: 0.7, yaw: -Math.PI / 2 }, trex: { h: 3.0 }, raptor: { h: 1.5 }, trike: { h: 1.9 }, stego: { h: 2.0 }, para: { h: 2.2 }, apato: { h: 3.4 },
+  rat: { h: 0.55 }, frog: { h: 0.8 }, snake: { h: 0.7 }, spider: { h: 0.9 }, wasp: { h: 0.7, yaw: -Math.PI / 2 }, trex: { h: 3.0 }, raptor: { h: 1.5 }, trike: { h: 1.9 }, stego: { h: 2.0 }, para: { h: 2.2 }, apato: { h: 3.4 },
   cow: { h: 1.5 }, horse: { h: 2.1 }, zebra: { h: 1.9 }, llama: { h: 1.6 }, pig: { h: 1.0 }, pug: { h: 0.8 }, sheep: { h: 1.2 }, bat: { h: 0.8 }, dragon: { h: 1.9 }, skeleton: { h: 1.85, yaw: Math.PI }, slime: { h: 0.9 }, robot: { h: 1.9, yaw: Math.PI }, knight: { h: 1.95, yaw: Math.PI },
 };
 const M_MOVES = {
@@ -4920,6 +4920,72 @@ const UPGRADES = {
   atk: { name: 'Stone Fists', desc: '+1 starting ATK', max: 5, cost: r => 20 * (r + 1) },
   tech: { name: "Master's Scrolls", desc: 'Start knowing Lunge Punch, then Side Kick, then Spin Kick', max: 3, cost: r => 30 * (r + 1) },
   relic: { name: 'Heirloom', desc: 'Start each run with a random relic', max: 1, cost: () => 60 },
+};
+
+// ------------------------------------------------------------ escalating floor mutations: each floor adds a new twist on top of the last ones
+const HAZ = {
+  marks: [], hole: null, T: {}, echoes: 0,
+  NAMES: { 2: 'RISING DEAD', 3: 'ERUPTIONS', 4: 'COLD SNAPS', 5: 'ECHOES', 6: 'THE SINGULARITY' },
+  has(n) { return game.floor >= n; },
+  k() { return 1 + Math.max(0, game.floor - 6) * 0.15; },
+  names() { const a = []; for (let n = 2; n <= 6; n++) if (this.has(n)) a.push(this.NAMES[n]); if (game.floor >= 3) a.push('ELITES'); return a.slice(-3).join(' · '); },
+  clear() { for (const m of this.marks) scene.remove(m.mesh); this.marks = []; if (this.hole) { scene.remove(this.hole.g); this.hole = null; } },
+  reset() {
+    this.clear(); this.echoes = 0;
+    this.T = { erupt: 8, snap: 14 };
+    if (this.has(6)) {
+      const p = game.player, g = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0x000000 })); g.add(core);
+      const gl = glowSpr(0x9a4aff, 4.2); gl.material.opacity = 0.7; g.add(gl);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0xc08aff, transparent: true, opacity: 0.8, fog: false })); ring.rotation.x = Math.PI / 2; g.add(ring);
+      const a = Math.random() * 6.28; g.position.set(p.pos.x + Math.cos(a) * 9, 0.9, p.pos.z + Math.sin(a) * 9); collideWorld(g.position, 0.4); scene.add(g);
+      this.hole = { g, ring, hit: 0, ang: Math.random() * 6.28 };
+    }
+  },
+  telegraph(x, z, r, col, t, fn) {
+    const mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, depthWrite: false, fog: false }));
+    mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, 0.05, z); scene.add(mesh); this.marks.push({ mesh, t, t0: t, fn, x, z, r });
+  },
+  tick(dt) {
+    const p = game.player; if (!p || p.hp <= 0 || game.cine || game.introCine || game.bossCine || game.menu) return;
+    const k = this.k(), f = game.floor;
+    for (let i = this.marks.length - 1; i >= 0; i--) {
+      const m = this.marks[i]; m.t -= dt; const q = 1 - m.t / m.t0;
+      m.mesh.material.opacity = 0.18 + 0.4 * q * (0.6 + 0.4 * Math.sin(q * 40)); m.mesh.scale.setScalar(0.9 + 0.1 * q);
+      if (m.t <= 0) { scene.remove(m.mesh); this.marks.splice(i, 1); m.fn(m); }
+    }
+    if (this.has(3)) {   // ground eruptions land where you stand
+      this.T.erupt -= dt * k;
+      if (this.T.erupt <= 0) {
+        this.T.erupt = Math.max(3.2, 8 - (f - 3) * 0.8) + Math.random() * 2;
+        const n = f >= 5 ? 2 : 1;
+        for (let i = 0; i < n; i++) {
+          const ox = i ? rnd(-3, 3) : rnd(-0.6, 0.6), oz = i ? rnd(-3, 3) : rnd(-0.6, 0.6);
+          const x = p.pos.x + ox, z = p.pos.z + oz, ice = f === 4, col = ice ? 0x7ae8ff : f >= 6 ? 0xc04aff : 0xff5a1a;
+          this.telegraph(x, z, 1.9, col, 1.3, m => { tmpV.set(m.x, 0, m.z); explode(tmpV.clone(), game.player, m.r, 9 + f * 2.2, true); });
+        }
+        sfx('tell');
+      }
+    }
+    if (this.has(4)) {   // cold snaps
+      this.T.snap -= dt * k;
+      if (this.T.snap <= 0) { this.T.snap = 16 + Math.random() * 6; p.slowT = Math.max(p.slowT || 0, 2.6); hud.pop('COLD SNAP'); ringFx(p.pos, 0x9fe8ff, 3.2, 0.6); sfx('parry'); }
+    }
+    const h = this.hole;
+    if (h) {   // a drifting singularity that drags everything toward it
+      const hx = h.g.position.x, hz = h.g.position.z, dx = p.pos.x - hx, dz = p.pos.z - hz, dd = Math.hypot(dx, dz) || 1;
+      h.ang += dt * 0.6; const sp = 1.0 * k;
+      h.g.position.x += (dx / dd * 0.8 + Math.cos(h.ang) * 0.5) * sp * dt; h.g.position.z += (dz / dd * 0.8 + Math.sin(h.ang) * 0.5) * sp * dt; collideWorld(h.g.position, 0.4);
+      h.ring.rotation.z += dt * 3; h.g.children[1].scale.setScalar(4.2 + Math.sin(performance.now() / 200) * 0.3);
+      h.hit -= dt;
+      for (const fi of fighters) {
+        if (fi.state === S.KO || fi.boss || fi.keeper) continue;
+        const ex = h.g.position.x - fi.pos.x, ez = h.g.position.z - fi.pos.z, d = Math.hypot(ex, ez);
+        if (d < 6.5 && d > 0.05) { const pull = (1 - d / 6.5) * 3.2 * k * dt; fi.pos.x += ex / d * pull; fi.pos.z += ez / d * pull; collideWorld(fi.pos, fi.radius || 0.35); }
+        if (d < 1.0 && fi === p && h.hit <= 0) { h.hit = 0.7; tmpV.copy(p.pos); tmpV.y = 1; p.takeHit(p, { raw: 7 + f, dmg: 7 + f, hitstun: 10, blockstun: 8, push: 2, noProc: true, env: true, unblockable: true, ko: { clip: 'ko', knock: 2, launch: 0, speed: 1 } }, tmpV.clone()); hud.pop('CRUSHED!'); }
+      }
+    }
+  },
 };
 const game = {
   floor: 1, player: null, stairs: new THREE.Vector3(), busy: false, corpses: [], combo: 0, comboT: 0, bossAlive: false,
@@ -5008,6 +5074,14 @@ const game = {
       const nm = NAMES[rint(0, NAMES.length - 1)];
       e = new Enemy({ name: nm, moveset: ENEMY_MOVES[nm], colors, maxHp: (45 + 12 * f) * HPM, atk: (8 + f) * 1.35 * DMGM, def: 9 + 0.6 * f, xpValue: 10 + 4 * f, blockSkill: Math.min(0.6, 0.2 + 0.08 * f) });
     }
+    if (!(role && String(role).startsWith('k_'))) {
+      if (f >= 2 && !(e instanceof Slime) && Math.random() < Math.min(0.7, 0.2 * (f - 1))) e.rise = true;   // rising dead
+      if (f >= 4) { e.walkSpeed *= 1.12; e.runSpeed *= 1.12; }
+      if (f >= 3 && Math.random() < Math.min(0.5, 0.12 * (f - 2)) ) {   // elites
+        e.maxHp *= 1.7; e.hp = e.maxHp; e.atk *= 1.25; e.xpValue = Math.round(e.xpValue * 2.2); e.name = 'Elite ' + e.name; e.elite = true;
+        if (e.addAura) { e.addAura(); e.aura && e.aura.material.color.set(0xff3a3a); }
+      }
+    }
     e.place(this.roomSpot(r));
     e.rotY = e.prevRot = Math.random() * Math.PI * 2;
     if (game.mod === 'frenzy') e.xpValue = Math.round(e.xpValue * 1.5);
@@ -5035,6 +5109,7 @@ const game = {
     modelsFor(this.floor).forEach(n => MODELS.load(n)); modelsFor(this.floor + 1).forEach(n => MODELS.load(n));
     generate();
     this.stairs = buildLevel(this.floor);
+    HAZ.reset();
     const [cx, cy] = roomCenter(world.rooms[world.start]);
     this.player.place(cellPos(cx, cy));
     this.player.target = null;
@@ -5062,7 +5137,7 @@ const game = {
     const cand = world.rooms.map((r, i) => i).filter(i => i !== world.start && i !== world.stairs);
     // (ambush waves removed: clear what you see, then move on)
     for (const sc of lightSources) { sc.dark = this.darkRooms.has(sc.room); sc.node.visible = !sc.dark || sc.kind === 'storm'; }
-    hud.flash('FLOOR ' + this.floor + '  ·  ' + world.theme.name + (this.mod ? '  ·  ' + MODS[this.mod].name : ''));
+    hud.flash('FLOOR ' + this.floor + '  ·  ' + world.theme.name + (HAZ.names() ? '  ·  ' + HAZ.names() : '') + (this.mod ? '  ·  ' + MODS[this.mod].name : ''));
     if (this.floor <= 2 || Math.random() < 0.3) say(this.floor <= 6 ? 'f' + this.floor : 'fx', { delay: 1.6 });
     narr.floor(this.floor);
   },
@@ -5149,6 +5224,9 @@ const game = {
       if (f.volatile) afterLanded(f, () => { gib(f); explode(f.pos.clone(), f, 2.6, 14 + this.floor * 3, false); });
       if (f.lastEnv) addStyle(250, 'ENVIRONMENT KILL!');
       if (this.mod === 'volatile') afterLanded(f, () => { gib(f); explode(f.pos.clone(), this.player, 2.4, 16 + this.floor * 3, false); });
+      if (HAZ.has(5) && !f.boss && !f.keeper && !f.echo && !f.mini) {
+        if (Math.random() < Math.min(0.5, 0.2 + 0.05 * (game.floor - 5)) && HAZ.echoes < 6) { HAZ.echoes++; const fp = f.pos.clone(), rk = f.roleKey || null;
+          setTimeout(() => { if (!game.player || game.player.hp <= 0 || game.runOver) return; const e = game.spawnEnemy(world.rooms[world.start], rk || undefined); if (!e) return; e.place(fp); e.echo = true; e.maxHp *= 0.55; e.hp = e.maxHp; e.xpValue = 0; e.aggro = true; e.target = game.player; hud.pop('AN ECHO RETURNS'); ringFx(fp, 0xc08aff, 2.2, 0.5); }, 6500); } }
       narr.kill(f); this.player.gainXp(f.xpValue); if (!hud.levelUp || hud.levelUp.t <= 0) hud.flash('+' + f.xpValue + ' XP');
       if (LOOT_ON) setTimeout(() => this.dropLoot(f), f.boss ? 1200 : 900);
       if (f.keeper) say('kd' + f.kidx, { delay: 2.2 });
@@ -5168,7 +5246,7 @@ const game = {
   },
   step(dt) {
     voiceUpdate(dt);
-    narr.tick(dt);
+    narr.tick(dt); HAZ.tick(dt);
     if (this.player && this.player.hp > 0 && this.player.hp < this.player.maxHp * 0.22 && !this.cine) say('low' + rint(1, 2), { again: true, cool: 200, group: 'low' });
     input.pad = pollPad();
     updateGibs(dt); updateDoor(dt);
