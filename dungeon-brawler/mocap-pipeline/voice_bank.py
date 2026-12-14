@@ -104,3 +104,32 @@ for i, w in enumerate("one two three four five six seven eight nine ten eleven t
     pass
 NUMS = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty".split()
 for i, w in enumerate(NUMS): BANK['n%d' % (i + 1)] = w
+
+# Lore over tips: she tells you who and what things were, not how to beat them
+BANK.update({
+ 'see_zombie': "The slow ones. They were guests here, once.", 'see_skeleton': "Bones. Somebody loved every one of them.", 'see_ghoul': "A ghoul. Hunger is all that is left of him.",
+ 'see_spider': "The crypt's weavers. They have spun your name into the walls.", 'see_imp': "An imp. Born of the forge's anger, and very proud of it.", 'see_brute': "A brute. Hands like those built the forge.",
+ 'see_cinder': "Embers that remember being a fire.", 'see_wraith': "A wraith. The cold keeps what the living lose.", 'see_yeti': "Something older than the keep. It was here before the walls.",
+ 'see_mage': "A mage. He studied the dark, and the dark studied back.", 'see_frostwolf': "The wolves still guard a master who never returned.", 'see_mummy': "Wrapped in the old dead. Someone paid dearly for that silence.",
+ 'see_guardian': "Gilded stone. Built to keep a promise long after the promiser died.", 'see_scarab': "The temple's tithe collectors. They take more than gold.", 'see_voidling': "A voidling. A piece of someone, left behind in the dark.",
+ 'see_cultist': "They worship something you used to know.", 'see_horror': "I will not name that one. You named it, once.", 'see_watcher': "An eye. It has been recording you for a very long time.",
+ 'see_archer': "He has been aiming at the stairs since before you came.", 'see_knight': "A knight of the keep. He swore an oath he can no longer recall.", 'see_halberd': "The keep's old guard. They still walk their rounds.",
+ 'see_bat': "The keep's bats. They sleep where the bell used to hang.", 'see_dasher': "He runs because stopping means remembering.", 'see_phantom': "A phantom. A memory with nowhere to live.",
+ 'see_doppel': "Is that you? No. It only borrowed your shape. For now.", 'see_shaman': "A shaman. He keeps the dead company, and the dead keep his.", 'see_berserker': "A berserker. Grief goes this far, sometimes.",
+ 'see_bull': "A bull. Something drove him mad. I will not say who.", 'see_splitter': "It divides when struck. Memories do the same.", 'see_counter': "He fights the way he was taught. Someone taught him very well.",
+ 'see_ironhide': "Ironhide. He wanted never to be hurt again. Look what it cost him.", 'see_ninja': "Quiet, quick, and forgotten by the ones who hired him.", 'see_bomber': "He carries fire for someone who never came to collect it.",
+ 'see_porcupine': "Spines. A creature that learned not to be touched.", 'see_tombscarab': "Beetles of the tomb. They keep the dust in order.", 'see_any': "Something new. Even I do not know that one.",
+ 'bi1': "Goro guards this gate. He guarded it before you were sentenced to it.", 'bi2': "The Warden. He has never lost a prisoner. You were the first he was proud to keep.", 'bi3': "The Crimson Monk. He taught you that kick. Do you feel the debt?",
+ 'bi4': "Bruno. You and he fought for a title once. Only one of you left that ring.", 'bi5': "Jin. He is the shadow of someone you were.", 'bi6': "Mako. The king of this place. Whatever he says, he is lying. Or I am.",
+ 'bi7': "Another keeper. They guard the pieces of you that were taken.",
+ 'ph1': "He is angry now. It is the only honest thing he has left.", 'ph2': "Something broke in him. Something broke in you, once, in the same place.", 'ph3': "He is holding nothing back. Neither did you, that night.",
+ 'bd1': "He is fading. Forgive him. He was only following orders.", 'bd2': "Almost. I almost feel sorry for him.", 'bd3': "There. The memory is loosening. Do you feel it?",
+ 'hh1': "That will leave a mark. You have others.", 'hh2': "Ow. Even I felt that. Strange.", 'hh3': "You have been hit harder than that. Do you remember when?", 'hh4': "Do not stop. You stopped once. It cost you everything.", 'hh5': "Pain is a kind of memory. Keep it.",
+ 'bk1': "A guard is a conversation. You always listened well.", 'bk2': "Parried. Your hands know things your mind does not.", 'bk3': "Good. You used to let them tire themselves out.",
+ 'dg1': "Gone before it landed. You always were.", 'dg3': "Graceful. Someone taught you to move like that.",
+ 'eat2': "Eat. You were always forgetting to eat.", 'cb4': "You are still holding back. You always did, in the beginning.", 'ks1': "Three in a breath. You did this in the ring, too.",
+ 'ft3c': "Cold clarity. You used to think best in the cold.", 'ft1a': "The crypt. The moss is not only moss.", 'ft1b': "Something is breathing under the floor.",
+ 'f3': "Something burns here, to melt down old belts and old names.", 'rn3': "Slow down. There is so much here you have forgotten.",
+})
+
+BANK.update({'lv5': "You always did start slowly. And then you did not stop.", 'lv10': "The last time you were this strong, the walls changed.", 'lv15': "I have not seen you like this in a very long time."})
