@@ -89,14 +89,14 @@ const MOVES = {
   // throw: Block + P. Grab, lift and slam; can't be blocked
   throw: { ko: { clip: 'ko', knock: 6, launch: 4, speed: 1.0, slow: true }, clip: 'throw', speed: 1.7, dmg: 22, hitstun: 40, blockstun: 0, radius: 0.5, throw: true, unblockable: true, knockdown: true, push: 6.5, knockback: 5, launch: 4, next: {} },
   // jumping attacks: Jump, then P or K
-  jump_punch: { ko: { clip: 'ko', knock: 4, launch: 8, speed: 0.9, slow: true }, clip: 'power', speed: 1.2, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, push: 2.5, knockback: 3.5, lunge: 6.5, lunge_from: 0, next: {} },   // a sliding uppercut: the fighter skids forward through the punch
+  jump_punch: { cool: 2, slide: true, ko: { clip: 'ko', knock: 4, launch: 8, speed: 0.9, slow: true }, clip: 'power', speed: 1.2, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, push: 2.5, knockback: 3.5, lunge: 6.5, lunge_from: 0, next: {} },   // a sliding uppercut: the fighter skids forward through the punch
   // P+K specials (punches) and K+G special kicks; specials crush guards. tier 2 = flashiest, late unlocks
-  sp_upper: { ko: { clip: 'ko', knock: 3, launch: 10, speed: 0.9, slow: true }, clip: 'power', speed: 0.95, dmg: 15, hitstun: 36, blockstun: 16, radius: 0.45, push: 1.6, launch: 6.5, special: 1, next: {} },
-  sp_crescent: { ko: { clip: 'ko', knock: 6, side: 5, launch: 7, spin: 16, speed: 1.0, slow: true }, clip: 'kick_fancy_a', speed: 1.1, dmg: 19, hitstun: 34, blockstun: 16, radius: 0.4, lunge: 2.2, lunge_from: 4, push: 2.8, knockback: 4.5, special: 1, next: {} },   // K+G: a leaping aerial crescent kick (Mixamo)
-  high_kick: { ko: { clip: 'ko', knock: 5, side: 5, launch: 5, spin: 12, speed: 1.0, slow: true }, clip: 'e_high_kick', speed: 1.1, dmg: 14, hitstun: 30, blockstun: 14, radius: 0.36, push: 2.6, knockback: 4, next: { K: 'roundhouse', P: 'power' } },   // the old K+G kick, now the finisher of the front-kick combo
-  sp_spin: { ko: { clip: 'ko', knock: 5, side: 5, launch: 6, spin: 14, speed: 1.0, slow: true }, clip: 'spin_kick', speed: 1.05, dmg: 19, hitstun: 34, blockstun: 16, radius: 0.38, push: 2.5, knockback: 5, special: 1, next: {} },
+  sp_upper: { cool: 2, ko: { clip: 'ko', knock: 3, launch: 10, speed: 0.9, slow: true }, clip: 'power', speed: 0.95, dmg: 15, hitstun: 36, blockstun: 16, radius: 0.45, push: 1.6, launch: 6.5, special: 1, next: {} },
+  sp_crescent: { cool: 2, ko: { clip: 'ko', knock: 6, side: 5, launch: 7, spin: 16, speed: 1.0, slow: true }, clip: 'kick_fancy_a', speed: 1.1, dmg: 19, hitstun: 34, blockstun: 16, radius: 0.4, lunge: 2.2, lunge_from: 4, push: 2.8, knockback: 4.5, special: 1, next: {} },   // K+G: a leaping aerial crescent kick (Mixamo)
+  high_kick: { cool: 1, ko: { clip: 'ko', knock: 5, side: 5, launch: 5, spin: 12, speed: 1.0, slow: true }, clip: 'e_high_kick', speed: 1.1, dmg: 14, hitstun: 30, blockstun: 14, radius: 0.36, push: 2.6, knockback: 4, next: { K: 'roundhouse', P: 'power' } },   // the old K+G kick, now the finisher of the front-kick combo
+  sp_spin: { cool: 2, ko: { clip: 'ko', knock: 5, side: 5, launch: 6, spin: 14, speed: 1.0, slow: true }, clip: 'spin_kick', speed: 1.05, dmg: 19, hitstun: 34, blockstun: 16, radius: 0.38, push: 2.5, knockback: 5, special: 1, next: {} },
   sp_mantis: { ko: { clip: 'ko', knock: 11, launch: 3, speed: 1.1, slow: true }, clip: 'e_lunge', speed: 1.25, dmg: 16, hitstun: 30, blockstun: 14, radius: 0.5, lunge: 2.4, push: 4, special: 1, next: {} },
-  sp_tornado: { ko: { clip: 'ko', knock: 8, side: 6, launch: 8, spin: 18, speed: 0.9, slow: true }, clip: 'tornado', speed: 1.0, dmg: 25, hitstun: 40, blockstun: 18, radius: 0.42, push: 3, knockback: 6, launch: 4, special: 2, rmScale: { x: 0.15, z: 0.5 }, next: {} },
+  sp_tornado: { cool: 3, ko: { clip: 'ko', knock: 8, side: 6, launch: 8, spin: 18, speed: 0.9, slow: true }, clip: 'tornado', speed: 1.0, dmg: 25, hitstun: 40, blockstun: 18, radius: 0.42, push: 3, knockback: 6, launch: 4, special: 2, rmScale: { x: 0.15, z: 0.5 }, next: {} },
   sp_haymaker: { ko: { clip: 'ko', knock: 14, side: 3, launch: 5, spin: 8, speed: 0.9, slow: true }, clip: 'e_haymaker', speed: 0.9, dmg: 24, hitstun: 40, blockstun: 18, radius: 0.48, lunge: 2.2, push: 4.5, knockback: 6, special: 2, next: {} },
   dodge_p: { ko: { clip: 'ko', knock: 7, launch: 2.5, speed: 1.2, slow: true }, clip: 'lunge_punch', speed: 1.55, dmg: 13, hitstun: 28, blockstun: 12, radius: 0.45, push: 3, lunge: 4.5, lunge_from: 0, dodgeAtk: true, next: { P: 'straight', K: 'roundhouse' } },
   dodge_k: { ko: { clip: 'ko', knock: 10, launch: 2, speed: 1.2, slow: true }, clip: 'spin_back_kick', speed: 1.5, dmg: 15, hitstun: 30, blockstun: 13, radius: 0.4, push: 3.5, knockback: 4, dodgeAtk: true, next: {} },
@@ -118,14 +118,14 @@ const MOVES = {
   e_lunge: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.2 }, clip: 'e_lunge', speed: 1.15, dmg: 10, hitstun: 22, blockstun: 11, radius: 0.42, push: 2.6, next: { K: 'e_side_kick' } },
   e_side_kick: { ko: { clip: 'ko', knock: 9, launch: 2, speed: 1.2 }, clip: 'e_side_kick', speed: 1.1, dmg: 12, hitstun: 24, blockstun: 12, radius: 0.32, push: 3, next: {} },
   // held items (picked up props): swing them, or throw them
-  item_swing: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.1, slow: true }, item: true, clip: 'item_bat', speed: 1.4, dmg: 11, hitstun: 24, blockstun: 12, radius: 0.4, lunge: 0.8, push: 3, knockback: 4, next: {} },
-  item_swing2: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.1, slow: true }, item: true, clip: 'item_bat2', speed: 1.4, dmg: 11, hitstun: 24, blockstun: 12, radius: 0.4, push: 3, knockback: 4, next: {} },
-  item_swing3: { ko: { clip: 'ko', knock: 7, launch: 3, speed: 1.1, slow: true }, item: true, clip: 'item_bat3', speed: 1.4, dmg: 12, hitstun: 26, blockstun: 12, radius: 0.4, lunge: 1.0, push: 3.2, knockback: 4.5, next: {} },
-  item_swing4: { ko: { clip: 'ko', knock: 9, launch: 5, speed: 1.0, slow: true }, item: true, clip: 'item_bat4', speed: 1.3, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, lunge: 1.2, push: 4, knockback: 5.5, next: {} },
-  item_stab: { ko: { clip: 'ko', knock: 4, launch: 1.5, speed: 1.2, slow: true }, item: true, clip: 'straight', speed: 1.5, dmg: 8, hitstun: 20, blockstun: 10, radius: 0.38, lunge: 0.9, push: 2.2, knockback: 3, next: {} },
-  item_stab2: { ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.2, slow: true }, item: true, clip: 'lunge_punch', speed: 1.4, dmg: 10, hitstun: 22, blockstun: 11, radius: 0.4, lunge: 1.6, push: 3, knockback: 4, next: {} },
-  item_heave: { ko: { clip: 'ko', knock: 4, launch: 7, speed: 0.95, slow: true }, item: true, clip: 'power', speed: 0.95, dmg: 14, hitstun: 32, blockstun: 14, radius: 0.5, lunge: 0.5, push: 2.4, knockback: 3.5, next: {} },
-  item_slam: { ko: { clip: 'ko', knock: 8, launch: 4, speed: 1.0, slow: true }, item: true, clip: 'e_haymaker', speed: 0.95, dmg: 15, hitstun: 34, blockstun: 15, radius: 0.5, lunge: 1.0, push: 4, knockback: 5, next: {} },
+  item_swing: { cool: 1, ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.1, slow: true }, item: true, clip: 'item_bat', speed: 1.4, dmg: 11, hitstun: 24, blockstun: 12, radius: 0.4, lunge: 0.8, push: 3, knockback: 4, next: {} },
+  item_swing2: { cool: 1, ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.1, slow: true }, item: true, clip: 'item_bat2', speed: 1.4, dmg: 11, hitstun: 24, blockstun: 12, radius: 0.4, push: 3, knockback: 4, next: {} },
+  item_swing3: { cool: 2, ko: { clip: 'ko', knock: 7, launch: 3, speed: 1.1, slow: true }, item: true, clip: 'item_bat3', speed: 1.4, dmg: 12, hitstun: 26, blockstun: 12, radius: 0.4, lunge: 1.0, push: 3.2, knockback: 4.5, next: {} },
+  item_swing4: { cool: 3, ko: { clip: 'ko', knock: 9, launch: 5, speed: 1.0, slow: true }, item: true, clip: 'item_bat4', speed: 1.3, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, lunge: 1.2, push: 4, knockback: 5.5, next: {} },
+  item_stab: { cool: 1, ko: { clip: 'ko', knock: 4, launch: 1.5, speed: 1.2, slow: true }, item: true, clip: 'straight', speed: 1.5, dmg: 8, hitstun: 20, blockstun: 10, radius: 0.38, lunge: 0.9, push: 2.2, knockback: 3, next: {} },
+  item_stab2: { cool: 1, ko: { clip: 'ko', knock: 6, launch: 2, speed: 1.2, slow: true }, item: true, clip: 'lunge_punch', speed: 1.4, dmg: 10, hitstun: 22, blockstun: 11, radius: 0.4, lunge: 1.6, push: 3, knockback: 4, next: {} },
+  item_heave: { cool: 2, ko: { clip: 'ko', knock: 4, launch: 7, speed: 0.95, slow: true }, item: true, clip: 'power', speed: 0.95, dmg: 14, hitstun: 32, blockstun: 14, radius: 0.5, lunge: 0.5, push: 2.4, knockback: 3.5, next: {} },
+  item_slam: { cool: 3, ko: { clip: 'ko', knock: 8, launch: 4, speed: 1.0, slow: true }, item: true, clip: 'e_haymaker', speed: 0.95, dmg: 15, hitstun: 34, blockstun: 15, radius: 0.5, lunge: 1.0, push: 4, knockback: 5, next: {} },
   item_pickup: { clip: 'item_pickup', speed: 2.4, dmg: 0, hitstun: 0, blockstun: 0, radius: 0.1, push: 0, pickup: true, next: {} },
   item_throw: { clip: 'item_pitch', speed: 1.6, dmg: 0, hitstun: 20, blockstun: 8, radius: 0.3, push: 1, projectile: 'item', next: {} },
   // ranged enemies: the strike motion releases a projectile instead of hitting
@@ -1600,6 +1600,15 @@ class Fighter {
       const ht = this.target || this.nearestEnemy(6);
       if (ht) this.faceDir(ht.pos.x - this.pos.x, ht.pos.z - this.pos.z, 0.6);
     }
+    if (a.cool && this === game.player) {   // showy moves: a swoosh follows the strike, dust and a camera push as it launches
+      if (f >= a.startup - 6 && f <= a.startup + a.active + 8) {
+        if (!this.ribbon || this.ribbon.done) this.ribbon = makeRibbon(this, (a.limb || '').startsWith('tt') ? 0x8fe8ff : a.item ? 0xfff0c0 : 0xffb060, a.cool >= 2 ? 0.4 : 0.28);
+        const tip = this.tipWorld(a.limb, new THREE.Vector3()), root = new THREE.Vector3(this.pos.x, this.pos.y + 1.0, this.pos.z).lerp(tip, 0.3);
+        this.ribbon.push(tip, root);
+      } else if (this.ribbon) { this.ribbon.done = true; this.ribbon = null; }
+      if (f === 2 && a.cool >= 2) { dustFx(this.pos, 7); impact.fov(2.5); }
+      if (a.slide && f < a.startup + a.active && f % 3 === 0) dustFx(this.pos, 2);
+    }
     if (f === a.startup - 2) sfx('whoosh', this === game.player ? 0.9 : 0.5);
     if (a.pickup && f === a.startup) { const k = this.pickTarget; this.pickTarget = null; if (k && props.includes(k) && !this.held) pickupProp(this, k); }
     if (a.projectile === 'item' && f === a.startup) { throwHeld(this); }
@@ -1833,6 +1842,11 @@ class Fighter {
     else if (tag === 'counter') { hud.pop('COUNTER!'); addStyle(60); sfx('counter'); }
     if (this.io !== undefined || this.anim) { const L = this.localOf({ x: -tx, z: -tz }); this.impulse(L.x, L.z, (blocked ? 0.8 : 2.2) * (heavy ? 1.5 : 1)); }
     spark(hitPos, blocked, heavy);
+    if (!isDot && !armored && att === P && a.cool >= 2 && !blocked) {   // the showy finishers land with a burst, a hitch in time and a camera punch
+      burstFx(hitPos.clone(), (a.limb || '').startsWith('tt') ? 0x9fefff : 0xffc070, 1 + (a.cool - 2) * 0.3);
+      game.slowmo = Math.max(game.slowmo || 0, 0.22); cam.shake = Math.max(cam.shake, 0.55); impact.fov(4); sfx('thump', 0.8);
+      for (let k = 0; k < 6; k++) spark(hitPos.clone().add(new THREE.Vector3(rnd(-0.4, 0.4), rnd(-0.3, 0.5), rnd(-0.4, 0.4))), false, true);
+    }
     if (!isDot && !armored && att === P && a.special && !blocked) {
       const t2 = a.special >= 2;
       ringFx(hitPos.clone().setY(0.1), t2 ? 0xffd23a : 0xc58aff, t2 ? 3 : 1.8); blastFx(hitPos, t2 ? 0xfff2a0 : 0xe0c0ff, t2 ? 2.4 : 1.4);
@@ -2728,6 +2742,56 @@ function blastFx(pos, col, size) {
   const s = new THREE.Mesh(sphGeo(0.5), new THREE.MeshBasicMaterial({ color: col, transparent: true, fog: false }));
   s.position.set(pos.x, 0.8, pos.z); scene.add(s);
   effects.push({ custom: true, t: 0, dur: 0.4, update(e) { const k = e.t / e.dur; s.scale.setScalar(0.3 + k * size); s.material.opacity = 0.85 * (1 - k); if (e.t >= e.dur) { scene.remove(s); return true; } } });
+}
+// swoosh ribbons that follow a striking limb or weapon, burst effects on hits of the showy moves
+function makeRibbon(owner, col, life = 0.32) {
+  const MAXP = 18, pos = new Float32Array(MAXP * 2 * 3), cl = new Float32Array(MAXP * 2 * 3), idx = [];
+  for (let i = 0; i < MAXP - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(cl, 3)); geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+  mesh.frustumCulled = false; scene.add(mesh);
+  const c = new THREE.Color(col), R = { pts: [], done: false, owner, push(a, b) { this.pts.unshift({ a: a.clone(), b: b.clone(), t: 0 }); if (this.pts.length > MAXP) this.pts.pop(); } };
+  effects.push({ custom: true, t: 0, dur: 99, update(e, dt) {
+    if (owner.state !== S.ATTACK) R.done = true;
+    for (const p of R.pts) p.t += dt;
+    while (R.pts.length && R.pts[R.pts.length - 1].t > life) R.pts.pop();
+    const n = R.pts.length;
+    for (let i = 0; i < MAXP; i++) {
+      const p = R.pts[Math.min(i, n - 1)], f = i < n ? Math.max(0, 1 - p.t / life) * (1 - i / (MAXP * 1.4)) : 0, o = i * 6;
+      if (p) { pos[o] = p.a.x; pos[o + 1] = p.a.y; pos[o + 2] = p.a.z; pos[o + 3] = p.b.x; pos[o + 4] = p.b.y; pos[o + 5] = p.b.z; }
+      cl[o] = c.r * f; cl[o + 1] = c.g * f; cl[o + 2] = c.b * f; cl[o + 3] = c.r * f * 0.15; cl[o + 4] = c.g * f * 0.15; cl[o + 5] = c.b * f * 0.15;   // bright edge on the striking tip, fading toward the body
+    }
+    geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+    if (R.done && !n) { scene.remove(mesh); geo.dispose(); mesh.material.dispose(); return true; }
+  } });
+  return R;
+}
+// a flash, a ring and radial streaks at the point of impact
+function burstFx(pos, col, size = 1) {
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+  spr.position.copy(pos); scene.add(spr);
+  const lines = [], N = 12;
+  for (let i = 0; i < N; i++) {
+    const a = i / N * 6.283 + rnd(-0.2, 0.2), el = rnd(-0.5, 0.7), d = new THREE.Vector3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
+    const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), d.clone()]), new THREE.LineBasicMaterial({ color: i % 2 ? 0xffffff : col, transparent: true, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
+    ln.position.copy(pos); ln.userData.d = d; scene.add(ln); lines.push(ln);
+  }
+  ringFx(pos.clone().setY(0.1), col, 2.2 * size, 0.4);
+  effects.push({ custom: true, t: 0, dur: 0.38, update(e) {
+    const k = e.t / e.dur;
+    spr.scale.setScalar((1.2 + k * 2.4) * size); spr.material.opacity = Math.max(0, 1 - k * 1.6);
+    for (const ln of lines) { const s0 = (0.5 + k * 2.2) * size; ln.scale.set(s0, s0, s0); ln.material.opacity = 1 - k; }
+    if (e.t >= e.dur) { scene.remove(spr); for (const ln of lines) { scene.remove(ln); ln.geometry.dispose(); } return true; }
+  } });
+}
+// dust kicked up at the feet
+function dustFx(pos, n = 5, col = 0xd8c8a8) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
+    m.position.set(pos.x + rnd(-0.2, 0.2), 0.12, pos.z + rnd(-0.2, 0.2)); scene.add(m);
+    const v = new THREE.Vector3(rnd(-1, 1), rnd(0.4, 1.2), rnd(-1, 1));
+    effects.push({ custom: true, t: 0, dur: 0.5, update(e, dt) { const k = e.t / e.dur; m.position.addScaledVector(v, dt); m.scale.setScalar(0.35 + k * 0.9); m.material.opacity = 0.5 * (1 - k); if (e.t >= e.dur) { scene.remove(m); return true; } } });
+  }
 }
 function boltFx(a, b) {
   const pts = []; const n = 8;
