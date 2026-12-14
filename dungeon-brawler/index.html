@@ -1642,6 +1642,7 @@ class Fighter {
   stateAttack() {
     if (this.windup > 0) { this.windup--; this.sf--; if (this.windup === 0 && this.anim) this.anim.speed = this.atkData.speed; return { x: 0, z: 0 }; }
     const a = this.atkData, f = this.sf;
+    if (a.dodgeAtk && this === game.player) this.invuln = f <= a.startup + 4;   // a dodge counter keeps the dodge's i-frames until the strike lands
     if (a.dodgeAtk && this === game.player && f <= a.startup) {   // keep the kick/punch aimed at them until it fires
       const ht = this.target || this.nearestEnemy(6);
       if (ht) this.faceDir(ht.pos.x - this.pos.x, ht.pos.z - this.pos.z, 0.6);
@@ -1746,16 +1747,16 @@ class Fighter {
     const yaw = this.rotY, rx = Math.cos(yaw), rz = -Math.sin(yaw);
     if (th.type === 'high' && !stickSide) {
       // punches: duck under them (CMU 77_09)
-      this.dodge = { frames: 40, i0: 3, i1: 28, burst: 0 };
+      this.dodge = { frames: 42, i0: 3, i1: 33, burst: 0 };
       this.setState(S.DODGE); this.play('duck', 2.9, 0.06, true);
     } else if (th.type || stickSide) {
       // kicks, grabs, or stick held sideways: a big sidestep (CMU 83_01 / 83_19)
       const sd = this.sideOf(th.from);
       this.dodgeDir.set(rx * sd, 0, rz * sd);
-      this.dodge = { frames: 26, i0: 2, i1: 17, burst: 5.5 };
+      this.dodge = { frames: 28, i0: 2, i1: 22, burst: 5.5 };
       this.setState(S.DODGE); this.rmScale = { x: 0.35, z: 0 }; this.play(sd > 0 ? 'sidestep_r' : 'sidestep_l', 2.4, 0.06, true);
     } else {
-      this.dodge = { frames: 40, i0: 3, i1: 28, burst: 0 };
+      this.dodge = { frames: 42, i0: 3, i1: 33, burst: 0 };
       this.setState(S.DODGE); this.play('duck', 2.9, 0.06, true);
     }
     this.dodgeStick = null;
@@ -1766,12 +1767,12 @@ class Fighter {
     const dx = att.pos.x - this.pos.x, dz = att.pos.z - this.pos.z;
     if (kick) {
       this.rotY = this.prevRot = yawOf(dx, dz);
-      this.setState(S.DODGE); this.dodge = { frames: 46, i0: 0, i1: 40, burst: 0 }; this.rmScale = { x: 0.6, z: 0.6 };
+      this.setState(S.DODGE); this.dodge = { frames: 46, i0: 0, i1: 43, burst: 0 }; this.rmScale = { x: 0.6, z: 0.6 };
       this.play('backroll', 1.75, 0.05, true);
     } else {
       const sd = this.sideOf(att);
       this.rotY = this.prevRot = yawOf(dx, dz) + sd * Math.PI / 2;
-      this.setState(S.DODGE); this.dodge = { frames: 40, i0: 0, i1: 34, burst: 0 }; this.rmScale = { x: 0.6, z: 0.55 };
+      this.setState(S.DODGE); this.dodge = { frames: 40, i0: 0, i1: 37, burst: 0 }; this.rmScale = { x: 0.6, z: 0.55 };
       this.play('cartwheel', 1.5, 0.05, true);
       this.faceBack = { t: 40, yaw: yawOf(dx, dz) };
     }
