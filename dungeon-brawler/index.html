@@ -271,7 +271,8 @@ function pollPad() {
 
 // ------------------------------------------------------------ renderer & materials
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+let qScale = 1;   // adaptive render resolution: steps down when frames run slow
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * qScale);
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;   // filmic highlight roll-off for fire and glow
 const SHADOWS = !/[?&]noshadow/.test(location.search);
@@ -4399,7 +4400,7 @@ function resize() {
   W = innerWidth; H = innerHeight;
   const dpr = Math.min(devicePixelRatio || 1, 2);
   ui.width = W * dpr; ui.height = H * dpr; g2.setTransform(dpr, 0, 0, dpr, 0, 0);
-  renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(dpr * qScale); renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix();
   UIS = W >= H ? clamp(Math.min(H / 560, W / 1000), 0.5, 1.2) : clamp(Math.min(W / 620, H / 1000), 0.5, 1.2);
 }
 addEventListener('resize', resize);
@@ -5579,12 +5580,17 @@ function boot() {
   game.build();
 }
 let last = performance.now(), acc = 0, running = false, started = false;
+let frameEma = 0.016, lastQ = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.1, (now - last) / 1000); last = now;
   const realDt = dt;
   if (game.slowmo > 0) { game.slowmo -= realDt; dt *= 0.35; }
   hud.fps = lerp(hud.fps, 1 / Math.max(realDt, 1e-3), 0.05);
+  if (running && realDt < 0.09) {   // sustained slow frames -> render fewer pixels (never steps back up, so it can't flicker)
+    frameEma = frameEma * 0.97 + realDt * 0.03;
+    if (frameEma > 0.026 && qScale > 0.55 && now - lastQ > 2500) { qScale = Math.max(0.55, qScale - 0.15); lastQ = now; frameEma = 0.016; resize(); }
+  }
   musicTick(realDt);
   if (running && !game.menu && !game.deal && !game.runOver) {
     acc += dt;
