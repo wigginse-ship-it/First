@@ -3820,7 +3820,7 @@ function cineLand(C, skipped) {
   if (C.kind === 'heave') for (; C.kneeN < 2; C.kneeN++) cineKnee(C);
   const [lc, lt] = LAND[C.kind];
   if (V.anim.name !== lc || skipped) { V.play(lc, 1, 0.1, true); V.anim.t = Math.min(lt / 30, V.clipDur(lc) - 0.02); }
-  else if (lt === 999) V.anim.t = V.clipDur(lc) - 0.02;
+  else if (lt === 999 && C.kind !== 'smash') V.anim.t = V.clipDur(lc) - 0.02;   // (the face plant keeps playing out, no snap to the ground)
   V.setState(S.FREE);
   tmpV.copy(V.pos); tmpV.y = 0.4;
   const landDmg = { heave: 40, drag: 50, smash: C.wall ? 75 : 55, spin: 60 }[C.kind];
@@ -4104,8 +4104,8 @@ function cineStepMore(C, dt, fw, ai) {
     V.pos.set(A.pos.x + fw.x * reach, 0, A.pos.z + fw.z * reach);
     if (C.hits === 0 && ai > rel * 0.45) cineJolt(C, 6, 'HEADLOCK!');
     if (ai >= rel) {
-      V.play('ko_plant', 1.7, 0.08, true); V.rotY = V.prevRot = A.rotY; V.cineFace = 'ko';   // driven face-first into the floor (tail of CMU 90_16's forward dive)
-      launchVictim(C, fw, 0.9, { t0: 0, t1: 14, h: 0 });
+      V.play('ko_plant', 1.35, 0.08, true); V.rotY = V.prevRot = A.rotY; V.cineFace = 'ko';   // driven face-first into the floor (tail of CMU 90_16's forward dive)
+      launchVictim(C, fw, 0.9, { t0: 0, t1: 20, h: 0 });
     }
   } else if (C.kind === 'spin') {
     // giant swing: a fast pirouette (CMU 05_11) with the victim held at arm's length, then let go (victim 90_08 side flip)
