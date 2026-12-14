@@ -2934,7 +2934,7 @@ const narr = (() => {
   try { deaths = +localStorage.getItem('db_deaths') || 0; visits = (+localStorage.getItem('db_visits') || 0) + 1; localStorage.setItem('db_visits', visits); } catch (e) {}
   const save = () => { try { localStorage.setItem('db_vused', JSON.stringify(used)); } catch (e) {} };
   const now = () => performance.now() / 1000;
-  const freq = () => { let f = 1; try { f = +localStorage.getItem('db_voicefreq') || 1; } catch (e) {} return f; };
+  const freq = () => { let f = 0.55; try { f = +localStorage.getItem('db_voicefreq') || 1; } catch (e) {} return f; };
   const ids = (pre, n) => Array.from({ length: n }, (_, i) => pre + (i + 1));
   const tier = () => game.floor <= 2 ? 'e' : game.floor <= 4 ? 'm' : 'l';
   function pick(pool) {   // least-used first (this session counts double), random among ties
