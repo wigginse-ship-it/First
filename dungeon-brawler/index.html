@@ -3810,12 +3810,12 @@ const PAIRS = {};   // filled from mocap.json by registerPairs()
 function registerPairs() {
   const defs = {
     shoulder: { name: 'SHOULDER THROW', land: 'SHOULDER THROWN!', hits: 1, dmg: 62 },
-    takedown: { name: 'DOUBLE LEG TAKEDOWN', land: 'TAKEN DOWN!', hits: 1, dmg: 55 },
+    takedown: { name: 'DOUBLE LEG TAKEDOWN', land: 'TAKEN DOWN!', hits: 1, dmg: 55, sp: 1.5 },
     takedown2: { name: 'LEG SWEEP TAKEDOWN', land: 'TAKEN DOWN!', hits: 1, dmg: 55 },
-    hellslam: { name: 'HELL SLAMMER', land: 'HELL SLAMMED!', hits: 2, dmg: 80 },
+    hellslam: { name: 'HELL SLAMMER', land: 'HELL SLAMMED!', hits: 2, dmg: 80, sp: 1.5 },
     hostage: { name: 'HOSTAGE TAKEDOWN', land: 'RELEASED!', hits: 1, dmg: 50, behind: true },
-    assassin: { name: 'BRUTAL ASSASSINATION', land: 'ASSASSINATED!', hits: 2, dmg: 85, behind: true },
-    stealth: { name: 'STEALTH TAKEDOWN', land: 'SILENCED!', hits: 1, dmg: 70, behind: true },
+    assassin: { name: 'BRUTAL ASSASSINATION', land: 'ASSASSINATED!', hits: 2, dmg: 85, behind: true, sp: 1.3 },
+    stealth: { name: 'STEALTH TAKEDOWN', land: 'SILENCED!', hits: 1, dmg: 70, behind: true, sp: 1.5 },
     release: { name: 'HOSTAGE RELEASE', land: 'DISCARDED!', hits: 1, dmg: 50, behind: true }
   };
   for (const k in defs) if (MOCAP.clips['pa_' + k] && MOCAP.clips['pv_' + k]) { PAIRS[k] = defs[k]; THROW_NAMES[k] = defs[k].name; LAND[k] = ['ko', 999]; }
@@ -3846,7 +3846,7 @@ function beginThrow(C, kind) {
   if (kind === 'smash') { game.cine.phase = 'smash'; A.play('throw', 1.15, 0.12, true); V.play('v_struggle', 1, 0.12, true); }
   if (kind === 'hurl') { C.phase = 'heave'; A.play('cin_heave', CINE.heaveSpeed, 0.15, true); V.play('v_bent', 1, 0.15, true); }
   if (kind === 'rsuplex') { C.phase = 'heave'; A.play('cin_heave', CINE.heaveSpeed, 0.15, true); V.play('v_bent', 1, 0.15, true); }
-  if (PAIRS[kind]) { C.phase = 'drag'; C.pair = PAIRS[kind]; A.play('pa_' + kind, 1.0, 0.15, true); V.play('pv_' + kind, 1.0, 0.15, true); }
+  if (PAIRS[kind]) { C.phase = 'drag'; C.pair = PAIRS[kind]; const sp = PAIRS[kind].sp || 1.1; A.play('pa_' + kind, sp, 0.15, true); V.play('pv_' + kind, sp, 0.15, true); }
   if (kind === 'rchoke') { C.phase = 'drag'; A.play('cin_knees', 0.0001, 0.15, true); A.anim.t = 0.42; V.play('v_bent', 1, 0.15, true); }
   if (kind === 'spin') { game.cine.phase = 'spin'; A.play('cin_spin', 1.0, 0.15, true); V.play('v_bent', 1, 0.15, true); }
   hud.cineBars = hud.cineBars || 0; C.chosen = true;
