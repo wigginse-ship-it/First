@@ -1835,7 +1835,8 @@ class Fighter {
     if (this.invincible) { dmg = 0; if (!this.immuneT || this.immuneT < performance.now()) { hud.pop('IMMUNE'); this.immuneT = performance.now() + 1500; } }
     this.lastEnv = !!a.env;
     let crit = false;
-    if (!isDot && !a.noProc && (att.critChance || att.spirits) && Math.random() < (att.critChance || 0) + (att.spirits ? spiritVal(att, 'crit') : 0)) { crit = true; dmg *= 2; }
+    if (!isDot && !a.noProc && (att.critChance || att.spirits) && Math.random() < (att.critChance || 0) + (att.spirits ? spiritVal(att, 'crit') : 0)) { crit = true; dmg *= 2; if (att === P) { hud.pop('CRITICAL!'); cam.shake = Math.max(cam.shake, 0.45); } }
+    if (!isDot && att === P && a.dodgeAtk && att.pdBoost > 0) { dmg *= 1.9; att.pdBoost = 0; hud.pop('PERFECT STRIKE!'); }
     if (att === P && tag === 'open' && this.whiffT > 0) { this.whiffT = 0; hud.pop('PUNISH!'); addStyle(60); }
     const heavy = a.dmg >= 12;
     // hitstop by weight (fighting-game style): guard taps barely pause, clean reads freeze hard
@@ -2040,7 +2041,7 @@ class Player extends Fighter {
     const ratio = this.maxHp ? this.hp / this.maxHp : 1;
     this.atk = this.base.atk + g.atk; this.def = this.base.def + g.def; this.maxHp = Math.round(this.base.maxHp + g.hp);
     this.spdMul = 1 + g.spd + (this.aff.has('swift') ? 0.2 : 0);
-    this.critChance = 0.05 + g.crit + (this.aff.has('keen') ? 0.15 : 0) + (this.relics && this.relics.has('lucky_coin') ? 0.05 : 0);
+    this.critChance = 0.12 + g.crit + (this.aff.has('keen') ? 0.15 : 0) + (this.relics && this.relics.has('lucky_coin') ? 0.05 : 0);
     this.hp = clamp(ratio * this.maxHp, 1, this.maxHp);
   }
   atkMul(a) {
@@ -2110,6 +2111,7 @@ class Player extends Fighter {
     a.scale.set(1, 1.35, 1); a.position.y = 1; this.visual.add(a); this.aura = a;
   }
   step(dt) {
+    if (this.pdBoost > 0) this.pdBoost -= dt;
     const hadRage = this.rage > 0;
     super.step(dt);
     spiritTick(this, dt);
@@ -4846,8 +4848,8 @@ class ModelBeast extends Beast {
   }
 }
 const CREATURE = {   // model, height in metres, and clip quirks
-  rat: { h: 0.55 }, frog: { h: 0.8 }, snake: { h: 0.7 }, spider: { h: 0.9 }, wasp: { h: 0.7 }, trex: { h: 3.0 }, raptor: { h: 1.5 }, trike: { h: 1.9 }, stego: { h: 2.0 }, para: { h: 2.2 }, apato: { h: 3.4 },
-  cow: { h: 1.5 }, horse: { h: 2.1 }, zebra: { h: 1.9 }, llama: { h: 1.6 }, pig: { h: 1.0 }, pug: { h: 0.8 }, sheep: { h: 1.2 }, bat: { h: 0.8 }, dragon: { h: 1.9 }, skeleton: { h: 1.85 }, slime: { h: 0.9 }, robot: { h: 1.9 }, knight: { h: 1.95 },
+  rat: { h: 0.55 }, frog: { h: 0.8 }, snake: { h: 0.7 }, spider: { h: 0.9 }, wasp: { h: 0.7, yaw: -Math.PI / 2 }, trex: { h: 3.0 }, raptor: { h: 1.5 }, trike: { h: 1.9 }, stego: { h: 2.0 }, para: { h: 2.2 }, apato: { h: 3.4 },
+  cow: { h: 1.5 }, horse: { h: 2.1 }, zebra: { h: 1.9 }, llama: { h: 1.6 }, pig: { h: 1.0 }, pug: { h: 0.8 }, sheep: { h: 1.2 }, bat: { h: 0.8 }, dragon: { h: 1.9 }, skeleton: { h: 1.85, yaw: Math.PI }, slime: { h: 0.9 }, robot: { h: 1.9, yaw: Math.PI }, knight: { h: 1.95, yaw: Math.PI },
 };
 const M_MOVES = {
   mb_bite: { startup: 14, active: 7, recovery: 24, dmg: 11, push: 3, lunge: 6, lunge_from: 14, lunge_to: 21 },
@@ -4934,6 +4936,7 @@ const game = {
   perfectDodge(att) {
     const p = this.player, hg = p.relics.has('hourglass');
     sfx('dodge'); narr.dodge(); hud.pop('PERFECT DODGE!'); addStyle(120); this.slowmo = Math.max(this.slowmo || 0, hg ? 1.2 : 0.7);
+    p.pdBoost = 3.0;   // the next dodge attack within 3 s hits much harder
     if (p.state === S.DODGE && p.anim) p.perfectDodgeAnim(att);
     impact.fov(4);
     if (!att.invincible) att.openT = (att.boss ? 0.9 : 1.4) * (hg ? 2 : 1);
@@ -4980,7 +4983,7 @@ const game = {
     } else if (role && ROLES[role].beast) {
       const R = ROLES[role], b = R.base || role, sz = R.size || 1, sp = R.speed || 1;
       const BC = R.beast === 'model' ? (MODELS.ready(R.model) ? ModelBeast : null) : Beast; if (!BC) { MODELS.load(R.model); return this.spawnEnemy(r, 'rat' === role ? 'archer' : ['frostwolf', 'spider', 'bat'][rint(0, 2)]); }
-      e = new BC({ model: R.model, modelH: (CREATURE[R.model] || { h: 1 }).h * (R.big || 1) * (R.size || 1), noWalkClip: R.noWalkClip, name: R.name, title: R.title, keeper: R.keeper, beast: R.beast, tint: R.tint, moveName: R.move, fly: R.fly || 0, size: sz, hurtR: 0.5 * sz, hurtH: (R.fly ? 2.0 : 1.0) * sz, radius: 0.34 * sz, walkSpeed: 1.9 * sp, runSpeed: 4.4 * sp, attackRange: R.reach || (R.ranged ? 1.5 : 1.7), maxHp: (45 + 12 * f) * R.hp * HPM, atk: (8 + f) * 1.35 * DMGM, def: 9 + 0.6 * f, xpValue: 12 + 4 * f, poise: (22 + f * 4) * R.poise });
+      e = new BC({ model: R.model, modelYaw: (CREATURE[R.model] || {}).yaw || 0, modelH: (CREATURE[R.model] || { h: 1 }).h * (R.big || 1) * (R.size || 1), noWalkClip: R.noWalkClip, name: R.name, title: R.title, keeper: R.keeper, beast: R.beast, tint: R.tint, moveName: R.move, fly: R.fly || 0, size: sz, hurtR: 0.5 * sz, hurtH: (R.fly ? 2.0 : 1.0) * sz, radius: 0.34 * sz, walkSpeed: 1.9 * sp, runSpeed: 4.4 * sp, attackRange: R.reach || (R.ranged ? 1.5 : 1.7), maxHp: (45 + 12 * f) * R.hp * HPM, atk: (8 + f) * 1.35 * DMGM, def: 9 + 0.6 * f, xpValue: 12 + 4 * f, poise: (22 + f * 4) * R.poise });
       e.mech = b; e.roleKey = role; e.ranged = R.ranged ? 'beast' : null; Object.assign(e, { dotHit: R.dotHit, slowHit: R.slowHit });
     } else if (role) {
       const R = ROLES[role], b = R.base || role, sz = R.size || 1, sp = R.speed || 1;
