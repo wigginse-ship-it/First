@@ -4199,7 +4199,7 @@ const hud = {
       const pw = Math.min(460, W - 40), ph = 170, x = W / 2 - pw / 2, y = H / 2 - ph / 2;
       this.panel(x, y, pw, ph, '#80f0ff');
       this.text('STAIRS UP', W / 2, y + 30, 13, '#9fefff', 800, 'center');
-      this.text(`Go up to Floor ${game.floor + 1}?`, W / 2, y + 66, 22, '#ffffff', 900, 'center');
+      this.text(`Climb to Floor ${game.floor + 1}?`, W / 2, y + 66, 22, '#ffffff', 900, 'center');
       this.text("You can't come back down.", W / 2, y + 92, 14, '#bbbbbb', 600, 'center');
       const bw = pw * 0.38, bh = 42, by = y + ph - bh - 16;
       this.dealBtns = [{ x: x + pw * 0.08, y: by, w: bw, h: bh, accept: true }, { x: x + pw * 0.54, y: by, w: bw, h: bh, accept: false }];
