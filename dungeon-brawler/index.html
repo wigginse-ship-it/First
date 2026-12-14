@@ -91,7 +91,7 @@ const MOVES = {
   // jumping attacks: Jump, then P or K
   jump_punch: { cool: 2, slide: true, ko: { clip: 'ko', knock: 4, launch: 8, speed: 0.9, slow: true }, clip: 'power', speed: 1.2, dmg: 15, hitstun: 32, blockstun: 14, radius: 0.45, push: 2.5, knockback: 3.5, lunge: 6.5, lunge_from: 0, next: {} },   // a sliding uppercut: the fighter skids forward through the punch
   // P+K specials (punches) and K+G special kicks; specials crush guards. tier 2 = flashiest, late unlocks
-  sp_charge: { cool: 2, slide: true, ko: { clip: 'ko', knock: 9, launch: 3.5, spin: 6, speed: 1.0, slow: true }, clip: 'shoulder_charge', speed: 1.2, dmg: 17, hitstun: 34, blockstun: 16, radius: 0.5, push: 3.5, knockback: 5, lunge: 4, lunge_from: 6, special: 1, next: {} },   // P+K: a running shoulder charge (Mixamo)
+  sp_charge: { cool: 2, slide: true, ko: { clip: 'ko', knock: 9, launch: 3.5, spin: 6, speed: 1.0, slow: true }, clip: 'shoulder_charge', speed: 1.7, dmg: 17, hitstun: 34, blockstun: 16, radius: 0.5, push: 3.5, knockback: 5, lunge: 4, lunge_from: 6, special: 1, next: {} },   // P+K: a running shoulder charge (Mixamo)
   sp_upper: { cool: 2, ko: { clip: 'ko', knock: 3, launch: 10, speed: 0.9, slow: true }, clip: 'power', speed: 0.95, dmg: 15, hitstun: 36, blockstun: 16, radius: 0.45, push: 1.6, launch: 6.5, special: 1, next: {} },
   sp_crescent: { cool: 2, ko: { clip: 'ko', knock: 6, side: 5, launch: 7, spin: 16, speed: 1.0, slow: true }, clip: 'kick_fancy_a', speed: 1.1, dmg: 19, hitstun: 34, blockstun: 16, radius: 0.4, lunge: 2.2, lunge_from: 4, push: 2.8, knockback: 4.5, special: 1, next: {} },   // K+G: a leaping aerial crescent kick (Mixamo)
   high_kick: { cool: 1, ko: { clip: 'ko', knock: 5, side: 5, launch: 5, spin: 12, speed: 1.0, slow: true }, clip: 'e_high_kick', speed: 1.1, dmg: 14, hitstun: 30, blockstun: 14, radius: 0.36, push: 2.6, knockback: 4, next: { K: 'roundhouse', P: 'power' } },   // the old K+G kick, now the finisher of the front-kick combo
@@ -3655,7 +3655,7 @@ function beginThrow(C, kind) {
 }
 function cineKnee(C) {
   const { A, V } = C;
-  const dmg = 9 * A.atk * (A.atkMul ? A.atkMul(MOVES.throw) : 1) / Math.max(1, V.def);
+  const dmg = 22 * A.atk * (A.atkMul ? A.atkMul(MOVES.throw) : 1) / Math.max(1, V.def);
   V.hp = Math.max(1, V.hp - dmg);
   const hp = V.tipWorld('head', new THREE.Vector3()); hud.num(hp, dmg, '#ffb43a', true); spark(hp, true, true);
   const fw = A.forward(); V.impulse(0, -1, 2.2); V.cineFace = 'hit'; V.faceT = 0.5;
@@ -3664,7 +3664,7 @@ function cineKnee(C) {
 }
 function cineJolt(C, base, label) {
   const { A, V } = C;
-  const dmg = base * A.atk * (A.atkMul ? A.atkMul(MOVES.throw) : 1) / Math.max(1, V.def);
+  const dmg = base * 2.5 * A.atk * (A.atkMul ? A.atkMul(MOVES.throw) : 1) / Math.max(1, V.def);
   V.hp = Math.max(1, V.hp - dmg); C.hits++;
   const hp = V.tipWorld('head', new THREE.Vector3()); hud.num(hp, dmg, '#ffb43a', true); spark(hp, true, true);
   V.impulse(0, -1, 1.8); V.cineFace = 'hit'; V.faceT = 0.45;
@@ -3680,7 +3680,7 @@ function cineLand(C, skipped) {
   else if (lt === 999) V.anim.t = V.clipDur(lc) - 0.02;
   V.setState(S.FREE);
   tmpV.copy(V.pos); tmpV.y = 0.4;
-  const landDmg = { heave: 16, drag: 20, smash: C.wall ? 30 : 22, spin: 24 }[C.kind];
+  const landDmg = { heave: 40, drag: 50, smash: C.wall ? 75 : 55, spin: 60 }[C.kind];
   V.takeHit(A, { ...MOVES.throw, dmg: landDmg, cine: true, ko: { clip: 'ko', knock: 0, launch: 0, speed: 1, slow: true } }, tmpV.clone());
   if (C.slide) { V.knock.set(C.dir.x * C.slide, 0, C.dir.z * C.slide); V.koRM = false; }   // skid along the ground (and off the wall) after the swing
   cam.shake = Math.max(cam.shake, 0.7); ringFx(V.pos, 0xd8c08a, 2.4); sfx('heavy'); sfx('throw');
