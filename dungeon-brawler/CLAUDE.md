@@ -1,4 +1,4 @@
-# Dungeon Brawler
+# The Descent (formerly Dungeon Brawler)
 
 Browser game (Three.js r150 from jsDelivr), single file `index.html` + `mocap.json` (this folder). Plays on phones (touch pad + G/P/K buttons) and desktop (keyboard: WASD, J guard, K punch, L kick, Space jump, tap a direction to dodge).
 

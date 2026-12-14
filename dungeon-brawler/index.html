@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Dungeon Brawler</title>
+<title>The Descent</title>
 <meta name="claude:search" content="A 3D cel-shaded dungeon crawler where you fight with punches, kicks, blocks and dodges like a fighting game. Explore random dungeon floors from an over-the-shoulder camera, beat brawlers and slimes, grab items and level up. Plays in the browser with keyboard, gamepad or on-screen touch controls, in the spirit of Tobal No. 1's quest mode.">
 <style>
 html,body{margin:0;height:100%;background:#0b0b12;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -32,7 +32,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <body>
 <div id="intro">
   <div>
-    <h1>Dungeon Brawler</h1>
+    <h1>The Descent</h1>
     <p>Fight your way down through the dungeon with fists and kicks. Chain combos, block, sidestep, grab items and level up.</p>
     <p class="keys">Touch: joystick on the left, stick left/right turns, up runs, down backs off, drag the right side to tilt the view, buttons for punch, kick, block, jump, dodge and lock-on.<br>Keyboard: W/S forward and back, A/D turn (tap any direction to dodge), J guard, K punch, L kick, Space jump, Tab auto lock-on. Combos: J+K grab, J+L kick special, K+L punch special.<br>Enemies guard: yellow flash = tap Block right before the hit to PARRY, red flash = dodge through it. Parries, perfect dodges, counters and guard breaks open them up.<br>Mash P or K to chain left-right strikes, mix them for named combos (P P K, K P K...), Block + P throws. Jump then P or K for jumping attacks. Level up or find scrolls to learn new moves. GEAR (or I) shows your gear and moves.</p>
     <div id="dojo"></div>
@@ -3957,7 +3957,7 @@ function drawIntro() {
     g2.fillText(txt, W / 2, y); g2.restore();
   };
   
-  line('WHO ARE YOU?', 12.2, 16.2, H * 0.46, 46, '#ffe9b0', true); line('DUNGEON BRAWLER', 13.4, 16.2, H * 0.46 + 38 * sc, 17, '#9fa8d8', true);
+  line('WHO ARE YOU?', 12.2, 16.2, H * 0.46, 46, '#ffe9b0', true); line('THE DESCENT', 13.4, 16.2, H * 0.46 + 38 * sc, 17, '#9fa8d8', true);
   g2.save(); g2.textAlign = 'right'; g2.font = `600 ${Math.round(12 * sc)}px system-ui,sans-serif`; g2.fillStyle = 'rgba(255,255,255,0.35)'; g2.fillText('tap to skip', W - 18, H - 14); g2.restore();
 }
 function endBossCine() {
