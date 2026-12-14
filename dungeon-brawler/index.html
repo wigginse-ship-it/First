@@ -3796,7 +3796,7 @@ const cam = {
 // ------------------------------------------------------------ cinematic throw: clinch, two knees, scoop and heave, victim flips through the air
 // all motion is CMU mocap: attacker 86_06 (clinch knees) + 02_06 (scoop and lift), victim 19_05 (resisting) + 26_10 (doubled over) + 90_12 (flip and fall)
 const CINE = { kneeSpeed: 1.25, heaveSpeed: 1.25, knees: [22.5, 86.75], scoopIdx: 19, releaseIdx: 50, vTakeoff: 10, vLand: 32.5, dist: 3.2 };
-const THROW_NAMES = { heave: 'KNEE & HEAVE', smash: 'FACE PLANT', drag: 'ARM DRAG', spin: 'GIANT SWING' };
+const THROW_NAMES = { heave: 'KNEE & HEAVE', smash: 'FACE PLANT', drag: 'ARM DRAG', spin: 'GIANT SWING', hurl: 'HURL', rsuplex: 'GERMAN SUPLEX', rchoke: 'SLEEPER HOLD' };
 const GRAB_MENU = [['P', 'heave'], ['K', 'spin'], ['G', 'drag'], ['P+K', 'smash']];
 function startCine(A, V) {
   const kind = A.throwKind || null; A.throwKind = null;
@@ -3804,7 +3804,8 @@ function startCine(A, V) {
   A.setState(S.CINE); V.setState(S.CINE); A.invuln = true; V.cineHold = true; A.target = V;
   A.vel.set(0, 0, 0); V.vel.set(0, 0, 0); V.knock.set(0, 0, 0); V.pos.y = 0;
   A.cineFace = 'attack'; V.cineFace = 'hit';
-  game.cine = { kind, A, V, t: 0, phase: 'hold', kneeN: 0, hold: 0, frozen: true, shot: 0, cut: 0, hits: 0 };
+  const behind = !!A.behindGrab; A.behindGrab = false;
+  game.cine = { behind, kind, A, V, t: 0, phase: 'hold', kneeN: 0, hold: 0, frozen: true, shot: 0, cut: 0, hits: 0 };
   for (const k of ['punch', 'kick', 'block', 'pk', 'grab', 'jump', 'dodge']) input.taps[k] = false;
   if (kind) { beginThrow(game.cine, kind); return; }
   // hold: clinched, victim struggling; the next button chooses the throw
@@ -3819,6 +3820,9 @@ function beginThrow(C, kind) {
   if (kind === 'heave') { A.play('cin_knees', CINE.kneeSpeed, 0.15, true); V.play('v_struggle', 1, 0.12, true); }
   if (kind === 'drag') { game.cine.phase = 'drag'; A.play('cin_drag', 1.35, 0.15, true); V.play('v_drag', 1.35, 0.15, true); }
   if (kind === 'smash') { game.cine.phase = 'smash'; A.play('throw', 1.15, 0.12, true); V.play('v_struggle', 1, 0.12, true); }
+  if (kind === 'hurl') { C.phase = 'heave'; A.play('cin_heave', CINE.heaveSpeed, 0.15, true); V.play('v_bent', 1, 0.15, true); }
+  if (kind === 'rsuplex') { C.phase = 'heave'; A.play('cin_heave', CINE.heaveSpeed, 0.15, true); V.play('v_bent', 1, 0.15, true); }
+  if (kind === 'rchoke') { C.phase = 'drag'; A.play('cin_knees', 0.0001, 0.15, true); A.anim.t = 0.42; V.play('v_bent', 1, 0.15, true); }
   if (kind === 'spin') { game.cine.phase = 'spin'; A.play('cin_spin', 1.0, 0.15, true); V.play('v_bent', 1, 0.15, true); }
   hud.cineBars = hud.cineBars || 0; C.chosen = true;
   game.slowmo = Math.max(game.slowmo || 0, 0.25); sfx('throw', 0.6);
@@ -3840,7 +3844,7 @@ function cineJolt(C, base, label) {
   V.impulse(0, -1, 1.8); V.cineFace = 'hit'; V.faceT = 0.45;
   cam.shake = Math.max(cam.shake, 0.45); C.hold = 5; sfx('hit'); addStyle(30); if (label) hud.pop(label);
 }
-const LAND = { heave: ['v_flip', 40], drag: ['ko', 999], smash: ['ko_plant', 999], spin: ['ko', 999] };
+const LAND = { heave: ['v_flip', 40], drag: ['ko', 999], smash: ['ko_plant', 999], spin: ['ko', 999], hurl: ['v_flip', 40], rsuplex: ['v_flip', 40], rchoke: ['ko', 999] };
 function cineLand(C, skipped) {
   const { A, V } = C;
   V.cineHold = false; V.pos.y = 0; V.projT = 0;
@@ -3850,12 +3854,12 @@ function cineLand(C, skipped) {
   else if (lt === 999 && C.kind !== 'smash') V.anim.t = V.clipDur(lc) - 0.02;   // (the face plant keeps playing out, no snap to the ground)
   V.setState(S.FREE);
   tmpV.copy(V.pos); tmpV.y = 0.4;
-  const landDmg = { heave: 40, drag: 50, smash: C.wall ? 75 : 55, spin: 60 }[C.kind];
+  const landDmg = { heave: 40, drag: 50, smash: C.wall ? 75 : 55, spin: 60, hurl: 55, rsuplex: 70, rchoke: 45 }[C.kind];
   V.takeHit(A, { ...MOVES.throw, dmg: landDmg, cine: true, ko: { clip: 'ko', knock: 0, launch: 0, speed: 1, slow: true } }, tmpV.clone());
   if (C.slide) { V.knock.set(C.dir.x * C.slide, 0, C.dir.z * C.slide); V.koRM = false; }   // skid along the ground (and off the wall) after the swing
   cam.shake = Math.max(cam.shake, 0.7); ringFx(V.pos, 0xd8c08a, 2.4); sfx('heavy'); sfx('throw');
   tmpV.copy(V.pos); tmpV.y = 0.15; spark(tmpV, true, true);
-  addStyle(150); narr.thrown(C); hud.pop(C.kind === 'smash' && C.wall ? 'WALL SMASH!' : { heave: 'DEVASTATING!', drag: 'SLAMMED!', smash: 'FACE PLANT!', spin: 'SENT FLYING!' }[C.kind]);
+  addStyle(150); narr.thrown(C); hud.pop(C.kind === 'smash' && C.wall ? 'WALL SMASH!' : { heave: 'DEVASTATING!', drag: 'SLAMMED!', smash: 'FACE PLANT!', spin: 'SENT FLYING!', hurl: 'HURLED!', rsuplex: 'SUPLEXED!', rchoke: 'LIGHTS OUT!' }[C.kind]);
   if (A.state === S.CINE) { A.setState(S.FREE); A.play('idle', 1, 0.3); }
   A.invuln = false;
 }
@@ -3870,7 +3874,7 @@ function cineStep(dt) {
   if (C.phase === 'hold' && C.skip) { C.skip = false; }
   if (C.skip && C.phase !== 'outro') {
     if (C.phase !== 'landed') {
-      const need = { heave: 0, drag: 2, smash: 1, spin: 0 }[C.kind]; while (C.hits < need) cineJolt(C, 7, null);
+      const need = { heave: 0, drag: 2, smash: 1, spin: 0, hurl: 0, rsuplex: 0, rchoke: 2 }[C.kind]; while (C.hits < need) cineJolt(C, 7, null);
       const fw = A.forward(); V.pos.set(A.pos.x + fw.x * CINE.dist, 0, A.pos.z + fw.z * CINE.dist); collideWorld(V.pos, V.radius); cineLand(C, true);
     }
     endCine(C); return;
@@ -3878,11 +3882,11 @@ function cineStep(dt) {
   if (C.hold > 0) { C.hold--; return; }
   C.t += dt;
   if (C.phase === 'hold') {
-    const fw = A.forward(); V.pos.set(A.pos.x + fw.x * 0.72, 0, A.pos.z + fw.z * 0.72); V.rotY = V.prevRot = A.rotY + Math.PI;
+    const fw = A.forward(); V.pos.set(A.pos.x + fw.x * (C.behind ? 0.55 : 0.72), 0, A.pos.z + fw.z * (C.behind ? 0.55 : 0.72)); V.rotY = V.prevRot = A.rotY + (C.behind ? 0 : Math.PI);
     const p = consume('punch'), k = consume('kick'), g = consume('block'), pk = consume('pk'), gr = consume('grab');
     const fwd = A.stick ? A.stick.y < -0.5 : false;
     let pick = null;   // the throw is random whatever you press; any button (or a short beat) releases it
-    if (p || k || g || pk || gr || C.t > 0.5) { const ks = ['heave', 'drag', 'smash', 'spin'].filter(x => x !== game.lastThrow); pick = ks[rint(0, ks.length - 1)]; game.lastThrow = pick; }
+    if (p || k || g || pk || gr || C.t > 0.5) { const ks = (C.behind ? ['rsuplex', 'rchoke', 'hurl'] : ['heave', 'drag', 'smash', 'spin', 'hurl']).filter(x => x !== game.lastThrow); pick = ks[rint(0, ks.length - 1)]; game.lastThrow = pick; }
     if (pick) beginThrow(C, pick);
     return;
   }
@@ -4122,6 +4126,22 @@ function cineStepMore(C, dt, fw, ai) {
       C.line = true; A.play('clothesline', 1.25, 0.1, true); A.cineFace = 'attack';
       V.play('v_bent', 1, 0.1, true); C.hold = 0;
     }
+  } else if (C.kind === 'hurl' || C.kind === 'rsuplex') {
+    // scoop them up (CMU 02_06); a hurl flings them down the room, from behind they are arced over the head into a suplex
+    const hl = A.tipWorld('hd_l', new THREE.Vector3()), hr = A.tipWorld('hd_r', new THREE.Vector3()), hy = (hl.y + hr.y) / 2, sup = C.kind === 'rsuplex';
+    if (C.hy0 === undefined && ai >= CINE.scoopIdx) C.hy0 = hy;
+    const lift = C.hy0 === undefined ? 0 : clamp((hy - C.hy0) * 0.9, 0, 1.2);
+    const u = clamp((ai - CINE.scoopIdx) / (CINE.releaseIdx - CINE.scoopIdx), 0, 1), off = sup ? 0.62 * Math.cos(Math.PI * u) : 0.62;
+    V.pos.set(A.pos.x + fw.x * off, lift + (sup ? 0.7 * Math.sin(Math.PI * u) : 0), A.pos.z + fw.z * off);
+    V.rotY = V.prevRot = A.rotY + (C.behind || sup ? 0 : Math.PI);
+    if (C.hits === 0 && ai > CINE.scoopIdx) cineJolt(C, 5, sup ? 'LIFT!' : 'SCOOP!');
+    if (V.anim.name !== 'v_flip' && ai >= CINE.releaseIdx - CINE.vTakeoff * CINE.heaveSpeed) { V.play('v_flip', 1, 0.2, true); V.cineFace = 'ko'; }
+    if (ai >= CINE.releaseIdx) { launchVictim(C, sup ? fw.clone().negate() : fw, sup ? 2.6 : 6.4, { t0: CINE.vTakeoff, t1: CINE.vLand, h: sup ? 1.1 : 1.9 }); }
+  } else if (C.kind === 'rchoke') {
+    // sleeper hold from behind: three squeezes, then they drop
+    V.pos.set(A.pos.x + fw.x * 0.5, 0, A.pos.z + fw.z * 0.5); V.rotY = V.prevRot = A.rotY;
+    if (C.hits < 3 && C.t > 0.55 + C.hits * 0.5) cineJolt(C, 4, C.hits === 2 ? 'LIGHTS OUT...' : 'CHOKE!');
+    if (C.hits >= 3 && C.t > 1.9) { V.play('ko', 0.7, 0.1, true); V.cineFace = 'ko'; launchVictim(C, fw, 0.8, { t0: 0, t1: 22, h: 0.2 }); }
   } else if (C.kind === 'smash') {
     // grab and shove them face-first into the floor (CMU 56_02; victim 19_05 then 90_16)
     const rel = MOVES.throw.release || 40;
@@ -5445,7 +5465,7 @@ go.addEventListener('click', () => {
   if (el.requestFullscreen && matchMedia('(pointer: coarse)').matches) el.requestFullscreen().catch(() => {});
 });
 window.__lights = () => lightSources; window.__ROLES = ROLES; window.__MODELS = MODELS; window.__world = world;
-window.__game = { pickupProp, endIntroCine, narr, voice, hud, grantSpirit, clearSpirits, spawnSpirit, SPIRITS, say, spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
+window.__game = { startCine, pickupProp, endIntroCine, narr, voice, hud, grantSpirit, clearSpirits, spawnSpirit, SPIRITS, say, spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
 }
 </script>
 </body>
