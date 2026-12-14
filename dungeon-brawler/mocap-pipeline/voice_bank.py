@@ -150,3 +150,16 @@ BANK.update({
  'kb6': "The Archivist. It has recorded every fight you have ever had. It would like to show you the ones you lost.",
  'kd6': "It kept a file on you. Thicker than you would like. I took the last page. Do not ask.",
 })
+
+BANK.update({
+ 'sp_quake': "The earth itself. It has been waiting a long time to be asked.",
+ 'sp_hawk': "Eyes. The sharpest eyes in the keep. They saw everything, and told no one.",
+ 'dn_boss': "He remembers you better than you remember him.",
+ 'dn_floor1': "So soon. The walls were hoping for longer.",
+ 'cb6': "Yes. Yes. The whole place is holding its breath.",
+ 'it3': "It will break. Everything here breaks. That is the only promise the walls ever made.",
+ 'it5': "Do not get attached. Nothing here stays.",
+ 'ks2': "You are remembering something. I can see it in your shoulders.",
+ 'k8': "Again. As though it were the first time.",
+ 'k7': "There is a rhythm to this. You wrote it, long ago.",
+})
