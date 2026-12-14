@@ -2943,7 +2943,7 @@ const narr = (() => {
     const c = have.filter(i => score(i) === m), id = c[Math.floor(Math.random() * c.length)];
     sess[id] = (sess[id] || 0) + 1; used[id] = (used[id] || 0) + 1; return id;
   }
-  const mystery = () => pick([...ids('m_' + tier(), 16), ...(tier() === 'e' ? ids('a', 10) : [])]);
+  const mystery = () => pick([...ids('m_' + tier(), 32), ...(tier() === 'e' ? ids('a', 20) : [])]);
   function utter(main, o = {}) {   // main: array of ids; o.pri 0 chatter .. 3 must-speak
     const pri = o.pri || 0, t = now();
     if (audio.muted && !audio.ctx) return false;
@@ -2957,7 +2957,7 @@ const narr = (() => {
     if (!o.bare && pri <= 1 && Math.random() < 0.2) parts.push(pick(ids('op', 12)));
     parts.push(...main.filter(Boolean));
     const len = parts.reduce((s, i) => s + (VOICE_TEXT[i] || '').length, 0);
-    if (!o.bare && len < 70 && Math.random() < (o.tail === undefined ? 0.3 : o.tail)) parts.push(Math.random() < 0.55 ? pick(ids('cl', 10)) : mystery());
+    if (!o.bare && len < 70 && Math.random() < (o.tail === undefined ? 0.3 : o.tail)) parts.push(Math.random() < 0.55 ? pick(ids('cl', 16)) : mystery());
     parts.forEach((id, i) => { voice.q.push({ id, delay: i ? 0 : (o.delay || 0), cont: i > 0 }); voiceLoad(id); });
     save(); return true;
   }
@@ -2969,19 +2969,19 @@ const narr = (() => {
       st.streak = t - st.streakT < 6 ? st.streak + 1 : 1; st.streakT = t;
       if (st.kills === 1 && st.fresh) { st.fresh = false; utter([pick(['k1st', 'k1st2', 'k1st3'])], { pri: 2, delay: 0.6, tail: 0.1 }); return; }
       if (st.streak === 4) { utter([pick(['ks1', 'ks2', 'ks3', 'ks4', 'ks5'])], { pri: 1, delay: 0.5 }); return; }
-      if (roll(0.05)) utter([pick(ids('k', 12))], { pri: 0, delay: 0.5 });
+      if (roll(0.05)) utter([pick(ids('k', 22))], { pri: 0, delay: 0.5 });
     },
     combo(n) {
       st.combo = n; const tr = n >= 25 ? 3 : n >= 15 ? 2 : n >= 8 ? 1 : 0;
-      if (tr > st.comboTier) { st.comboTier = tr; utter([pick(tr === 3 ? ['cbh1', 'cbh2'] : ids('cb', 8))], { pri: 1, delay: 0.3, tail: 0.15 }); }
+      if (tr > st.comboTier) { st.comboTier = tr; utter([pick(tr === 3 ? ['cbh1', 'cbh2'] : ids('cb', 12))], { pri: 1, delay: 0.3, tail: 0.15 }); }
     },
     hurt(dmg, p) {
       st.lastHurt = now(); st.quiet = 0; st.flaw = false; st.hits++;
-      if (dmg > p.maxHp * 0.16 && roll(0.2)) utter([pick(ids('hh', 5))], { pri: 1, delay: 0.4, tail: 0.1 });
+      if (dmg > p.maxHp * 0.16 && roll(0.2)) utter([pick(ids('hh', 10))], { pri: 1, delay: 0.4, tail: 0.1 });
     },
-    thrown(C) { st.throws++; if (roll(0.45)) utter([pick(C.wall ? ids('thw', 3) : ids('th', 8))], { pri: 2, delay: 1.4 }); },
+    thrown(C) { st.throws++; if (roll(0.45)) utter([pick(C.wall ? ids('thw', 3) : ids('th', 16))], { pri: 2, delay: 1.4 }); },
     behind() { if (roll(0.5)) utter([pick(ids('bh', 4))], { pri: 2, delay: 0.5, tail: 0.1 }); },
-    dodge() { st.dodges++; if (roll(0.08)) utter([pick(ids('dg', 4))], { pri: 0, delay: 0.5, tail: 0.1 }); },
+    dodge() { st.dodges++; if (roll(0.08)) utter([pick(ids('dg', 7))], { pri: 0, delay: 0.5, tail: 0.1 }); },
     parry() { if (roll(0.08)) utter([pick(ids('bk', 3))], { pri: 0, delay: 0.5, tail: 0.1 }); },
     item() { if (roll(0.25)) utter([pick(ids('it', 5))], { pri: 1, delay: 0.6 }); },
     itemBroke() { if (roll(0.15)) utter([pick(ids('ib', 3))], { pri: 0, delay: 0.4, tail: 0 }); },
@@ -3030,7 +3030,7 @@ const narr = (() => {
       // idle / running
       const moving = p.moveInput && p.moveInput.lengthSq() > 0.05, enemiesNear = fighters.some(f => f.team === 1 && f.state !== S.KO && Math.hypot(f.pos.x - p.pos.x, f.pos.z - p.pos.z) < 10);
       st.idleT = moving || enemiesNear ? 0 : st.idleT + dt; st.runT = Math.hypot(p.vel.x, p.vel.z) > (p.walkSpeed || 3) * 1.35 ? st.runT + dt : 0;
-      if (st.idleT > 25) { st.idleT = 0; utter([pick(ids('id', 5))], { pri: 0, tail: 0.1 }); }
+      if (st.idleT > 25) { st.idleT = 0; utter([pick(ids('id', 8))], { pri: 0, tail: 0.1 }); }
       if (st.runT > 9) { st.runT = 0; if (roll(0.5)) utter([pick(ids('rn', 3))], { pri: 0, tail: 0 }); }
       // habits
       st.styleT -= dt;
@@ -5028,7 +5028,13 @@ const game = {
     this.player.place(cellPos(cx, cy));
     this.player.target = null;
     cam.snap();
+    const kr = KEEPERS[(this.floor - 1) % 6], kcand = world.rooms.map((r, i) => i).filter(i => i !== world.start && i !== world.stairs);
+    const keeperRoom = kcand.length && MODELS.ready(ROLES[kr].model) ? kcand[rint(0, kcand.length - 1)] : -1;
     world.rooms.forEach((r, i) => {
+      if (i === keeperRoom) {   // the keeper holds this room alone
+        const ke = this.spawnEnemy(r, kr); if (ke) { ke.xpValue *= 6; ke.aggroRange = 8; ke.keeper = true; ke.title = ROLES[kr].title; ke.kidx = (this.floor - 1) % 6 + 1; ke.name = ROLES[kr].name; }
+        return;
+      }
       if (i === world.start) { if (LOOT_ON && Math.random() < 0.3) spawnPickup(rollFood(), this.roomSpot(r)); return; }
       if (i === world.stairs) { this.spawnBoss(r); return; }   // every floor's stairs are guarded by a boss
       if (this.mechPool.length) this.spawnEnemy(r);   // one enemy per room
@@ -5041,8 +5047,6 @@ const game = {
       if (LOOT_ON && Math.random() < 0.28) spawnShrine(this.roomSpot(r));
       if (this.mod === 'darkness') this.darkRooms.add(i);   // every room keeps its own light sources; only the Darkness modifier blacks them out (no random dark rooms with a torch popping on)
     });
-    { const kr = KEEPERS[(this.floor - 1) % 6], rooms = world.rooms.map((r, i) => i).filter(i => i !== world.start && i !== world.stairs);
-      if (rooms.length && MODELS.ready(ROLES[kr].model)) { const ki = rooms[rint(0, rooms.length - 1)], ke = this.spawnEnemy(world.rooms[ki], kr); if (ke) { ke.xpValue *= 6; ke.aggroRange = 8; ke.keeper = true; ke.title = ROLES[kr].title; ke.kidx = (this.floor - 1) % 6 + 1; ke.name = ROLES[kr].name; } } }
     // one or two rooms are ambushes
     const cand = world.rooms.map((r, i) => i).filter(i => i !== world.start && i !== world.stairs);
     // (ambush waves removed: clear what you see, then move on)
