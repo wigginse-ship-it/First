@@ -1418,7 +1418,7 @@ class Fighter {
     return best;
   }
   step(dt) {
-    this.prev.copy(this.pos); this.prevRot = this.rotY;
+    this.prev.copy(this.pos); this.prevRot = this.rotY; if (this.armorPopT > 0) this.armorPopT -= dt;
     if (this.hitstop > 0) { this.hitstop--; return; }
     if (this.slowT > 0) { this.slowT -= dt; this.slowFlip = !this.slowFlip; if (this.slowFlip) return; }   // frozen: run at half rate
     if (this.openT > 0) this.openT -= dt;
@@ -1787,6 +1787,7 @@ class Fighter {
       this.knock && this.knock.multiplyScalar(0.6);
     }
   }
+  isArmored() { return !!(this.boss || this.keeper || this.elite || (this.size || 1) >= 1.3 || ['brute', 'yeti', 'horror', 'guardian'].includes(this.mech)); }
   takeHit(att, a, hitPos, isDot = false) {
     let tx = att.pos.x - this.pos.x, tz = att.pos.z - this.pos.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
     const fw = this.forward();
@@ -1803,9 +1804,11 @@ class Fighter {
     if (att === P && P.relics.has('thorn_crown') && a.raw === undefined) dmg *= 1.35;
     // enemy guard: hits do little until you counter, parry, dodge-read or break their guard
     let tag = null, dizzyNext = false;
+    // super armor: bosses, keepers, elites and big enemies can't be interrupted mid-attack; the answer is to dodge
+    const armorNow = att === P && !isDot && !a.throw && this.state === S.ATTACK && this.isArmored() && !(this.openT > 0) && (this.windup > 0 || this.sf < (this.atkData.startup || 0) + (this.atkData.active || 6));
     if (att === P && this.maxPoise && !isDot && !blocked && !a.noProc) {
       const open = this.openT > 0 || this.state === S.DIZZY;
-      const counter = !open && this.state === S.ATTACK && (this.windup > 0 || this.sf < this.atkData.startup);
+      const counter = !open && !armorNow && this.state === S.ATTACK && (this.windup > 0 || this.sf < this.atkData.startup);
       const combo = !open && !counter && this.comboT > 0 && (this.state === S.HITSTUN || this.state === S.DOWN);
       if (this.state === S.DIZZY && (a.dmg >= 12 || a.throw)) { dmg *= game.mod === 'ironskin' ? 3 : 2.6; tag = 'finisher'; }
       else if (open) { dmg *= a.dodgeAtk ? 3.2 : 2.4; tag = 'open'; }
@@ -1848,7 +1851,8 @@ class Fighter {
     // hitstop by weight (fighting-game style): guard taps barely pause, clean reads freeze hard
     const hs = blocked ? 3 : tag === 'guard' ? 2 : tag === 'finisher' ? 12 : tag === 'open' ? 8 : tag === 'counter' ? 7 : heavy ? 5 : 3;
     // bosses shrug off two of every three light hits (no stagger)
-    const armored = this.invincible || (this.boss && !blocked && a.dmg < 12 && this.hp - dmg > 0 && tag !== 'open' && tag !== 'counter' && (++this.armorCount % 3 !== 0));
+    if (armorNow) { dizzyNext = false; if (this.poise < 1) this.poise = 1; if (!(this.armorPopT > 0)) { this.armorPopT = 0.9; hud.pop('ARMORED! DODGE'); sfx('block'); } }
+    const armored = this.invincible || armorNow || (this.boss && !blocked && a.dmg < 12 && this.hp - dmg > 0 && tag !== 'open' && tag !== 'counter' && (++this.armorCount % 3 !== 0));
     if (!isDot) { att.hitstop = Math.max(att.hitstop, hs); this.hitstop = armored ? 2 : hs; }
     if (armored) { /* flinch only */ }
     else if (blocked) {
