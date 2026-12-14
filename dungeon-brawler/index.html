@@ -150,10 +150,20 @@ function makeCarryClips(j) {
     o.d = d; j.clips['carry_' + g + '_' + nm] = o;
   }
 }
+const EMV = (clip, dmg, o = {}) => ({ ko: { clip: 'ko', knock: 5, launch: 2.5, speed: 1.2 }, clip, speed: 1.0, dmg, hitstun: 22, blockstun: 11, radius: 0.4, push: 2, next: {}, ...o });
+Object.assign(MOVES, {   // enemy moves cut from Mixamo zombie, mutant, melee and caster animations
+  z_attack: EMV('e_zattack', 11, { lunge: 1.0 }), z_punch: EMV('e_zpunch', 9), z_head: EMV('e_zhead', 12), z_kick: EMV('e_zkick', 10),
+  m_punch: EMV('e_mpunch', 14, { push: 3, knockback: 2 }), m_swipe: EMV('e_mswipe', 11, { radius: 0.5 }), m_jump: EMV('e_mjump', 15, { lunge: 5.5, lunge_from: 0, radius: 0.5, push: 3 }),
+  m_horiz: EMV('e_mhoriz', 13, { radius: 0.62, push: 2.6 }), m_down: EMV('e_mdown', 17, { radius: 0.5, push: 3, knockback: 2, lunge: 1.2 }), m_back: EMV('e_mback', 11, { radius: 0.5 }),
+  m_kick: EMV('e_mkick', 12, { radius: 0.34, push: 3 }), m_runjump: EMV('e_mrunjump', 14, { lunge: 6, lunge_from: 0, radius: 0.5, push: 3 }), stomp: EMV('e_stomp', 15, { radius: 0.55, push: 3.5, knockback: 2 }),
+  headbutt: EMV('e_headbutt', 12, { radius: 0.4 }), m_360: EMV('e_m360', 16, { radius: 0.62, push: 3.5, knockback: 3 }),
+  cast_fire: EMV('e_cast1', 9, { projectile: 'fire', radius: 0.3, push: 1 }), cast_ice: EMV('e_cast2', 8, { projectile: 'ice', radius: 0.3, push: 1 }),
+  cast_void: EMV('e_cast1', 12, { projectile: 'void', radius: 0.3, push: 1 }), shoot_arrow: EMV('e_arrow', 10, { projectile: 'arrow', radius: 0.3, push: 1 }),
+});
 function buildMoves() {
   for (const k in MOVES) {
     const m = MOVES[k]; if (!m.clip) continue;
-    const c = MOCAP.clips[m.clip];
+    const c = MOCAP.clips[m.clip]; if (!c) { delete MOVES[k]; continue; }
     const tot = Math.round((c.n - 1) * 2 / m.speed), imp = Math.round(c.impact * 2 / m.speed);
     m.startup = Math.max(2, imp - 2); m.active = 5; m.recovery = Math.max(4, tot - m.startup - m.active);
     m.limb = c.tip; m.cancel = [m.startup + m.active - 1, tot];
@@ -1218,6 +1228,10 @@ class Fighter {
   }
   // locomotion picks go through a short hysteresis so jittery speeds don't restart fades every frame
   loco(name, speed, fade = 0.22) {
+    if (this.gait) {   // zombies, mutants, orcs and dwarves have their own idle, walk and run loops
+      const G = { idle: 'idle', run: 'run', jog: 'run', stalk: 'walk', walk_fwd: 'walk', circle_l: 'walk', circle_r: 'walk' }[name], gn = G && this.gait + '_' + G, gc = gn && MOCAP.clips[gn], oc = MOCAP.clips[name];
+      if (gc) { if (G !== 'idle' && oc && oc.vel && gc.vel) speed *= clamp(Math.hypot(oc.vel[0], oc.vel[1]) / (Math.hypot(gc.vel[0], gc.vel[1]) || 1), 0.3, 3); name = gn; }
+    }
     if (this.held && MOCAP.clips['carry_' + CARRY_GROUP[this.held.kind] + '_' + name]) name = 'carry_' + CARRY_GROUP[this.held.kind] + '_' + name;   // carrying something: arms hold it, in a stance that suits the object
     if (name === this.anim.name) { this.locoCand = null; this.play(name, speed, fade); return; }
     if (this.locoCand !== name) { this.locoCand = name; this.locoN = 0; }
@@ -1614,7 +1628,7 @@ class Fighter {
     if (a.projectile === 'item' && f === a.startup) { throwHeld(this); }
     else if (a.projectile && f === a.startup && game.player) {
       const hand = this.tipWorld(a.limb || 'hd_r', new THREE.Vector3()), tgt = game.player.pos.clone().setY(1.2);
-      if (a.projectile === 'star') spawnShuriken(this, hand, tgt);
+      if (a.projectile === 'star' || BOLTS[a.projectile]) spawnShuriken(this, hand, tgt, a.projectile);
       else { const lead = game.player.pos.clone(); spawnBomb(this, hand, lead.setY(0.18)); }
     }
     if (this === game.player && (this.buffered === 'PK' || this.buffered === 'KG') && !a.special && !a.throw && a.cancel && f >= a.cancel[0] && f <= a.cancel[1]) {
@@ -1836,6 +1850,10 @@ class Fighter {
       if (this.anim && !a.cine) this.play('hit', clamp(this.clipDur('hit') * 60 / this.stun, 0.6, 2.2), 0.08, true);
     }
     this.hp = Math.max(0, this.hp - dmg);
+    if (!isDot && this === game.player && !blocked && dmg > 0 && att.team === 1) {   // some enemies leave a lingering effect
+      if (att.dotHit) { const d = att.dotHit; for (let i = 1; i <= 3; i++) setTimeout(() => applyDot(this, att, d.dmg + game.floor * 0.6, d.col), 600 * i); hud.pop(d.label); }
+      if (att.slowHit) { this.slowT = Math.max(this.slowT || 0, 2.2); hud.pop('CHILLED'); }
+    }
     hud.num(hitPos, dmg, crit ? '#ffd23a' : blocked ? '#9fd8ff' : tag === 'guard' ? '#8a8a8a' : tag === 'finisher' ? '#ff4a3a' : tag ? '#ffb43a' : this === game.player ? '#ff6a6a' : '#ffffff', crit || tag === 'finisher');
     if (!isDot) sfx(blocked ? 'block' : tag === 'guard' ? 'guard' : tag === 'finisher' ? 'finisher' : heavy || tag ? 'heavy' : 'hit');
     if (tag === 'finisher') { hud.pop('FINISHER!'); addStyle(220); game.slowmo = Math.max(game.slowmo || 0, 0.8); cam.shake = 0.6; ringFx(this.pos, 0xff4a3a, 2.5); }
@@ -1903,7 +1921,10 @@ class Fighter {
           m.vel.y = 4;
         }
       }
-      game.onDied(this, k);
+      if (this.rise && !this.risen && !this.boss) {   // zombies get back up once
+        this.risen = true;
+        setTimeout(() => { if (this.removed || this.corpse || this.state !== S.KO) return; this.revive(); this.hp = this.maxHp * 0.45; this.armorCount = 0; hud.pop('RISES AGAIN!'); ringFx(this.pos, 0x7aff6a, 2); sfx('boss', 0.4); }, 1500);
+      } else game.onDied(this, k);
     }
   }
   revive() {
@@ -2229,7 +2250,7 @@ class Enemy extends Fighter {
         // spotted you: stop, square up, guard up, then come for you
         this.aggro = true; this.target = p; this.showAlert(); sfx('alert', 0.6);
         if (this.boss) { hud.bossIntro = { t: 2.6, name: this.name, title: this.title }; game.bossFight = this; game.slowmo = Math.max(game.slowmo || 0, 0.4); sfx('boss'); }
-        if (this.mech && ROLES[this.mech] && !game.seenMechs.has(this.mech)) { game.seenMechs.add(this.mech); hud.card = { t: 6, title: 'NEW ENEMY', mech: this.mech }; }
+        const rk = this.roleKey || this.mech; if (rk && ROLES[rk] && !game.seenMechs.has(rk)) { game.seenMechs.add(rk); hud.card = { t: 6, title: 'NEW ENEMY', mech: rk }; }
         this.setMode('notice', Math.round(this.temper.notice * 60));
       } else return;
     }
@@ -2260,7 +2281,7 @@ class Enemy extends Fighter {
         }
         return;
       }
-      if (this.rangedT <= 0 && this.state === S.FREE && dist < 11) { this.startAttack(this.ranged === 'star' ? 'shuriken' : 'bomb_lob'); this.rangedT = rnd(2.2, 3.4); if (Math.random() < 0.3) this.strafeSign *= -1; }
+      if (this.rangedT <= 0 && this.state === S.FREE && dist < 11) { this.startAttack({ star: 'shuriken', bomb: 'bomb_lob', fire: 'cast_fire', ice: 'cast_ice', void: 'cast_void', arrow: 'shoot_arrow' }[this.ranged] || 'bomb_lob'); this.rangedT = rnd(2.2, 3.4); if (Math.random() < 0.3) this.strafeSign *= -1; }
       return;
     }
     switch (this.aiMode) {
@@ -2365,6 +2386,14 @@ class Enemy extends Fighter {
   }
   mechTick() {
     const p = game.player, dist = p ? Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) : 99;
+    if (this.regen && this.state !== S.KO && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * this.regen * FIXED);
+    if (this.blink && p && this.aggro && this.state === S.FREE) {
+      this.blinkCd = (this.blinkCd ?? rnd(2, 3.5)) - FIXED;
+      if (this.blinkCd <= 0 && dist > 3 && dist < 10) {
+        this.blinkCd = rnd(4, 6); const fw = p.forward(), nx = p.pos.x - fw.x * 1.5, nz = p.pos.z - fw.z * 1.5;
+        if (!solidAt(nx, 1, nz)) { ringFx(this.pos, 0xc060ff, 1.6); this.pos.set(nx, 0, nz); this.rotY = this.prevRot = yawOf(p.pos.x - nx, p.pos.z - nz); ringFx(this.pos, 0xc060ff, 1.6); sfx('dodge', 0.7); }
+      }
+    }
     if (this.ghostMats) { const op = this.intangible() ? 0.28 : 1; for (const m of this.ghostMats) m.opacity = lerp(m.opacity, op, 0.2); }
     // Mirror Monk: blue counter stance every few seconds
     if (this.mech === 'counter') {
@@ -2937,8 +2966,21 @@ const MODS = {
 // ------------------------------------------------------------ projectiles: shuriken and bombs
 const projectiles = [];
 const starGeo = (() => { const g = new THREE.ConeGeometry(0.07, 0.3, 4); return g; })();
-function spawnShuriken(owner, from, target) {
-  const g = new THREE.Group();
+const BOLTS = {
+  fire: { col: 0xff6a1a, fx: 'burn', dm: 0.9, sp: 9 }, ice: { col: 0x8fe8ff, fx: 'slow', dm: 0.8, sp: 9 },
+  void: { col: 0xc060ff, fx: null, dm: 1.5, sp: 8 }, arrow: { col: 0xc8a070, fx: null, dm: 1.25, sp: 15 },
+};
+function spawnShuriken(owner, from, target, kind) {
+  const g = new THREE.Group(), B = BOLTS[kind];
+  if (B) {
+    if (kind === 'arrow') { const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.7, 5), new THREE.MeshBasicMaterial({ color: B.col })); g.add(sh); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 5), new THREE.MeshBasicMaterial({ color: 0xdddddd })); tip.position.y = 0.38; g.add(tip); }
+    else { g.add(new THREE.Mesh(sphGeo(0.14), new THREE.MeshBasicMaterial({ color: B.col }))); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: tellTex('#' + B.col.toString(16).padStart(6, '0')), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); gl.scale.set(0.9, 0.9, 1); g.add(gl); }
+    g.position.copy(from); scene.add(g);
+    const dir = target.clone().sub(from); dir.y = 0; dir.normalize();
+    if (kind === 'arrow') g.rotation.set(Math.PI / 2, 0, 0), g.lookAt(from.clone().add(dir)), g.rotateX(Math.PI / 2);
+    projectiles.push({ type: 'star', kind, fx: B.fx, m: g, pos: from.clone(), vel: dir.multiplyScalar(B.sp), owner, dmg: (6 + game.floor * 1.5) * B.dm, life: 3, noSpin: true });
+    sfx('whoosh', 0.8); return;
+  }
   for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(starGeo, toon(0xb8c0c8)); c.rotation.z = i * Math.PI / 2; c.position.set(Math.sin(i * Math.PI / 2) * 0.1, Math.cos(i * Math.PI / 2) * 0.1, 0); g.add(c); }
   g.rotation.x = Math.PI / 2; g.position.copy(from); scene.add(g);
   const dir = target.clone().sub(from); dir.y = 0; dir.normalize();
@@ -2972,7 +3014,7 @@ function updateProjectiles(dt) {
     const q = projectiles[i]; q.life -= dt;
     let dead = q.life <= 0;
     if (q.type === 'star') {
-      q.pos.addScaledVector(q.vel, dt); q.m.position.copy(q.pos); q.m.rotation.z += dt * 25;
+      q.pos.addScaledVector(q.vel, dt); q.m.position.copy(q.pos); if (!q.noSpin) q.m.rotation.z += dt * 25;
       if (solidAt(q.pos.x, q.pos.y, q.pos.z)) dead = true;
       for (const f of fighters) {
         if (dead || f.team === q.owner.team || f.state === S.KO) continue;
@@ -2983,6 +3025,9 @@ function updateProjectiles(dt) {
           }
           if (f.invuln) continue;
           f.takeHit(q.owner, { raw: q.dmg, dmg: q.dmg, hitstun: 14, blockstun: 8, push: 1.2, noProc: true, ko: { clip: 'ko', knock: 4, launch: 2, speed: 1.2 } }, q.pos.clone());
+          if (f === p && q.fx === 'burn') for (let i = 1; i <= 3; i++) setTimeout(() => applyDot(f, q.owner, 2 + game.floor * 0.7, '#ff9a3a'), 600 * i);
+          if (f === p && q.fx === 'slow') f.slowT = Math.max(f.slowT || 0, 2.4);
+          if (f === p && q.fx) hud.pop(q.fx === 'burn' ? 'BURNING' : 'CHILLED');
           dead = true;
         }
       }
@@ -4140,6 +4185,7 @@ const PALETTES = [
   { top: 0x262626, pants: 0x262626, band: 0xb31a99, hair: 0xccb34d },
 ];
 const NAMES = ['Brawler', 'Thug', 'Monk', 'Bruiser', 'Duelist', 'Kickboxer'];
+const HPM = 1.9, DMGM = 1.4;   // enemy health and damage scale, so even early fights take a few rounds and punish a missed dodge
 const ENEMY_MOVES = {
   Brawler: { P: 'e_jab', K: 'e_front_kick' }, Thug: { P: 'e_haymaker', K: 'e_front_kick' }, Bruiser: { P: 'e_haymaker', K: 'e_jab' },
   Monk: { P: 'e_lunge', K: 'e_side_kick' }, Duelist: { P: 'e_lunge', K: 'e_high_kick' }, Kickboxer: { P: 'e_jab', K: 'e_high_kick' },
@@ -4169,6 +4215,52 @@ const ROLES = {
   doppel: { name: 'Doppelganger', hint: 'Copies whatever move you just used, a beat later. Block what you just did.', short: 'expect your own move', moves: { P: 'e_jab', K: 'e_front_kick' }, hp: 1.0, poise: 1.0, top: 0x111111, band: 0xff3a3a },
   splitter: { name: 'Splitter', hint: 'Splits in two if a punch finishes it. Finish it with a kick or a throw.', short: 'finish with a kick', slime: true },
 };
+Object.assign(ROLES, {
+  // Stone Keep
+  halberd: { theme: 0, name: 'Halberdier', hint: 'Huge overhead chops with long reach. Sidestep the chop, then close in.', short: 'sidestep, then close in', moves: { P: 'm_down', K: 'm_kick' }, hp: 1.2, poise: 1.3, top: 0x7a8088, pants: 0x3a3a44, band: 0x3a3a44, look: 'helm', accent: 0x8a9098, reach: 1.9 },
+  archer: { theme: 0, name: 'Castle Archer', hint: 'Shoots arrows from range. Tap Block as one arrives to bat it back.', short: 'parry the arrows back', moves: { P: 'e_jab', K: 'e_front_kick' }, hp: 0.75, poise: 0.6, top: 0x4a6a3a, pants: 0x3a3022, band: 0x6a4a22, ranged: 'arrow', look: 'hood', accent: 0x3a5a2a },
+  knight: { theme: 0, name: 'Black Knight', hint: 'Shielded and armoured, with a wide sweep. Throw him or get around the side.', short: 'throw / flank', base: 'shield', shield: true, moves: { P: 'm_horiz', K: 'm_kick' }, hp: 1.5, poise: 1.9, top: 0x20202a, pants: 0x15151c, band: 0x8a1a1a, look: 'helm', accent: 0x2a2a34, plume: 0x8a1a1a, size: 1.08 },
+  // Mossy Crypt
+  zombie: { theme: 1, name: 'Zombie', hint: 'Slow and tough, and he rises once more after you drop him. Finish him for good.', short: 'he rises again', gait: 'z', speed: 0.6, moves: { P: 'z_attack', K: 'z_punch' }, hp: 1.5, poise: 1.6, skin: 0x7f9a6a, top: 0x5a5a48, pants: 0x3a3a30, band: 0x3a2a20, rise: true },
+  skeleton: { theme: 1, name: 'Skeleton', hint: 'Fast and brittle. A strong combo scatters him.', short: 'combo him down', speed: 1.3, moves: { P: 'z_punch', K: 'm_back' }, hp: 0.7, poise: 0.7, skin: 0xe8e2cc, top: 0xd8d2bc, pants: 0xc8c2ac, band: 0x555555, look: 'bones' },
+  ghoul: { theme: 1, name: 'Ghoul', hint: 'Pounces from a distance and his claws poison. Dodge the leap, then hit back.', short: 'dodge the pounce', gait: 'm', speed: 1.15, moves: { P: 'm_runjump', K: 'm_jump' }, reach: 3.2, hp: 1.0, poise: 1.0, skin: 0x6a8a5a, top: 0x3a4a30, pants: 0x2a3224, band: 0x7aff6a, dotHit: { dmg: 2.5, col: '#7aff6a', label: 'POISONED' } },
+  // Lava Forge
+  imp: { theme: 2, name: 'Fire Imp', hint: 'Hurls fireballs that set you burning. Block the bolt or bat it back.', short: 'bat the fireballs back', size: 0.8, speed: 1.35, ranged: 'fire', moves: { P: 'e_jab', K: 'e_front_kick' }, hp: 0.6, poise: 0.6, skin: 0xc03a2a, top: 0x7a1a14, pants: 0x4a1010, band: 0xffb020, look: 'horns', accent: 0x2a0a0a },
+  brute: { theme: 2, name: 'Magma Brute', hint: 'Huge and slow, and he blows up when he drops. Back off after the finish.', short: 'back off at the kill', size: 1.32, gait: 'm', speed: 0.65, moves: { P: 'm_punch', K: 'stomp' }, hp: 2.0, poise: 2.2, volatile: true, skin: 0xb86a4a, top: 0x3a1a14, pants: 0x2a1a14, band: 0xff6a1a, look: 'spikes', accent: 0x2a2a2a },
+  dasher: { theme: 2, name: 'Ember Charger', hint: 'Charges in a blaze and the burn lingers. Sidestep the charge.', short: 'sidestep the charge', base: 'bull', speed: 1.1, moves: { P: 'e_haymaker', K: 'm_back' }, hp: 1.1, poise: 1.2, skin: 0xc07a50, top: 0xff5a1a, pants: 0x4a1a10, band: 0xffd23a, look: 'flame', dotHit: { dmg: 3, col: '#ff9a3a', label: 'BURNING' } },
+  // Frozen Caverns
+  wraith: { theme: 3, name: 'Frost Wraith', hint: 'Only solid while he strikes, and his touch chills you. Hit him as he attacks.', short: 'hit him as he strikes', base: 'phantom', moves: { P: 'm_swipe', K: 'e_high_kick' }, hp: 0.95, poise: 0.8, top: 0xbfe4ff, pants: 0x8fb8e0, skin: 0xd0ecff, band: 0xffffff, slowHit: true },
+  yeti: { theme: 3, name: 'Yeti', hint: 'Crushing blows in a rampage, then he gasps for air. Punish the pause.', short: 'punish the pause', base: 'berserker', size: 1.35, gait: 'm', speed: 0.85, moves: { P: 'm_punch', K: 'm_360' }, hp: 1.9, poise: 2.1, skin: 0xeaf2f8, top: 0xdfe8f0, pants: 0xc8d4e0, band: 0x88aacc, look: 'spikes', accent: 0xaee8ff },
+  mage: { theme: 3, name: 'Frost Mage', hint: 'Fires ice shards that slow you. Bat them back.', short: 'bat the shards back', ranged: 'ice', moves: { P: 'e_jab', K: 'e_front_kick' }, hp: 0.7, poise: 0.6, top: 0x2a5a9a, pants: 0x1a3a6a, band: 0xaee8ff, look: 'hood', accent: 0x2a5a9a },
+  // Golden Temple
+  mummy: { theme: 4, name: 'Mummy', hint: 'Shambles in and curses: his touch drains you over time.', short: 'kill him fast', gait: 'z', speed: 0.7, moves: { P: 'z_attack', K: 'z_kick' }, hp: 1.3, poise: 1.4, skin: 0xd8c8a0, top: 0xd8c8a0, pants: 0xcdbd95, band: 0xb8a070, look: 'wraps', dotHit: { dmg: 2.5, col: '#d8b050', label: 'CURSED' } },
+  guardian: { theme: 4, name: 'Gilded Guardian', hint: 'A gilded statue come alive: fists glance off. Kick him or throw him.', short: 'kicks and throws only', base: 'ironhide', size: 1.2, gait: 'm', speed: 0.8, moves: { P: 'm_down', K: 'stomp' }, hp: 1.6, poise: 2.0, skin: 0xe0b840, top: 0xc89a2a, pants: 0xa07820, band: 0x3a2a10, look: 'helm', accent: 0xe0b840, plume: 0x2a6ac0 },
+  scarab: { theme: 4, name: 'Desert Blade', hint: 'Fast, and pounces in with a slash. Dodge sideways.', short: 'dodge sideways', speed: 1.35, moves: { P: 'm_runjump', K: 'm_jump' }, reach: 3, hp: 0.8, poise: 0.7, top: 0xb09050, pants: 0x7a6030, band: 0x2a6a8a, look: 'hood', accent: 0xc8b070 },
+  // Void Sanctum
+  voidling: { theme: 5, name: 'Voidling', hint: 'Blinks behind you without warning. Keep turning to face him.', short: 'watch your back', blink: true, speed: 1.1, moves: { P: 'm_swipe', K: 'headbutt' }, hp: 0.9, poise: 0.8, skin: 0x6a4a9a, top: 0x2a1a4a, pants: 0x1a1030, band: 0xd06aff, look: 'horns', accent: 0x8a4ad0 },
+  cultist: { theme: 5, name: 'Void Cultist', hint: 'Hurls void bolts that hit hard. Bat them back.', short: 'bat the bolts back', ranged: 'void', moves: { P: 'e_jab', K: 'e_front_kick' }, hp: 0.8, poise: 0.7, top: 0x3a1a6a, pants: 0x1a1030, band: 0xd06aff, look: 'hood', accent: 0x3a1a6a },
+  horror: { theme: 5, name: 'Eldritch Horror', hint: 'Towering, and he regenerates. Burst him down before he heals.', short: 'burst him down', size: 1.45, gait: 'm', speed: 0.7, moves: { P: 'm_down', K: 'm_360' }, hp: 2.3, poise: 2.4, regen: 0.02, skin: 0x5a3a7a, top: 0x2a1a3a, pants: 0x1a1030, band: 0xd06aff, look: 'spikes', accent: 0x8a4ad0 },
+});
+// each floor theme has its own cast: three new types plus three older ones
+const THEME_CAST = [
+  [['halberd', 'archer', 'knight'], ['shield', 'ninja', 'bomber']],
+  [['zombie', 'skeleton', 'ghoul'], ['porcupine', 'phantom', 'splitter']],
+  [['imp', 'brute', 'dasher'], ['bomber', 'berserker', 'bull']],
+  [['wraith', 'yeti', 'mage'], ['counter', 'ironhide', 'shaman']],
+  [['mummy', 'guardian', 'scarab'], ['counter', 'ironhide', 'ninja']],
+  [['voidling', 'cultist', 'horror'], ['phantom', 'doppel', 'shaman']],
+];
+function decorate(e, look, R) {
+  const H = e.head, C = e.chest; if (!H || !C) return;
+  const col = R.accent || 0xcccccc;
+  if (look === 'helm') { addMesh(H, sphGeo(0.125), col, [0, 0.13, 0], [1.05, 0.8, 1.1]); addMesh(H, new THREE.ConeGeometry(0.03, 0.16, 5), R.plume || 0xc02020, [0, 0.27, -0.02], null, 0.005); }
+  else if (look === 'hood') { addMesh(H, new THREE.ConeGeometry(0.15, 0.3, 10), col, [0, 0.2, -0.02], null, 0.008); addMesh(H, sphGeo(0.125), col, [0, 0.11, -0.03], [1.05, 1.0, 1.0]); }
+  else if (look === 'horns') for (const sd of [-1, 1]) { const h = addMesh(H, new THREE.ConeGeometry(0.035, 0.17, 6), col, [sd * 0.09, 0.22, 0], null, 0.005); h.rotation.z = -sd * 0.5; }
+  else if (look === 'bones') for (let k = 0; k < 3; k++) addMesh(C, sphGeo(0.5), 0xefe9d4, [0, 0.12 - k * 0.07, 0.1], [0.36, 0.025, 0.14], 0);
+  else if (look === 'flame') { const f = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 8), new THREE.MeshBasicMaterial({ color: 0xff7a1a })); f.position.set(0, 0.32, 0); H.add(f); e.flame = f; }
+  else if (look === 'spikes') for (let k = 0; k < 6; k++) { const c = addMesh(C, new THREE.ConeGeometry(0.04, 0.2, 5), col, [-0.2 + (k % 3) * 0.2, 0.05 + Math.floor(k / 3) * 0.1, -0.15], null, 0.006); c.rotation.x = -Math.PI / 2.4; }
+  else if (look === 'wraps') for (let k = 0; k < 3; k++) addMesh(C, sphGeo(0.5), 0xb8a070, [0, 0.14 - k * 0.07, 0.02], [0.5, 0.03, 0.3], 0);
+}
 const META_KEY = 'dungeonBrawlerMeta';
 const meta = (() => { try { return JSON.parse(localStorage.getItem(META_KEY)) || null; } catch (e) { return null; } })() || { shards: 0, up: { hp: 0, atk: 0, tech: 0, relic: 0 } };
 const saveMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {} };
@@ -4217,7 +4309,7 @@ const game = {
     const f = this.floor, B = BOSSES[(f - 1) % BOSSES.length], tier = Math.floor((f - 1) / BOSSES.length);
     const colors = { skin: new THREE.Color().setHSL(0.07, 0.45, 0.42).getHex(), top: B.top, pants: 0x161616, wrap: 0x222222, hair: 0x0a0a0a, band: B.band, shoe: 0x111111 };
     const e = new Enemy({ name: B.name + (tier ? ' ' + 'I'.repeat(tier + 1) : ''), title: B.title, temperOf: B.base, boss: true, size: 1.28, radius: 0.4, hurtR: 0.54, hurtH: 2.3,
-      colors, maxHp: (45 + 12 * f) * 4.2, atk: (8 + f) * 1.35, def: (9 + 0.6 * f) * 1.3, xpValue: (10 + 4 * f) * 6, blockSkill: 0.45, comboChance: 0.6, attackRange: 1.55 });
+      colors, maxHp: (45 + 12 * f) * 4.2 * 1.5, atk: (8 + f) * 1.35 * 1.3, def: (9 + 0.6 * f) * 1.3, xpValue: (10 + 4 * f) * 6, blockSkill: 0.45, comboChance: 0.6, attackRange: 1.55 });
     e.bossMoves = B.moves; e.aggroRange = 7.5;
     e.place(cellPos(...roomCenter(r))); e.rotY = e.prevRot = Math.random() * 6.28;
     this.bossAlive = true;
@@ -4235,24 +4327,26 @@ const game = {
     let e;
     if (role === undefined) role = this.mechPool && this.mechPool.length ? this.mechPool.pop() : null;
     if (role === 'splitter') {
-      e = new Slime({ name: 'Splitter', size: 1.3, hurtR: 0.7, hurtH: 1.4, radius: 0.42, maxHp: 34 + 10 * f, atk: 8 + f, def: 7 + 0.5 * f, xpValue: 12 + 4 * f, colors: { body: 0xd9c23a } });
+      e = new Slime({ name: 'Splitter', size: 1.3, hurtR: 0.7, hurtH: 1.4, radius: 0.42, maxHp: (34 + 10 * f) * HPM, atk: (8 + f) * DMGM, def: 7 + 0.5 * f, xpValue: 12 + 4 * f, colors: { body: 0xd9c23a } });
       e.mech = 'splitter';
     } else if (role) {
-      const R = ROLES[role];
+      const R = ROLES[role], b = R.base || role, sz = R.size || 1, sp = R.speed || 1;
       const colors = { skin: R.skin || new THREE.Color().setHSL(0.07, rnd(0.3, 0.55), rnd(0.3, 0.72)).getHex(), wrap: 0xf2f2e6, shoe: 0x2e2018, top: R.top, pants: R.pants || 0x2a2a30, band: R.band || 0xaaaaaa, hair: 0x111111 };
-      if (role === 'doppel' && this.player) Object.assign(colors, this.player.colors, { skin: 0x2a2a2a, hair: 0x000000 });
-      e = new Enemy({ name: R.name, moveset: R.moves, colors, maxHp: (45 + 12 * f) * R.hp, atk: (8 + f) * 1.35, def: 9 + 0.6 * f, xpValue: 14 + 5 * f, blockSkill: role === 'shield' || role === 'counter' || role === 'doppel' ? 0.1 : 0.25, poise: (22 + f * 4) * R.poise });
-      e.ranged = R.ranged || null; e.shield = !!R.shield; e.mech = role;
-      if (role === 'shaman') e.ranged = 'heal';
-      if (role === 'porcupine' && e.chest) for (let k = 0; k < 9; k++) { const c = addMesh(e.chest, new THREE.ConeGeometry(0.035, 0.18, 5), 0xe0e0e0, [-0.18 + (k % 3) * 0.18, 0.02 + Math.floor(k / 3) * 0.1, 0.16], null, 0.006); c.rotation.x = Math.PI / 2.3; }
-      if (role === 'phantom') e.ghostify();
+      if (b === 'doppel' && this.player) Object.assign(colors, this.player.colors, { skin: 0x2a2a2a, hair: 0x000000 });
+      e = new Enemy({ name: R.name, moveset: R.moves, colors, size: sz, hurtR: 0.42 * sz, hurtH: 1.8 * sz, radius: 0.32 * sz, walkSpeed: 0.75 * sp, runSpeed: 3.4 * sp, attackRange: R.reach, maxHp: (45 + 12 * f) * R.hp * HPM, atk: (8 + f) * 1.35 * DMGM, def: 9 + 0.6 * f, xpValue: 14 + 5 * f, blockSkill: b === 'shield' || b === 'counter' || b === 'doppel' ? 0.1 : 0.25, poise: (22 + f * 4) * R.poise });
+      e.ranged = R.ranged || null; e.shield = !!R.shield; e.mech = b; e.roleKey = role;
+      Object.assign(e, { volatile: R.volatile, rise: R.rise, dotHit: R.dotHit, slowHit: R.slowHit, regen: R.regen, blink: R.blink, gait: R.gait });
+      if (R.look) decorate(e, R.look, R);
+      if (b === 'shaman') e.ranged = 'heal';
+      if (b === 'porcupine' && e.chest) for (let k = 0; k < 9; k++) { const c = addMesh(e.chest, new THREE.ConeGeometry(0.035, 0.18, 5), 0xe0e0e0, [-0.18 + (k % 3) * 0.18, 0.02 + Math.floor(k / 3) * 0.1, 0.16], null, 0.006); c.rotation.x = Math.PI / 2.3; }
+      if (b === 'phantom') e.ghostify();
       if (e.shield && e.chest) { const sh = addMesh(e.chest, new THREE.CylinderGeometry(0.34, 0.34, 0.06, 16), 0x8a6a3a, [-0.12, 0.02, -0.3], null, 0.015); sh.rotation.x = Math.PI / 2; addMesh(sh, new THREE.CylinderGeometry(0.1, 0.1, 0.07, 10), 0xc9a23a, [0, 0.02, 0], null, 0); }
     }
-    else if (Math.random() < 0.4) e = new Slime({ maxHp: 26 + 8 * f, atk: 7 + f, def: 7 + 0.5 * f, xpValue: 6 + 3 * f });
+    else if (Math.random() < 0.4) e = new Slime({ maxHp: (26 + 8 * f) * HPM, atk: (7 + f) * DMGM, def: 7 + 0.5 * f, xpValue: 6 + 3 * f });
     else {
       const colors = Object.assign({ skin: new THREE.Color().setHSL(0.07, rnd(0.3, 0.55), rnd(0.3, 0.72)).getHex(), wrap: 0xf2f2e6, shoe: 0x2e2018 }, PALETTES[rint(0, PALETTES.length - 1)]);
       const nm = NAMES[rint(0, NAMES.length - 1)];
-      e = new Enemy({ name: nm, moveset: ENEMY_MOVES[nm], colors, maxHp: 45 + 12 * f, atk: (8 + f) * 1.35, def: 9 + 0.6 * f, xpValue: 10 + 4 * f, blockSkill: Math.min(0.6, 0.2 + 0.08 * f) });
+      e = new Enemy({ name: nm, moveset: ENEMY_MOVES[nm], colors, maxHp: (45 + 12 * f) * HPM, atk: (8 + f) * 1.35 * DMGM, def: 9 + 0.6 * f, xpValue: 10 + 4 * f, blockSkill: Math.min(0.6, 0.2 + 0.08 * f) });
     }
     e.place(this.roomSpot(r));
     e.rotY = e.prevRot = Math.random() * Math.PI * 2;
@@ -4269,7 +4363,10 @@ const game = {
     this.spikes = []; this.barrels = []; this.shrines = []; this.ambush = null; this.ambushRooms = []; this.darkRooms = new Set(); this.deal = null;
     this.floorT = 0;
     const mk = Object.keys(MODS); this.mod = this.floor >= 2 ? mk[rint(0, mk.length - 1)] : null;
-    const pool = Object.keys(ROLES).filter(k => this.floor >= 2 || !['bomber', 'doppel'].includes(k));
+    const cast = THEME_CAST[(this.floor - 1) % THEME_CAST.length];
+    const pool = [];
+    for (const k of cast[0]) for (let i = 0; i < 3; i++) pool.push(k);   // the theme's own enemies show up most
+    for (const k of cast[1]) if (this.floor >= 2 || !['bomber', 'doppel'].includes(k)) pool.push(k);
     for (let i = pool.length - 1; i > 0; i--) { const j = rint(0, i); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     this.mechPool = pool;
     pickups.length = 0; props.length = 0; explored.fill(0); if (this.player && this.player.held) discardHeld(this.player);
@@ -4379,6 +4476,7 @@ const game = {
       }, 2600);
     } else {
       this.kills++;
+      if (f.volatile) afterLanded(f, () => { gib(f); explode(f.pos.clone(), f, 2.6, 14 + this.floor * 3, false); });
       if (f.lastEnv) addStyle(250, 'ENVIRONMENT KILL!');
       if (this.mod === 'volatile') afterLanded(f, () => { gib(f); explode(f.pos.clone(), this.player, 2.4, 16 + this.floor * 3, false); });
       this.player.gainXp(f.xpValue); if (!hud.levelUp || hud.levelUp.t <= 0) hud.flash('+' + f.xpValue + ' XP');
