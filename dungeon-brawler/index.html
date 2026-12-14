@@ -33,7 +33,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <div id="intro">
   <div>
     <h1>Dungeon Brawler</h1>
-    <p>Fight your way down through the dungeon with fists and kicks. Chain combos, block, sidestep, grab items and level up.</p>
+    <p>Fight your way up through the dungeon with fists and kicks. Chain combos, block, sidestep, grab items and level up.</p>
     <p class="keys">Touch: joystick on the left, stick left/right turns, up runs, down backs off, drag the right side to tilt the view, buttons for punch, kick, block, jump, dodge and lock-on.<br>Keyboard: W/S forward and back, A/D turn (tap any direction to dodge), J guard, K punch, L kick, Space jump, Tab auto lock-on. Combos: J+K grab, J+L kick special, K+L punch special.<br>Enemies guard: yellow flash = tap Block right before the hit to PARRY, red flash = dodge through it. Parries, perfect dodges, counters and guard breaks open them up.<br>Mash P or K to chain left-right strikes, mix them for named combos (P P K, K P K...), Block + P throws. Jump then P or K for jumping attacks. Level up or find scrolls to learn new moves. GEAR (or I) shows your gear and moves.</p>
     <div id="dojo"></div>
     <button id="go" disabled>Loading…</button>
@@ -581,7 +581,7 @@ const _stTex = {};
 function stairsTex(open) {
   if (_stTex[open]) return _stTex[open];
   const lc = document.createElement('canvas'); lc.width = 512; lc.height = 96;
-  const lg = lc.getContext('2d'); const txt = open ? 'STAIRS DOWN' : 'SEALED: DEFEAT THE BOSS';
+  const lg = lc.getContext('2d'); const txt = open ? 'STAIRS UP' : 'SEALED: DEFEAT THE BOSS';
   lg.font = `bold ${open ? 60 : 40}px system-ui,sans-serif`; lg.textAlign = 'center'; lg.lineWidth = 12; lg.strokeStyle = '#000'; lg.fillStyle = open ? '#b8fbff' : '#ff9a8a';
   lg.strokeText(txt, 256, 66); lg.fillText(txt, 256, 66);
   return (_stTex[open] = new THREE.CanvasTexture(lc));
@@ -817,33 +817,33 @@ function buildLevel(floorNum) {
     label.scale.set(2.4, 0.45, 1); label.position.set(sp.x, 1.7, sp.z); level.add(label);
     return sp;
   }
-  // doorway in the wall: stone frame, steps dropping away into the dark, a portcullis until the boss falls
+  // doorway in the wall: stone frame, steps climbing toward a pale light, a portcullis until the boss falls
   const c = cellPos(D.x, D.y), dir = new THREE.Vector3(D.dx, 0, D.dy), perp = new THREE.Vector3(-D.dy, 0, D.dx);
   const mouth = c.clone().addScaledVector(dir, -CELL / 2), yaw = Math.atan2(D.dx, D.dy);
   const door = new THREE.Group(); door.position.copy(mouth); door.rotation.y = yaw; level.add(door);
   const frameCol = new THREE.Color(T.wallCol).multiplyScalar(0.75).getHex();
   for (const sx of [-1, 1]) addMesh(door, new THREE.BoxGeometry(0.34, 2.9, 0.42), frameCol, [sx * 0.95, 1.45, 0], null, 0.02);
   addMesh(door, new THREE.BoxGeometry(2.3, 0.4, 0.46), frameCol, [0, 2.95, 0], null, 0.02);
-  // steps going down: each lower and darker than the last, fading into a black back wall
+  // steps going up: each higher and brighter than the last, toward a bright back wall
   const steps = new THREE.Group(); door.add(steps);
   for (let k = 0; k < 6; k++) {
-    const shade = new THREE.Color(T.floorCol).multiplyScalar(0.7 * Math.pow(0.62, k));
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.32), new THREE.MeshBasicMaterial({ color: shade }));
-    m.position.set(0, 0.03 - k * 0.002, 0.18 + k * 0.3); steps.add(m);
-    const lip = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.02, 0.03), new THREE.MeshBasicMaterial({ color: shade.clone().multiplyScalar(1.6) }));
-    lip.position.set(0, 0.065, 0.03 + k * 0.3); steps.add(lip);
+    const shade = new THREE.Color(T.floorCol).multiplyScalar(0.8).lerp(new THREE.Color(0xfff2cc), k / 6 * 0.75);
+    const h = 0.2 * (k + 1);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, h, 0.3), new THREE.MeshBasicMaterial({ color: shade }));
+    m.position.set(0, h / 2, 0.2 + k * 0.3); steps.add(m);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.03, 0.04), new THREE.MeshBasicMaterial({ color: shade.clone().lerp(new THREE.Color(0xffffff), 0.5) }));
+    lip.position.set(0, h + 0.015, 0.05 + k * 0.3); steps.add(lip);
   }
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 2.8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 2.8), new THREE.MeshBasicMaterial({ color: 0xfff6dc }));
   back.position.set(0, 1.4, CELL - 0.05); back.rotation.y = Math.PI; door.add(back);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, 0.075, 1.2); door.add(shadow);
+  const beam = new THREE.PointLight(0xffe9b0, 1.6, 7, 1.6); beam.position.set(0, 2.2, 1.6); door.add(beam);
   // portcullis
   const bars = stairsPad = new THREE.Group(); door.add(bars);
   const barMat = new THREE.MeshBasicMaterial({ color: 0x8a2a20 });
   for (let k = 0; k < 7; k++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.75, 6), barMat); b.position.set(-0.78 + k * 0.26, 1.38, 0.05); bars.add(b); }
   for (const hy of [0.6, 1.6, 2.5]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.05, 0.05), barMat); b.position.set(0, hy, 0.05); bars.add(b); }
   bars.userData = { mat: barMat, open: false };
-  const glow = new THREE.PointLight(0xff4a3a, 1.4, 5, 1.8); glow.position.set(0, 1.6, -0.6); door.add(glow); bars.userData.glow = glow;
+  const glow = new THREE.PointLight(0xff4a3a, 0.9, 4, 1.8); glow.position.set(0, 1.6, -0.6); door.add(glow); bars.userData.glow = glow;
   const label = stairsLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: stairsTex(false), depthTest: true }));
   label.scale.set(2.4, 0.45, 1); label.position.set(0, 3.45, -0.2); door.add(label);
   world.doorSealed = true;
@@ -4198,9 +4198,9 @@ const hud = {
       g2.fillStyle = 'rgba(0,0,0,0.6)'; g2.fillRect(0, 0, W, H);
       const pw = Math.min(460, W - 40), ph = 170, x = W / 2 - pw / 2, y = H / 2 - ph / 2;
       this.panel(x, y, pw, ph, '#80f0ff');
-      this.text('STAIRS DOWN', W / 2, y + 30, 13, '#9fefff', 800, 'center');
-      this.text(`Go down to Floor ${game.floor + 1}?`, W / 2, y + 66, 22, '#ffffff', 900, 'center');
-      this.text("You can't come back up.", W / 2, y + 92, 14, '#bbbbbb', 600, 'center');
+      this.text('STAIRS UP', W / 2, y + 30, 13, '#9fefff', 800, 'center');
+      this.text(`Climb to Floor ${game.floor + 1}?`, W / 2, y + 66, 22, '#ffffff', 900, 'center');
+      this.text("You can't come back down.", W / 2, y + 92, 14, '#bbbbbb', 600, 'center');
       const bw = pw * 0.38, bh = 42, by = y + ph - bh - 16;
       this.dealBtns = [{ x: x + pw * 0.08, y: by, w: bw, h: bh, accept: true }, { x: x + pw * 0.54, y: by, w: bw, h: bh, accept: false }];
       for (const b of this.dealBtns) { g2.fillStyle = b.accept ? 'rgba(40,150,170,0.95)' : 'rgba(80,80,90,0.9)'; g2.fillRect(b.x, b.y, b.w, b.h); this.text(b.accept ? 'GO DOWN (Y)' : 'STAY (N)', b.x + b.w / 2, b.y + 27, 16, '#fff', 800, 'center'); }
@@ -4890,14 +4890,14 @@ const game = {
     const K = this.descendCine, p = this.player;
     K.t += dt;
     if (K.t < 1.9) {
-      // walk in, then sink as if taking the steps down (the floor hides the legs)
+      // walk in and climb the steps toward the light
       const to = K.to, dx = to.x - p.pos.x, dz = to.z - p.pos.z, d = Math.hypot(dx, dz);
-      p.cineHold = true; p.sinking = true;
+      p.cineHold = true;
       // walked by hand (no collision): the doorway alcove is narrower than the physics body, so letting the collision code push would stop the legs at an invisible wall
       p.vel.x = 0; p.vel.z = 0;
       if (d > 0.04) { p.rotY = p.prevRot = lerpAngle(p.rotY, yawOf(dx, dz), 0.25); const step = Math.min(d, 1.5 * dt); p.pos.x += dx / d * step; p.pos.z += dz / d * step; }
       const inDoor = K.door ? Math.max(0, (p.pos.clone().sub(K.mouth).dot(K.dir))) : 0;
-      p.pos.y = -Math.min(1.5, Math.max(0, inDoor - 0.35) * 0.55 + Math.max(0, K.t - 1.4) * 1.0);
+      p.pos.y = Math.min(1.25, Math.max(0, inDoor - 0.2) * 0.667);
       p.moveInput.set(0, 0, 0);
       p.loco(d > 0.06 ? 'walk_fwd' : 'idle', 1.1, 0.2);
     } else if (!K.built) { K.built = true; this.finishDescend(); K.fadeIn = 0; }
@@ -4939,7 +4939,7 @@ function frame(now) {
   hud.cineBars = lerp(hud.cineBars || 0, (game.cine && game.cine.phase !== 'hold') || game.bossCine || (game.descendCine && !game.descendCine.built) ? 1 : 0, 1 - Math.exp(-10 * realDt));
   if (game.descendCine) {
     const K = game.descendCine, a = K.built ? 1 - clamp(K.fadeIn / 0.7, 0, 1) : clamp((K.t - 1.1) / 0.8, 0, 1);
-    if (a > 0) { g2.fillStyle = `rgba(0,0,0,${a})`; g2.fillRect(0, 0, W, H); }
+    if (a > 0) { g2.fillStyle = `rgba(255,244,214,${a})`; g2.fillRect(0, 0, W, H); }
   }
   if (hud.cineBars > 0.01) {
     const bh = H * 0.11 * hud.cineBars; g2.fillStyle = '#000'; g2.fillRect(0, 0, W, bh); g2.fillRect(0, H - bh, W, bh);
