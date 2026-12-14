@@ -395,7 +395,7 @@ const SLIME_FACE = {
 const facePatch = (r, t0, t1) => new THREE.SphereGeometry(r, 18, 12, Math.PI * 1.2, Math.PI * 0.6, Math.PI * t0, Math.PI * (t1 - t0));
 
 // ------------------------------------------------------------ dungeon
-const CELL = 2, N = 33, SLOT = 11, WALL_H = 3.4;
+const CELL = 2, N = 39, SLOT = 13, WALL_H = 3.4;
 const world = { grid: new Uint8Array(N * N), pillars: [], rooms: [], start: 0, stairs: 0 };
 // minimap: nothing is known at first; cells near the player (in sight) and whole rooms you walk into fill in
 const explored = new Uint8Array(N * N);
@@ -421,8 +421,9 @@ function generate() {
   const g = world.grid; g.fill(0);
   const carve = (x, y) => { if (x > 0 && x < N - 1 && y > 0 && y < N - 1) g[y * N + x] = 1; };
   const rooms = [];
+  const bigSlot = rint(0, 8);   // one arena-sized room per floor, where a keeper can hold court
   for (let sy = 0; sy < 3; sy++) for (let sx = 0; sx < 3; sx++) {
-    const w = rint(4, 8), h = rint(4, 8);
+    const big = sy * 3 + sx === bigSlot, w = big ? rint(10, SLOT - 2) : rint(4, 8), h = big ? rint(10, SLOT - 2) : rint(4, 8);
     const x = sx * SLOT + 1 + rint(0, SLOT - 2 - w), y = sy * SLOT + 1 + rint(0, SLOT - 2 - h);
     rooms.push({ x, y, w, h });
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) g[yy * N + xx] = 1;
@@ -457,7 +458,8 @@ function generate() {
       }
     }
   }
-  const start = rint(0, 8), dist = { [start]: 0 }, q = [start];
+  let start = rint(0, 8); if (start === bigSlot) start = (start + 1 + rint(0, 6)) % 9;
+  const dist = { [start]: 0 }, q = [start];
   let far = start;
   while (q.length) {
     const c = q.shift();
@@ -4852,8 +4854,8 @@ class ModelBeast extends Beast {
   }
 }
 const CREATURE = {   // model, height in metres, and clip quirks
-  rat: { h: 0.55 }, frog: { h: 0.8 }, snake: { h: 0.7 }, spider: { h: 0.9 }, wasp: { h: 0.7, yaw: -Math.PI / 2 }, trex: { h: 3.0 }, raptor: { h: 1.5 }, trike: { h: 1.9 }, stego: { h: 2.0 }, para: { h: 2.2 }, apato: { h: 3.4 },
-  cow: { h: 1.5 }, horse: { h: 2.1 }, zebra: { h: 1.9 }, llama: { h: 1.6 }, pig: { h: 1.0 }, pug: { h: 0.8 }, sheep: { h: 1.2 }, bat: { h: 0.8 }, dragon: { h: 1.9 }, skeleton: { h: 1.85, yaw: Math.PI }, slime: { h: 0.9 }, robot: { h: 1.9, yaw: Math.PI }, knight: { h: 1.95, yaw: Math.PI },
+  rat: { h: 0.55, yaw: Math.PI }, frog: { h: 0.8, yaw: Math.PI }, snake: { h: 0.7, yaw: Math.PI }, spider: { h: 0.9 }, wasp: { h: 0.7, yaw: Math.PI / 2 }, trex: { h: 3.0, yaw: Math.PI }, raptor: { h: 1.5, yaw: Math.PI }, trike: { h: 1.9, yaw: Math.PI }, stego: { h: 2.0, yaw: Math.PI }, para: { h: 2.2, yaw: Math.PI }, apato: { h: 3.4, yaw: Math.PI },
+  cow: { h: 1.5, yaw: Math.PI }, horse: { h: 2.1, yaw: Math.PI }, zebra: { h: 1.9, yaw: Math.PI }, llama: { h: 1.6, yaw: Math.PI }, pig: { h: 1.0, yaw: Math.PI }, pug: { h: 0.8, yaw: Math.PI }, sheep: { h: 1.2, yaw: Math.PI }, bat: { h: 0.8, yaw: Math.PI }, dragon: { h: 1.9, yaw: Math.PI }, skeleton: { h: 1.85, yaw: Math.PI }, slime: { h: 0.9 }, robot: { h: 1.9, yaw: Math.PI }, knight: { h: 1.95, yaw: Math.PI },
 };
 const M_MOVES = {
   mb_bite: { startup: 14, active: 7, recovery: 24, dmg: 11, push: 3, lunge: 6, lunge_from: 14, lunge_to: 21 },
@@ -5115,7 +5117,8 @@ const game = {
     this.player.target = null;
     cam.snap();
     const kr = KEEPERS[(this.floor - 1) % 6], kcand = world.rooms.map((r, i) => i).filter(i => i !== world.start && i !== world.stairs);
-    const keeperRoom = kcand.length && MODELS.ready(ROLES[kr].model) ? kcand[rint(0, kcand.length - 1)] : -1;
+    kcand.sort((a, b) => world.rooms[b].w * world.rooms[b].h - world.rooms[a].w * world.rooms[a].h);   // keepers hold the biggest rooms
+    const keeperRoom = kcand.length && MODELS.ready(ROLES[kr].model) ? kcand[rint(0, Math.min(1, kcand.length - 1))] : -1;
     world.rooms.forEach((r, i) => {
       if (i === keeperRoom) {   // the keeper holds this room alone
         const ke = this.spawnEnemy(r, kr); if (ke) { ke.xpValue *= 6; ke.aggroRange = 8; ke.keeper = true; ke.title = ROLES[kr].title; ke.kidx = (this.floor - 1) % 6 + 1; ke.name = ROLES[kr].name; }
