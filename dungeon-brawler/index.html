@@ -3796,6 +3796,21 @@ const cam = {
 // ------------------------------------------------------------ cinematic throw: clinch, two knees, scoop and heave, victim flips through the air
 // all motion is CMU mocap: attacker 86_06 (clinch knees) + 02_06 (scoop and lift), victim 19_05 (resisting) + 26_10 (doubled over) + 90_12 (flip and fall)
 const CINE = { kneeSpeed: 1.25, heaveSpeed: 1.25, knees: [22.5, 86.75], scoopIdx: 19, releaseIdx: 50, vTakeoff: 10, vLand: 32.5, dist: 3.2 };
+// synced two-person Mixamo grapples: the attacker clip pa_<key> and the victim clip pv_<key> were exported on one stage, the victim follows its recorded track
+const PAIRS = {};   // filled from mocap.json by registerPairs()
+function registerPairs() {
+  const defs = {
+    shoulder: { name: 'SHOULDER THROW', land: 'SHOULDER THROWN!', hits: 1, dmg: 62 },
+    takedown: { name: 'DOUBLE LEG TAKEDOWN', land: 'TAKEN DOWN!', hits: 1, dmg: 55 },
+    takedown2: { name: 'LEG SWEEP TAKEDOWN', land: 'TAKEN DOWN!', hits: 1, dmg: 55 },
+    hellslam: { name: 'HELL SLAMMER', land: 'HELL SLAMMED!', hits: 2, dmg: 80 },
+    hostage: { name: 'HOSTAGE TAKEDOWN', land: 'RELEASED!', hits: 1, dmg: 50, behind: true },
+    assassin: { name: 'BRUTAL ASSASSINATION', land: 'ASSASSINATED!', hits: 2, dmg: 85, behind: true },
+    stealth: { name: 'STEALTH TAKEDOWN', land: 'SILENCED!', hits: 1, dmg: 70, behind: true },
+    release: { name: 'HOSTAGE RELEASE', land: 'DISCARDED!', hits: 1, dmg: 50, behind: true }
+  };
+  for (const k in defs) if (MOCAP.clips['pa_' + k] && MOCAP.clips['pv_' + k]) { PAIRS[k] = defs[k]; THROW_NAMES[k] = defs[k].name; LAND[k] = ['ko', 999]; }
+}
 const THROW_NAMES = { heave: 'KNEE & HEAVE', smash: 'FACE PLANT', drag: 'ARM DRAG', spin: 'GIANT SWING', hurl: 'HURL', rsuplex: 'GERMAN SUPLEX', rchoke: 'SLEEPER HOLD' };
 const GRAB_MENU = [['P', 'heave'], ['K', 'spin'], ['G', 'drag'], ['P+K', 'smash']];
 function startCine(A, V) {
@@ -3822,6 +3837,7 @@ function beginThrow(C, kind) {
   if (kind === 'smash') { game.cine.phase = 'smash'; A.play('throw', 1.15, 0.12, true); V.play('v_struggle', 1, 0.12, true); }
   if (kind === 'hurl') { C.phase = 'heave'; A.play('cin_heave', CINE.heaveSpeed, 0.15, true); V.play('v_bent', 1, 0.15, true); }
   if (kind === 'rsuplex') { C.phase = 'heave'; A.play('cin_heave', CINE.heaveSpeed, 0.15, true); V.play('v_bent', 1, 0.15, true); }
+  if (PAIRS[kind]) { C.phase = 'drag'; C.pair = PAIRS[kind]; A.play('pa_' + kind, 1.0, 0.15, true); V.play('pv_' + kind, 1.0, 0.15, true); }
   if (kind === 'rchoke') { C.phase = 'drag'; A.play('cin_knees', 0.0001, 0.15, true); A.anim.t = 0.42; V.play('v_bent', 1, 0.15, true); }
   if (kind === 'spin') { game.cine.phase = 'spin'; A.play('cin_spin', 1.0, 0.15, true); V.play('v_bent', 1, 0.15, true); }
   hud.cineBars = hud.cineBars || 0; C.chosen = true;
@@ -3854,12 +3870,12 @@ function cineLand(C, skipped) {
   else if (lt === 999 && C.kind !== 'smash') V.anim.t = V.clipDur(lc) - 0.02;   // (the face plant keeps playing out, no snap to the ground)
   V.setState(S.FREE);
   tmpV.copy(V.pos); tmpV.y = 0.4;
-  const landDmg = { heave: 40, drag: 50, smash: C.wall ? 75 : 55, spin: 60, hurl: 55, rsuplex: 70, rchoke: 45 }[C.kind];
+  const landDmg = PAIRS[C.kind] ? PAIRS[C.kind].dmg : { heave: 40, drag: 50, smash: C.wall ? 75 : 55, spin: 60, hurl: 55, rsuplex: 70, rchoke: 45 }[C.kind];
   V.takeHit(A, { ...MOVES.throw, dmg: landDmg, cine: true, ko: { clip: 'ko', knock: 0, launch: 0, speed: 1, slow: true } }, tmpV.clone());
   if (C.slide) { V.knock.set(C.dir.x * C.slide, 0, C.dir.z * C.slide); V.koRM = false; }   // skid along the ground (and off the wall) after the swing
   cam.shake = Math.max(cam.shake, 0.7); ringFx(V.pos, 0xd8c08a, 2.4); sfx('heavy'); sfx('throw');
   tmpV.copy(V.pos); tmpV.y = 0.15; spark(tmpV, true, true);
-  addStyle(150); narr.thrown(C); hud.pop(C.kind === 'smash' && C.wall ? 'WALL SMASH!' : { heave: 'DEVASTATING!', drag: 'SLAMMED!', smash: 'FACE PLANT!', spin: 'SENT FLYING!', hurl: 'HURLED!', rsuplex: 'SUPLEXED!', rchoke: 'LIGHTS OUT!' }[C.kind]);
+  addStyle(150); narr.thrown(C); hud.pop(PAIRS[C.kind] ? PAIRS[C.kind].land : C.kind === 'smash' && C.wall ? 'WALL SMASH!' : { heave: 'DEVASTATING!', drag: 'SLAMMED!', smash: 'FACE PLANT!', spin: 'SENT FLYING!', hurl: 'HURLED!', rsuplex: 'SUPLEXED!', rchoke: 'LIGHTS OUT!' }[C.kind]);
   if (A.state === S.CINE) { A.setState(S.FREE); A.play('idle', 1, 0.3); }
   A.invuln = false;
 }
@@ -3874,7 +3890,7 @@ function cineStep(dt) {
   if (C.phase === 'hold' && C.skip) { C.skip = false; }
   if (C.skip && C.phase !== 'outro') {
     if (C.phase !== 'landed') {
-      const need = { heave: 0, drag: 2, smash: 1, spin: 0, hurl: 0, rsuplex: 0, rchoke: 2 }[C.kind]; while (C.hits < need) cineJolt(C, 7, null);
+      const need = (PAIRS[C.kind] ? PAIRS[C.kind].hits : { heave: 0, drag: 2, smash: 1, spin: 0, hurl: 0, rsuplex: 0, rchoke: 2 }[C.kind]); while (C.hits < need) cineJolt(C, 7, null);
       const fw = A.forward(); V.pos.set(A.pos.x + fw.x * CINE.dist, 0, A.pos.z + fw.z * CINE.dist); collideWorld(V.pos, V.radius); cineLand(C, true);
     }
     endCine(C); return;
@@ -3886,7 +3902,7 @@ function cineStep(dt) {
     const p = consume('punch'), k = consume('kick'), g = consume('block'), pk = consume('pk'), gr = consume('grab');
     const fwd = A.stick ? A.stick.y < -0.5 : false;
     let pick = null;   // the throw is random whatever you press; any button (or a short beat) releases it
-    if (p || k || g || pk || gr || C.t > 0.5) { const ks = (C.behind ? ['rsuplex', 'rchoke', 'hurl'] : ['heave', 'drag', 'smash', 'spin', 'hurl']).filter(x => x !== game.lastThrow); pick = ks[rint(0, ks.length - 1)]; game.lastThrow = pick; }
+    if (p || k || g || pk || gr || C.t > 0.5) { const ks = (C.behind ? ['rsuplex', 'rchoke', 'hurl'] : ['heave', 'drag', 'smash', 'spin', 'hurl']).concat(Object.keys(PAIRS).filter(k => !!PAIRS[k].behind === !!C.behind)).filter(x => x !== game.lastThrow); pick = ks[rint(0, ks.length - 1)]; game.lastThrow = pick; }
     if (pick) beginThrow(C, pick);
     return;
   }
@@ -4126,6 +4142,17 @@ function cineStepMore(C, dt, fw, ai) {
       C.line = true; A.play('clothesline', 1.25, 0.1, true); A.cineFace = 'attack';
       V.play('v_bent', 1, 0.1, true); C.hold = 0;
     }
+  } else if (PAIRS[C.kind]) {
+    const key = C.kind, Pc = MOCAP.clips['pa_' + key], P = Pc.partner, n = P.length / 3, fi = clamp(ai, 0, n - 1), i0 = Math.floor(fi), i1 = Math.min(n - 1, i0 + 1), w = fi - i0;
+    const lx = lerp(P[i0 * 3], P[i1 * 3], w), lz = lerp(P[i0 * 3 + 1], P[i1 * 3 + 1], w), ly = lerpAngle(P[i0 * 3 + 2], P[i1 * 3 + 2], w);
+    const c = Math.cos(C.rot0), sn = Math.sin(C.rot0), b = clamp(C.t / 0.3, 0, 1);
+    const px = C.o.x + lx * c + lz * sn, pz = C.o.z - lx * sn + lz * c;
+    if (!C.off) { const p0x = C.o.x + P[0] * c + P[1] * sn, p0z = C.o.z - P[0] * sn + P[1] * c; C.off = { x: C.v0.x - p0x, z: C.v0.z - p0z }; }
+    V.pos.set(px + C.off.x * (1 - b), 0, pz + C.off.z * (1 - b)); collideWorld(V.pos, V.radius);
+    V.rotY = V.prevRot = C.rot0 + ly;
+    const need = PAIRS[key].hits, at = (C.hits + 1) / (need + 1) * 0.8;
+    if (C.hits < need && ai > at * n) cineJolt(C, 6, C.hits === need - 1 ? PAIRS[key].land.replace('!', '') + '!' : 'CRUNCH!');
+    if (ai >= n - 2) { C.phase = 'landed'; cineLand(C, false); C.phase = 'outro'; C.t = 0; }
   } else if (C.kind === 'hurl' || C.kind === 'rsuplex') {
     // scoop them up (CMU 02_06); a hurl flings them down the room, from behind they are arced over the head into a suplex
     const hl = A.tipWorld('hd_l', new THREE.Vector3()), hr = A.tipWorld('hd_r', new THREE.Vector3()), hy = (hl.y + hr.y) / 2, sup = C.kind === 'rsuplex';
@@ -5445,7 +5472,7 @@ fetch('mocap.json').then(async r => {
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; loadEl.textContent = `Loading motion capture… ${Math.round(got / 1024)} KB` + (total ? ` of ${Math.round(total / 1024)} KB` : ''); }
   return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
 }).then(j => {
-  MOCAP = j; BONE_LEN = BONES.map(([a, b]) => j.rig[a + '>' + b]); if (HUMAN_PROPS) humanize(); makeCarryClips(j); buildMoves();
+  MOCAP = j; BONE_LEN = BONES.map(([a, b]) => j.rig[a + '>' + b]); if (HUMAN_PROPS) humanize(); makeCarryClips(j); registerPairs(); buildMoves();
   loadEl.textContent = 'Loading character…';
   return HERO.load();
 }).then(() => {
