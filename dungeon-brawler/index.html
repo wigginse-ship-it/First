@@ -1682,6 +1682,7 @@ class Fighter {
     this.grabbed = best; best.grabber = this; best.setState(S.THROWN); best.knock.set(0, 0, 0);
     if (best.anim) best.play('hit', 0.25, 0.1, true);
     hud.flash(this === game.player ? 'GRAB!' : 'GRABBED!');
+    this.behindGrab = (best.forward().x * fw.x + best.forward().z * fw.z) > 0.35; if (this === game.player && this.behindGrab) narr.behind();
   }
   threatType() {
     // the strike coming at us right now, if any: 'high' punches, 'kick', 'grab'
@@ -1852,6 +1853,7 @@ class Fighter {
       if (this.anim && !a.cine) this.play('hit', clamp(this.clipDur('hit') * 60 / this.stun, 0.6, 2.2), 0.08, true);
     }
     this.hp = Math.max(0, this.hp - dmg);
+    if (this === game.player && dmg > 0 && !blocked) narr.hurt(dmg, this);
     if (!isDot && att === game.player && !blocked && dmg > 0 && !a.noProc && !a.env && att.spirits) spiritHit(att, this, hitPos, dmg);
     if (!isDot && this === game.player && !blocked && dmg > 0 && att.team === 1) {   // some enemies leave a lingering effect
       if (att.dotHit) { const d = att.dotHit; for (let i = 1; i <= 3; i++) setTimeout(() => applyDot(this, att, d.dmg + game.floor * 0.6, d.col), 600 * i); hud.pop(d.label); }
@@ -1990,6 +1992,7 @@ const UNLOCKS = {
   11: { move: 'sp_haymaker', name: 'Thunder Haymaker', input: 'P+K + back' },
 };
 function levelUpFx(p, mv) {
+  narr.level(p.level);
   // golden ring, light pillar and rising sparks around the hero, plus banner and stat card on screen
   const at = p.pos.clone();
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, fog: false }));
@@ -2254,7 +2257,7 @@ class Enemy extends Fighter {
       if (dist < this.aggroRange) {
         // spotted you: stop, square up, guard up, then come for you
         this.aggro = true; this.target = p; this.showAlert(); sfx('alert', 0.6);
-        if (this.boss) { hud.bossIntro = { t: 2.6, name: this.name, title: this.title }; game.bossFight = this; game.slowmo = Math.max(game.slowmo || 0, 0.4); sfx('boss'); }
+        if (this.boss) { narr.bossIntro(game.floor); hud.bossIntro = { t: 2.6, name: this.name, title: this.title }; game.bossFight = this; game.slowmo = Math.max(game.slowmo || 0, 0.4); sfx('boss'); }
         const rk = this.roleKey || this.mech; if (rk && ROLES[rk] && !game.seenMechs.has(rk)) { game.seenMechs.add(rk); hud.card = { t: 6, title: 'NEW ENEMY', mech: rk }; }
         this.setMode('notice', Math.round(this.temper.notice * 60));
       } else return;
@@ -2451,7 +2454,7 @@ class Enemy extends Fighter {
     return false;
   }
   enterPhase2() {
-    this.phase2 = true; this.maxPoise *= 1.3; this.poise = this.maxPoise;
+    this.phase2 = true; narr.phase2(); this.maxPoise *= 1.3; this.poise = this.maxPoise;
     hud.bossIntro = { t: 2.2, name: this.name + ' is enraged', title: 'Phase 2' }; game.slowmo = Math.max(game.slowmo || 0, 0.6);
     ringFx(this.pos, 0xff2a1a, 4); sfx('boss'); cam.shake = 0.5;
     const ri = roomAt(this.pos.x, this.pos.z), r = world.rooms[ri >= 0 ? ri : world.stairs];
@@ -2640,7 +2643,7 @@ function updatePickups(dt) {
       if (f.heal) { const before = p.hp; p.hp = Math.min(p.maxHp, p.hp + f.heal); parts.push(f.heal >= 999 ? 'full HP' : '+' + Math.round(p.hp - before) + ' HP'); }
       if (f.buff) { p.buffs[f.buff.k] = { mul: f.buff.mul, t: f.buff.t }; parts.push({ atk: 'Power', def: 'Guard', spd: 'Speed' }[f.buff.k] + ' up ' + f.buff.t + 's'); }
       if (f.xp) { p.gainXp(f.xp); parts.push('+' + f.xp + ' XP'); }
-      hud.flash(f.name + '  ' + parts.join(', ')); sfx('pickup');
+      hud.flash(f.name + '  ' + parts.join(', ')); sfx('pickup'); narr.eat();
       level.remove(k.m); level.remove(k.glow); pickups.splice(i, 1);
     }
   }
@@ -2864,7 +2867,7 @@ const QUAKE = { dmg: 6, hitstun: 14, blockstun: 6, push: 3.5, ko: { clip: 'ko', 
 
 
 // ------------------------------------------------------------ the Voice: a woman who seems to know everything about you (lines rendered with Piper TTS, files in audio/voice)
-const VOICE_TEXT = {"intro1": "Wake up. Please. You have been asleep for such a long time.", "intro2": "You do not remember your name. That is alright. I remember it.", "intro3": "There is a way out of this place. Six gates, and six keepers. Climb, and I will tell you who you are.", "f1": "The Keep of Echoes. You have walked these halls before. Your hands remember, even if you do not.", "f2": "Do not be afraid of the ones who rise. They were fighters once. So were you.", "f3": "Something burns here, to melt down old belts and old names. Mind the heat.", "f4": "So cold. You used to say the cold helped you think. You said many things.", "f5": "The gilded ones are watching. Some of them are still listening. Be careful what you say aloud.", "f6": "The last gate. Look at the walls. Names. Do you see yours? Not yet. Soon.", "fx": "Deeper again. The halls change, but they never forget you.", "b1": "Goro. He kept the first gate. He did not know he was dead, either.", "b2": "Kade the Warden. He asked me once to let him sleep. I could not.", "b3": "The Crimson Monk taught you that kick. Do you feel it? That is not a memory. It is a debt.", "b4": "Bruno Bonebreaker. You and he fought for a title once. You lost. Or perhaps he did.", "b5": "Jin. He is the shadow of someone you were. Do not look too closely.", "b6": "Mako, the Dungeon King. Whatever he tells you, he is lying. Or I am. You will have to choose.", "seal": "The seal is broken. Go on. I will be right behind you. I am always right behind you.", "spirit1": "Spirits. The ones who fell here. They lend you strength for a while. Do not ask what they want in return.", "spirit2": "A restless one. It wants to fight again. Let it.", "spirit3": "They remember battles, even when they cannot remember why. Borrow it.", "spirit4": "Take it. It was yours, once. Everything here was.", "low1": "Get up. Please get up. I cannot do this part for you.", "low2": "You are fading. Not yet. There is so much you have not seen.", "dead1": "Again. It is always again. You will remember a little more each time.", "dead2": "Do not be sad. You always come back. That is the cruel part.", "dead3": "Rest. Then we try again. I will not leave.", "rise": "The dead do not stay down here. You should know that better than anyone.", "name": "I wonder what you will do, when you remember. I wonder if you will forgive me.", "a1": "Left. Right. Left. You never needed to think about it.", "a2": "Listen. Do you hear that? Something is breathing, below us.", "a3": "You are better than you were. Or perhaps you only remember being worse.", "a4": "I have counted every step you have taken here. Do not ask me the number.", "a5": "Do not look back. It only follows when you look.", "a6": "Strange. That one knew your name. Did you notice?", "a7": "Keep moving. The walls are patient. I am not.", "a8": "There was a time you wanted to forget all of this. I granted your wish.", "a9": "Good. Just like that. Your hands are remembering.", "a10": "Someone is waiting at the top. I will not say who."};
+const VOICE_TEXT = {"intro1": "Wake up. Please. You have been asleep for such a long time.", "intro2": "You do not remember your name. That is alright. I remember it.", "intro3": "There is a way out of this place. Six gates, and six keepers. Go down, and I will tell you who you are.", "f1": "The Keep of Echoes. You have walked these halls before. Your hands remember, even if you do not.", "f2": "Do not be afraid of the ones who rise. They were fighters once. So were you.", "f3": "Something burns here, to melt down old belts and old names. Mind the heat.", "f4": "So cold. You used to say the cold helped you think. You said many things.", "f5": "The gilded ones are watching. Some of them are still listening. Be careful what you say aloud.", "f6": "The last gate. Look at the walls. Names. Do you see yours? Not yet. Soon.", "fx": "Deeper again. The halls change, but they never forget you.", "b1": "Goro. He kept the first gate. He did not know he was dead, either.", "b2": "Kade the Warden. He asked me once to let him sleep. I could not.", "b3": "The Crimson Monk taught you that kick. Do you feel it? That is not a memory. It is a debt.", "b4": "Bruno Bonebreaker. You and he fought for a title once. You lost. Or perhaps he did.", "b5": "Jin. He is the shadow of someone you were. Do not look too closely.", "b6": "Mako, the Dungeon King. Whatever he tells you, he is lying. Or I am. You will have to choose.", "seal": "The seal is broken. Go on. I will be right behind you. I am always right behind you.", "spirit1": "Spirits. The ones who fell here. They lend you strength for a while. Do not ask what they want in return.", "spirit2": "A restless one. It wants to fight again. Let it.", "spirit3": "They remember battles, even when they cannot remember why. Borrow it.", "spirit4": "Take it. It was yours, once. Everything here was.", "low1": "Get up. Please get up. I cannot do this part for you.", "low2": "You are fading. Not yet. There is so much you have not seen.", "dead1": "Again. It is always again. You will remember a little more each time.", "dead2": "Do not be sad. You always come back. That is the cruel part.", "dead3": "Rest. Then we try again. I will not leave.", "rise": "The dead do not stay down here. You should know that better than anyone.", "name": "I wonder what you will do, when you remember. I wonder if you will forgive me.", "a1": "Left. Right. Left. You never needed to think about it.", "a2": "Listen. Do you hear that? Something is breathing, below us.", "a3": "You are better than you were. Or perhaps you only remember being worse.", "a4": "I have counted every step you have taken here. Do not ask me the number.", "a5": "Do not look back. It only follows when you look.", "a6": "Strange. That one knew your name. Did you notice?", "a7": "Keep moving. The walls are patient. I am not.", "a8": "There was a time you wanted to forget all of this. I granted your wish.", "a9": "Good. Just like that. Your hands are remembering.", "a10": "Someone is waiting at the bottom. I will not say who.", "op1": "Listen.", "op2": "Careful.", "op3": "Hm.", "op4": "There.", "op5": "Oh.", "op6": "Yes.", "op7": "Steady now.", "op8": "I see it too.", "op9": "Quietly.", "op10": "Mm.", "op11": "Look.", "op12": "Ah.", "cl1": "Remember that.", "cl2": "I wonder who taught you.", "cl3": "Do not ask me how I know.", "cl4": "Or so I have been told.", "cl5": "Hold on to that.", "cl6": "Keep it. You will need it.", "cl7": "It suits you.", "cl8": "You always were quick.", "cl9": "I never tire of watching.", "cl10": "Forgive me. I am only thinking aloud.", "k1": "Clean.", "k2": "That one remembered you.", "k3": "He will not rise again. Probably.", "k4": "Efficient. You always were.", "k5": "One less voice in the walls.", "k6": "They keep coming. So do you.", "k7": "Do you feel the rhythm?", "k8": "Good. Again.", "k9": "Mercy was never your habit.", "k10": "There is a name carved beneath him. You would not like it.", "k11": "He was somebody's son, once. Everyone here was.", "k12": "Your hands do not hesitate. Interesting.", "ks1": "Three in a breath. Do not stop now.", "ks2": "You are warming up. Good.", "ks3": "A crowd. You used to love a crowd.", "ks4": "They fall like they are rehearsed.", "ks5": "Is that anger, or is that joy? You never could tell.", "k1st": "The first one is always the quietest.", "k1st2": "And so it begins again.", "k1st3": "Your hands remember, even if you do not.", "cb1": "Beautiful.", "cb2": "You fight like someone who has done this ten thousand times.", "cb3": "Oh, that was cruel. I liked it.", "cb4": "Faster. You are still holding back.", "cb5": "That rhythm. Someone taught you that rhythm.", "cb6": "Yes. Yes. Do not let them breathe.", "cb7": "The whole room is afraid of you now.", "cb8": "That is how a champion moves.", "cbh1": "Stop. Look at yourself. Do you see what you are?", "cbh2": "Magnificent. And terrifying.", "th1": "Gravity is on your side.", "th2": "You never did like to hit a thing halfway.", "th3": "He felt that in the walls.", "th4": "Into the floor. Into the stone. They remember.", "th5": "Such a gentle grip. Such a terrible ending.", "th6": "Hold them close. Closer. Now let go.", "th7": "You enjoy that more than you admit.", "th8": "The ground is always waiting.", "thw1": "The wall will remember him.", "thw2": "Stone against stone. The stone wins.", "thw3": "You might want to apologise to the masonry.", "bh1": "From behind. How dishonourable. How like you.", "bh2": "He never even heard you. Lovely.", "bh3": "Quiet. Quiet. There. Hold him.", "bh4": "You know exactly where to put your arms, don't you.", "hh1": "That will leave a mark.", "hh2": "Ow. Even I felt that.", "hh3": "Breathe. You have been hit harder than that.", "hh4": "Do not stand there. Move.", "hh5": "He hits like a door. Do not stand in front of the door.", "sv1": "There you are. I thought I had lost you.", "sv2": "Still standing. I knew it.", "sv3": "You are stubborn. It is the one thing that never changed.", "fl1": "Not a scratch. You have done this before.", "fl2": "Untouched. Like a ghost. Like me.", "fl3": "They cannot find you. Remarkable.", "fl4": "You move as though the room were already in your memory.", "dg1": "Gone before it landed.", "dg2": "You felt it coming. Did you feel it, or remember it?", "dg3": "Graceful.", "dg4": "Nothing touches you when you listen.", "bk1": "Patience. A guard is a conversation.", "bk2": "Parried. They always forget you can do that.", "bk3": "Good. Let them tire themselves out.", "it1": "A weapon of sorts. Everything here is a weapon of sorts.", "it2": "How very you. Picking up whatever is nearby.", "it3": "It will break. Everything breaks. Swing anyway.", "it4": "You carry it like you have carried it before.", "it5": "Do not get attached. They never last.", "ib1": "And it breaks. As promised.", "ib2": "Gone. Something else will do.", "ib3": "Splinters. Pity.", "eat1": "Food. Down here. Do not ask where it came from.", "eat2": "Eat. You will think more clearly.", "eat3": "Better. Your colour is coming back.", "lv1": "Stronger. Or simply remembering.", "lv2": "Another piece returns. Can you feel it settle?", "lv3": "Yes. That is the shape you used to be.", "lv4": "You grow. Be careful what you grow into.", "lv5": "Level five. You always did start slowly.", "lv10": "Ten. The last time you reached ten, the walls changed.", "lv15": "Fifteen. I have not seen you this strong in a long time.", "sp_ember": "Fire. Someone burned very brightly down here.", "sp_frost": "Frost. A quiet one. He just wanted to rest.", "sp_storm": "Lightning. She never could stay still.", "sp_venom": "Poison. Gentle hands, once. Hard to believe.", "sp_blood": "Blood. Take what you need. It owes you.", "sp_titan": "A giant. He carried walls on his back. Now he carries you.", "sp_gale": "Wind. She wanted to leave. Let her help you instead.", "sp_hawk": "Eyes. The sharpest eyes in the keep. Use them.", "sp_blade": "Blades. A swordsman who never lost a duel. Until he did.", "sp_wolf": "A wolf. Loyal. Even here. Even now.", "sp_quake": "The earth itself. Stamp, and it answers.", "sp_halo": "A halo. A saint, or someone who wanted to be one.", "spe1": "And it fades. They always do.", "spe2": "Their strength is gone. The memory of it will linger.", "ft0a": "Stone Keep. Cold, patient, and older than your name.", "ft0b": "These walls have heard every one of your footsteps.", "ft0c": "Torchlight. Someone keeps these burning. I wonder who.", "ft1a": "The crypt. Mind the moss. It is not only moss.", "ft1b": "Something is breathing under the floor. Do not step on it.", "ft1c": "The dead are lighter here. Easier to wake.", "ft2a": "The forge. Everything here was made to be broken, or to break you.", "ft2b": "Hear the hammers? They never stop. They are not making anything.", "ft2c": "Heat. It reminds you of something. Do not chase it.", "ft3a": "Ice. It preserves things. Names, mostly.", "ft3b": "So quiet. Listen. That is not wind.", "ft3c": "Cold clarity. Use it. Think before you swing.", "ft4a": "Gold. Everyone wanted it. Look where it left them.", "ft4b": "The temple is watching. The old gods are very patient.", "ft4c": "Sand in the corridors. Something has been walking here.", "ft5a": "The sanctum. The walls are thin here. Do you feel it?", "ft5b": "Nothing is solid in this place. Not even me.", "ft5c": "Close now. So close. Do not look at the dark. It looks back.", "bi1": "Goro guards this gate. He is not as slow as he looks.", "bi2": "The Warden. He has never lost a prisoner. Or a fight.", "bi3": "The Crimson Monk. Watch his feet. His feet tell the truth.", "bi4": "Bruno. Remember how this ends. Or do not. It will end anyway.", "bi5": "Jin. He fights the way you used to. Do you see?", "bi6": "Mako. The king of this place. Whatever he says, do not believe the smile.", "bi7": "Another keeper. They get harder the closer you come to the truth.", "ph1": "He is angry now. Good. Angry men make mistakes.", "ph2": "Something broke in him. Be careful.", "ph3": "He is holding nothing back. Neither should you.", "bd1": "He is faltering. Finish it.", "bd2": "Almost. Almost.", "bd3": "There. Do you see his guard open?", "dn_a": "You have fallen", "dn_b": "times.", "dn_b1": "time.", "dn_c1": "I have counted every one.", "dn_c2": "And yet here you are.", "dn_c3": "It never gets easier to watch.", "dn_c4": "Each time, a little more of you stays.", "dn_c5": "I will not tell you the number I am hoping for.", "dn_first": "So. It finally happened. The first time is always the worst.", "dn_streak": "Again, so soon? Do not rush. The walls are not going anywhere.", "dn_boss": "He is stronger than you remember. Or you are weaker. Either is fixable.", "dn_floor1": "The very first floor. Please do not tell anyone.", "id1": "Why do you stop? Is something coming back to you?", "id2": "Take your time. Time is the one thing I have plenty of.", "id3": "I can wait. I am very good at waiting.", "id4": "Listen. The walls are humming. Do you hear it?", "id5": "You are thinking. Do not think too hard. It hurts.", "rn1": "In a hurry? The dungeon does not mind.", "rn2": "Running. That is also very like you.", "rn3": "Slow down. You are going to miss something.", "st_fist1": "You favour your fists. You always did.", "st_fist2": "Hands first. Feet second. That is a boxer's habit.", "st_kick1": "So many kicks. Someone taught you to dance, once.", "st_kick2": "You kick like you are afraid to get close. You are not afraid. You are being careful.", "st_throw1": "You like to throw them. Why is that?", "st_dodge1": "You dodge before you decide to. That is not training. That is instinct.", "wb1": "You came back. They always do.", "wb2": "Again. Good. I kept the lights on.", "wb3": "Welcome home. If you can call it that.", "wb4": "I wondered if you would return. I was not worried. Much.", "wb5": "Another descent. Another chance to remember.", "m_e1": "You take your coffee black. You always did.", "m_e2": "There is a scar on your left hand. You will remember it, soon.", "m_e3": "Do you hear the crowd? No. Not yet.", "m_e4": "You wore a green robe once. It was a ridiculous colour.", "m_e5": "I know your favourite song. I will not hum it. It would break the spell.", "m_e6": "You were not always alone. That is all I will say.", "m_e7": "They called you something, in the arena. It was short.", "m_e8": "Left. Right. Left. You never needed to think about it.", "m_e9": "Every door in this place is a door you have opened before.", "m_e10": "Do not look for a way out. Look for a way down.", "m_e11": "Your name starts with a hard sound. That is all I will give you.", "m_e12": "You hum when you fight. Did you know?", "m_e13": "It was raining the day you came here. I remember the sound on the roof.", "m_e14": "There is a photograph. You are in it. So am I. That is all I will say.", "m_m1": "Someone is waiting for you at the very bottom. I will not say who.", "m_m2": "I made a promise, once. I am still keeping it.", "m_m3": "You asked me to hide the truth from you. I am still wondering why.", "m_m4": "There was a door you wanted closed. It is still closed.", "m_m5": "Do you remember the smell of the ring? Sweat, and rain, and old rope.", "m_m6": "The ones who rise were your opponents. Every one. Did you know that?", "m_m7": "I wonder what you would do if I told you who I am.", "m_m8": "Your hands shake when you are afraid. They are not shaking now. Good.", "m_m9": "You were very good at forgetting. That was the first thing you ever mastered.", "m_m10": "A boy used to watch you train. He had your eyes.", "m_m11": "The champion never fell. He simply stopped getting up. That was a choice.", "m_m12": "You said, I will never come back here. And yet.", "m_m13": "I could tell you everything, but then there would be no reason to climb.", "m_m14": "There is a name on the last wall. It is almost yours.", "m_l1": "We are very close now. Can you feel how thin it is?", "m_l2": "I am so tired of being the only one who remembers.", "m_l3": "When you reach the bottom, you will hate me. I have accepted that.", "m_l4": "Everything I have told you is true. Everything I have not told you is worse.", "m_l5": "You built this place. Not the stone. The reason for it.", "m_l6": "Forgive me. I have been watching you suffer for such a long time.", "m_l7": "At the very bottom there is a chair. It has your name on it. Do not sit down.", "m_l8": "Do you know what a keeper is? Someone who cannot leave.", "m_l9": "I wonder if the version of you at the bottom is waiting for the version of you descending.", "m_l10": "There is a way to end this. You will not like it. I will not stop you.", "m_l11": "I am not as kind as I sound. You should remember that.", "m_l12": "Whatever you decide down there, I was always on your side.", "m_l13": "Only a little further. I can hear him breathing.", "m_l14": "I lied about one thing. Only one. You will know it when you see it.", "see_zombie": "The slow ones. They do not know they are dead.", "see_skeleton": "Bones. They are lighter than they look. They hit harder than they look.", "see_ghoul": "A ghoul. Faster than the others. Hungrier.", "see_spider": "Eight legs. Do not let it climb on you.", "see_imp": "An imp. They throw fire. Do not stand still.", "see_brute": "A brute. Do not trade blows. Move around him.", "see_cinder": "Embers with teeth. They bite when you stand near the heat.", "see_wraith": "A wraith. Cold to the touch. Cold to the memory.", "see_yeti": "Something big. Something furry. Something very angry.", "see_mage": "A mage. Kill him first. Always the mage first.", "see_frostwolf": "A wolf of ice. Loyalty is cheap here.", "see_mummy": "Wrapped in the old dead. They burn. Remember that.", "see_guardian": "Gilded stone. He will not stop. You must.", "see_scarab": "A scarab. They swarm. Keep moving.", "see_voidling": "A voidling. It will appear behind you. Turn around.", "see_cultist": "Cultists. They worship something you used to know.", "see_horror": "I will not name that one. Do not look at it too long.", "see_watcher": "An eye. It sees everything. It remembers more.", "see_archer": "An archer. Do not walk in straight lines.", "see_knight": "A knight. Strike him from behind, or wait for his shield to drop.", "see_halberd": "A halberd. Long reach. Get inside it.", "see_bat": "Bats. Annoying. Unpredictable. Squash them quickly.", "see_dasher": "He charges. Sidestep him. Then hit him as he turns.", "see_phantom": "A phantom. Hit it while it is solid.", "see_doppel": "Is that you? No. No, it only borrowed your shape.", "see_shaman": "A shaman. He keeps the others alive. Remove him.", "see_berserker": "A berserker. Do not stand your ground. Dance.", "see_bull": "A bull. A great deal of weight. A great deal of rage. Step aside.", "see_splitter": "It splits when you strike it. Hit it harder.", "see_counter": "He counters. Do not be predictable.", "see_ironhide": "Ironhide. Punches slide off him. Throw him instead.", "see_ninja": "Quiet, fast and deadly. Watch the shadows.", "see_bomber": "He carries explosives. Do not be near him when he falls.", "see_porcupine": "Spines. Do not hold on to him for long.", "see_tombscarab": "Beetles. Armoured. Hit them from above, or from behind.", "see_any": "Something new. Be careful. I do not know that one either.", "n1": "one", "n2": "two", "n3": "three", "n4": "four", "n5": "five", "n6": "six", "n7": "seven", "n8": "eight", "n9": "nine", "n10": "ten", "n11": "eleven", "n12": "twelve", "n13": "thirteen", "n14": "fourteen", "n15": "fifteen", "n16": "sixteen", "n17": "seventeen", "n18": "eighteen", "n19": "nineteen", "n20": "twenty", "n21": "twenty-one", "n22": "twenty-two", "n23": "twenty-three", "n24": "twenty-four", "n25": "twenty-five", "n26": "twenty-six", "n27": "twenty-seven", "n28": "twenty-eight", "n29": "twenty-nine", "n30": "thirty"};
 const voice = { buf: {}, loading: {}, q: [], cur: null, curEnd: 0, gap: 0, seen: new Set(), fx: null, cool: {} };
 try { for (const k of JSON.parse(localStorage.getItem('db_voice') || '[]')) voice.seen.add(k); } catch (e) {}
 function voiceRemember() { try { localStorage.setItem('db_voice', JSON.stringify([...voice.seen])); } catch (e) {} }
@@ -2896,17 +2899,143 @@ function say(id, o = {}) {
 }
 function voiceUpdate(dt) {
   const now = performance.now() / 1000;
-  if (voice.cur && now >= voice.curEnd) { voice.cur = null; voice.gap = 0.7; }
+  if (voice.cur && now >= voice.curEnd) { voice.cur = null; voice.gap = voice.q.length && voice.q[0].cont ? 0.1 : 0.7; if (!voice.q.length) narr.ended(); }
   if (!voice.cur && voice.q.length) {
     voice.gap -= dt; const nx = voice.q[0]; nx.delay -= dt;
     if (voice.gap <= 0 && nx.delay <= 0 && (voice.buf[nx.id] !== undefined || !audio.ctx || audio.muted)) {
       voice.q.shift(); const b = voice.buf[nx.id], dur = b ? b.duration : VOICE_TEXT[nx.id].length * 0.07;
-      voice.cur = nx.id; voice.curEnd = now + dur + 0.5; hud.caption = { id: nx.id, text: VOICE_TEXT[nx.id], t: dur + 0.8, dur: dur + 0.8 };
+      voice.cur = nx.id; voice.curEnd = now + dur + 0.5; const ctext = /^n\d+$/.test(nx.id) ? nx.id.slice(1) : VOICE_TEXT[nx.id], prevC = hud.caption; hud.caption = { id: nx.id, text: nx.cont && prevC && prevC.t > 0 ? prevC.text + ' ' + ctext : ctext, t: dur + 0.8, dur: dur + 0.8 };
       if (b && audio.ctx && !audio.muted) { const src = audio.ctx.createBufferSource(); src.buffer = b; src.connect(voiceChain()); src.start(); }
     }
   }
   if (audio.music) audio.music.gain.value = lerp(audio.music.gain.value, voice.cur ? 0.14 : 0.32, 0.05);
 }
+// ------------------------------------------------------------ the Narrator's contextual engine
+// She doesn't read a script: she watches the fight (kills, combos, throws, hurt, dodges, items, spirits, floors, deaths, habits) and assembles
+// sentences from recorded fragments: [opener] + [reaction to what just happened] + [a closer or a mystery aside matched to how deep you are].
+// Fragments are used least-often-first (counts persist between sessions) so lines rarely repeat.
+const narr = (() => {
+  const st = { kills: 0, floorKills: 0, streak: 0, streakT: -99, hits: 0, kicks: 0, punches: 0, throws: 0, dodges: 0, quiet: 0, lastHurt: 0, minHp: 1, sawLow: false, combo: 0, comboTier: 0,
+    flaw: false, idleT: 0, runT: 0, ambT: 14, styleT: 200, bossLow: false, scanT: 0, fresh: true };
+  let used = {}; try { used = JSON.parse(localStorage.getItem('db_vused') || '{}'); } catch (e) {}
+  let seenRoles = {}; try { seenRoles = JSON.parse(localStorage.getItem('db_vsee') || '{}'); } catch (e) {}
+  const sess = {}; let nextOk = 0, deaths = 0, visits = 1, lastSpoken = 0;
+  try { deaths = +localStorage.getItem('db_deaths') || 0; visits = (+localStorage.getItem('db_visits') || 0) + 1; localStorage.setItem('db_visits', visits); } catch (e) {}
+  const save = () => { try { localStorage.setItem('db_vused', JSON.stringify(used)); } catch (e) {} };
+  const now = () => performance.now() / 1000;
+  const freq = () => { let f = 1; try { f = +localStorage.getItem('db_voicefreq') || 1; } catch (e) {} return f; };
+  const ids = (pre, n) => Array.from({ length: n }, (_, i) => pre + (i + 1));
+  const tier = () => game.floor <= 2 ? 'e' : game.floor <= 4 ? 'm' : 'l';
+  function pick(pool) {   // least-used first (this session counts double), random among ties
+    const have = pool.filter(i => VOICE_TEXT[i]); if (!have.length) return null;
+    const score = i => (used[i] || 0) + (sess[i] || 0) * 2; let m = Math.min(...have.map(score));
+    const c = have.filter(i => score(i) === m), id = c[Math.floor(Math.random() * c.length)];
+    sess[id] = (sess[id] || 0) + 1; used[id] = (used[id] || 0) + 1; return id;
+  }
+  const mystery = () => pick([...ids('m_' + tier(), 14), ...(tier() === 'e' ? ids('a', 10) : [])]);
+  function utter(main, o = {}) {   // main: array of ids; o.pri 0 chatter .. 3 must-speak
+    const pri = o.pri || 0, t = now();
+    if (audio.muted && !audio.ctx) return false;
+    const busy = voice.cur || voice.q.length;
+    if (pri < 3 && busy) return false;
+    if (pri === 0 && t < nextOk) return false;
+    if (pri === 1 && t < nextOk - 4) return false;
+    if (pri >= 3) voice.q.length = 0;
+    const parts = [];
+    if (!o.bare && pri <= 1 && Math.random() < 0.2) parts.push(pick(ids('op', 12)));
+    parts.push(...main.filter(Boolean));
+    const len = parts.reduce((s, i) => s + (VOICE_TEXT[i] || '').length, 0);
+    if (!o.bare && len < 70 && Math.random() < (o.tail === undefined ? 0.3 : o.tail)) parts.push(Math.random() < 0.55 ? pick(ids('cl', 10)) : mystery());
+    parts.forEach((id, i) => { voice.q.push({ id, delay: i ? 0 : (o.delay || 0), cont: i > 0 }); voiceLoad(id); });
+    save(); return true;
+  }
+  const roll = p => Math.random() < p * freq();
+  return {
+    stats: st, utter, pick, ids, get deaths() { return deaths; },
+    kill(f) {
+      st.kills++; st.floorKills++; const t = now();
+      st.streak = t - st.streakT < 6 ? st.streak + 1 : 1; st.streakT = t;
+      if (st.kills === 1 && st.fresh) { st.fresh = false; utter([pick(['k1st', 'k1st2', 'k1st3'])], { pri: 2, delay: 0.6, tail: 0.1 }); return; }
+      if (st.streak === 4) { utter([pick(['ks1', 'ks2', 'ks3', 'ks4', 'ks5'])], { pri: 1, delay: 0.5 }); return; }
+      if (roll(0.12)) utter([pick(ids('k', 12))], { pri: 0, delay: 0.5 });
+    },
+    combo(n) {
+      st.combo = n; const tr = n >= 25 ? 3 : n >= 15 ? 2 : n >= 8 ? 1 : 0;
+      if (tr > st.comboTier) { st.comboTier = tr; utter([pick(tr === 3 ? ['cbh1', 'cbh2'] : ids('cb', 8))], { pri: 1, delay: 0.3, tail: 0.15 }); }
+    },
+    hurt(dmg, p) {
+      st.lastHurt = now(); st.quiet = 0; st.flaw = false; st.hits++;
+      if (dmg > p.maxHp * 0.16 && roll(0.4)) utter([pick(ids('hh', 5))], { pri: 1, delay: 0.4, tail: 0.1 });
+    },
+    thrown(C) { st.throws++; if (roll(0.7)) utter([pick(C.wall ? ids('thw', 3) : ids('th', 8))], { pri: 2, delay: 1.4 }); },
+    behind() { if (roll(0.8)) utter([pick(ids('bh', 4))], { pri: 2, delay: 0.5, tail: 0.1 }); },
+    dodge() { st.dodges++; if (roll(0.22)) utter([pick(ids('dg', 4))], { pri: 0, delay: 0.5, tail: 0.1 }); },
+    parry() { if (roll(0.2)) utter([pick(ids('bk', 3))], { pri: 0, delay: 0.5, tail: 0.1 }); },
+    item() { if (roll(0.55)) utter([pick(ids('it', 5))], { pri: 1, delay: 0.6 }); },
+    itemBroke() { if (roll(0.3)) utter([pick(ids('ib', 3))], { pri: 0, delay: 0.4, tail: 0 }); },
+    eat() { if (roll(0.3)) utter([pick(ids('eat', 3))], { pri: 0, delay: 0.6 }); },
+    level(lv) { utter([pick(lv === 5 ? ['lv5'] : lv === 10 ? ['lv10'] : lv === 15 ? ['lv15'] : ids('lv', 4))], { pri: 2, delay: 1.6 }); },
+    spirit(id) { utter(['sp_' + id], { pri: 2, delay: 2.2, tail: 0.15 }); },
+    spiritEnd() { if (roll(0.3)) utter([pick(['spe1', 'spe2'])], { pri: 0, tail: 0 }); },
+    bossIntro(f) { utter([VOICE_TEXT['bi' + f] ? 'bi' + f : 'bi7'], { pri: 2, delay: 3.0, tail: 0 }); st.bossLow = false; },
+    phase2() { utter([pick(ids('ph', 3))], { pri: 2, delay: 1.0, tail: 0 }); },
+    floor(f) {
+      st.floorKills = 0; st.flaw = false; st.quiet = 0; st.bossLow = false; st.ambT = 16 + Math.random() * 10; st.lastHurt = now(); st.comboTier = 0;
+      if (f === 1 && visits > 1 && st.fresh) { utter([pick(ids('wb', 5))], { pri: 2, delay: 1.2, tail: 0.2 }); return; }
+      if (f > 2) { const th = (f - 1) % 6; utter([pick(['ft' + th + 'a', 'ft' + th + 'b', 'ft' + th + 'c'])], { pri: 2, delay: 2.0 }); }
+    },
+    died() {
+      deaths++; try { localStorage.setItem('db_deaths', deaths); } catch (e) {}
+      let main;
+      if (deaths === 1) main = ['dn_first'];
+      else if (game.bossAlive && game.bossFight && Math.random() < 0.4) main = ['dn_boss'];
+      else if (game.floor === 1 && Math.random() < 0.3) main = ['dn_floor1'];
+      else if (Math.random() < 0.8 && deaths <= 30) main = ['dn_a', 'n' + deaths, deaths === 1 ? 'dn_b1' : 'dn_b', pick(ids('dn_c', 5))];
+      else main = [pick(['dead1', 'dead2', 'dead3'])];
+      utter(main, { pri: 3, delay: 1.3, bare: true });
+    },
+    noteHit(a, p) { if (a.throw) return; if ((a.limb || '').startsWith('tt')) st.kicks++; else st.punches++; },
+    sight(e) {
+      const key = e.roleKey || e.mech; if (!key || seenRoles[key]) return;
+      seenRoles[key] = 1; try { localStorage.setItem('db_vsee', JSON.stringify(seenRoles)); } catch (er) {}
+      if (!VOICE_TEXT['see_' + key]) { if (Math.random() < 0.5 && e.roleKey) utter(['see_any'], { pri: 1, delay: 0.3, tail: 0 }); return; }
+      utter(['see_' + key], { pri: 2, delay: 0.3, tail: 0 });
+    },
+    tick(dt) {
+      const p = game.player; if (!p || game.cine || game.bossCine || game.menu) return;
+      const t = now(), alive = p.hp > 0;
+      if (!alive) return;
+      const hpr = p.hp / p.maxHp;
+      if (hpr < 0.2) st.sawLow = true;
+      if (st.sawLow && hpr > 0.5 && !voice.cur) { st.sawLow = false; utter([pick(ids('sv', 3))], { pri: 2, delay: 0.5, tail: 0.2 }); }
+      // flawless stretch: killed a few and not touched for a good while
+      if (!st.flaw && st.floorKills >= 4 && t - st.lastHurt > 45 && !game.bossAlive) { st.flaw = true; utter([pick(ids('fl', 4))], { pri: 1, delay: 0.3 }); }
+      // the boss is nearly beaten
+      const B = game.bossFight; if (B && !B.removed && !st.bossLow && B.hp < B.maxHp * 0.22 && B.hp > 0) { st.bossLow = true; utter([pick(ids('bd', 3))], { pri: 1, delay: 0.2, tail: 0 }); }
+      // first sight of an enemy type (once, ever)
+      st.scanT -= dt;
+      if (st.scanT <= 0) { st.scanT = 0.8; for (const f of fighters) if (f.team === 1 && f.state !== S.KO && !f.removed && (f.roleKey || f.mech) && Math.hypot(f.pos.x - p.pos.x, f.pos.z - p.pos.z) < 9) { this.sight(f); break; } }
+      // idle / running
+      const moving = p.moveInput && p.moveInput.lengthSq() > 0.05, enemiesNear = fighters.some(f => f.team === 1 && f.state !== S.KO && Math.hypot(f.pos.x - p.pos.x, f.pos.z - p.pos.z) < 10);
+      st.idleT = moving || enemiesNear ? 0 : st.idleT + dt; st.runT = Math.hypot(p.vel.x, p.vel.z) > (p.walkSpeed || 3) * 1.35 ? st.runT + dt : 0;
+      if (st.idleT > 14) { st.idleT = 0; utter([pick(ids('id', 5))], { pri: 0, tail: 0.1 }); }
+      if (st.runT > 9) { st.runT = 0; if (roll(0.5)) utter([pick(ids('rn', 3))], { pri: 0, tail: 0 }); }
+      // habits
+      st.styleT -= dt;
+      if (st.styleT <= 0) {
+        st.styleT = 150 + Math.random() * 60; const tot = st.kicks + st.punches;
+        if (st.throws >= 3 && Math.random() < 0.4) utter([pick(['st_throw1'])], { pri: 0, tail: 0.2 });
+        else if (tot > 25) { const kr = st.kicks / tot; utter([pick(kr > 0.55 ? ['st_kick1', 'st_kick2'] : kr < 0.3 ? ['st_fist1', 'st_fist2'] : ['st_dodge1'])], { pri: 0, tail: 0.2 }); }
+      }
+      // mystery asides: more often early on a floor and in lulls
+      st.ambT -= dt * (enemiesNear ? 0.4 : 1);
+      if (st.ambT <= 0) { st.ambT = (22 + Math.random() * 28) / freq(); utter([mystery()], { pri: 0, tail: 0.15 }); }
+    },
+    ended() { nextOk = now() + (8 + Math.random() * 9) / freq(); },
+    newRun() { st.kills = 0; st.floorKills = 0; st.fresh = true; st.throws = 0; st.sawLow = false; },
+  };
+})();
+
 
 // ------------------------------------------------------------ sound (synthesized with WebAudio, no files)
 const audio = { ctx: null, master: null, music: null, muted: false, beatT: 0, step: 0, intensity: 0 };
@@ -3135,7 +3264,7 @@ function spiritTick(p, dt) {
   let spd = 0;
   for (const id in p.spirits) {
     const b = p.spirits[id]; b.t -= dt;
-    if (b.t <= 0) { p.spiritFx[id] && p.spiritFx[id].dispose(); delete p.spiritFx[id]; delete p.spirits[id]; ringFx(p.pos, SPIRITS[id].col, 2); hud.flash(SPIRITS[id].name + ' fades'); continue; }
+    if (b.t <= 0) { p.spiritFx[id] && p.spiritFx[id].dispose(); delete p.spiritFx[id]; delete p.spirits[id]; ringFx(p.pos, SPIRITS[id].col, 2); hud.flash(SPIRITS[id].name + ' fades'); narr.spiritEnd(); continue; }
     if (!p.spiritFx[id]) p.spiritFx[id] = spiritBodyFx(p, id);
     if (p.state !== S.KO) p.spiritFx[id].update(dt, b.t);
     spd += SPIRITS[id].spd || 0;
@@ -3148,7 +3277,7 @@ function grantSpirit(p, id) {
   p.spirits[id] = { t: SPIRIT_TIME + (p.spirits[id] ? 6 : 0) };
   if (p.spirits[id].t > SPIRIT_TIME * 1.6) p.spirits[id].t = SPIRIT_TIME * 1.6;
   hud.card = { t: 4, title: 'SPIRIT', spirit: id }; sfx('shrine', 0.7); ringFx(p.pos, S.col, 3); burstFx(p.pos.clone().setY(1), S.col, 1.3);
-  say('spirit1', { delay: 1.0 }); if (Math.random() < 0.15) say('spirit' + rint(2, 4), { again: true, cool: 150, group: 'spirit', delay: 1.0 });
+  say('spirit1', { delay: 1.0 }); narr.spirit(id);
 }
 function spiritVal(p, k) { let v = 0; for (const id in (p.spirits || {})) v += SPIRITS[id][k] || 0; return v; }
 function spiritHit(att, victim, hitPos, dmg) {
@@ -3439,6 +3568,7 @@ function nearestProp(p, r) {
   return best ? { prop: best, d: bd } : null;
 }
 function pickupProp(f, k) {
+  if (f === game.player) narr.item();
   const i = props.indexOf(k); if (i < 0) return;
   props.splice(i, 1); level.remove(k.m); level.remove(k.ring);
   const m = buildItem(k.kind); f.visual.add(m); f.held = { kind: k.kind, dur: k.dur, mesh: m, swing: 0 };
@@ -3685,7 +3815,7 @@ function cineLand(C, skipped) {
   if (C.slide) { V.knock.set(C.dir.x * C.slide, 0, C.dir.z * C.slide); V.koRM = false; }   // skid along the ground (and off the wall) after the swing
   cam.shake = Math.max(cam.shake, 0.7); ringFx(V.pos, 0xd8c08a, 2.4); sfx('heavy'); sfx('throw');
   tmpV.copy(V.pos); tmpV.y = 0.15; spark(tmpV, true, true);
-  addStyle(150); hud.pop(C.kind === 'smash' && C.wall ? 'WALL SMASH!' : { heave: 'DEVASTATING!', drag: 'SLAMMED!', smash: 'FACE PLANT!', spin: 'SENT FLYING!' }[C.kind]);
+  addStyle(150); narr.thrown(C); hud.pop(C.kind === 'smash' && C.wall ? 'WALL SMASH!' : { heave: 'DEVASTATING!', drag: 'SLAMMED!', smash: 'FACE PLANT!', spin: 'SENT FLYING!' }[C.kind]);
   if (A.state === S.CINE) { A.setState(S.FREE); A.play('idle', 1, 0.3); }
   A.invuln = false;
 }
@@ -4596,6 +4726,7 @@ const game = {
   floor: 1, player: null, stairs: new THREE.Vector3(), busy: false, corpses: [], combo: 0, comboT: 0, bossAlive: false,
   style: 0, styleIdle: 0, seenMechs: new Set(), spikes: [], barrels: [], shrines: [], ambushRooms: [], darkRooms: new Set(), kills: 0, floorT: 0,
   parry(att, a) {
+    narr.parry();
     const p = this.player;
     sfx('parry'); hud.pop('PARRY!'); addStyle(150); this.slowmo = Math.max(this.slowmo || 0, 0.5);
     ringFx(p.pos, 0xffffff, 1.6); tmpV.copy(p.pos); tmpV.y = 1.3; spark(tmpV, true, true);
@@ -4609,7 +4740,7 @@ const game = {
   },
   perfectDodge(att) {
     const p = this.player, hg = p.relics.has('hourglass');
-    sfx('dodge'); hud.pop('PERFECT DODGE!'); addStyle(120); this.slowmo = Math.max(this.slowmo || 0, hg ? 1.2 : 0.7);
+    sfx('dodge'); narr.dodge(); hud.pop('PERFECT DODGE!'); addStyle(120); this.slowmo = Math.max(this.slowmo || 0, hg ? 1.2 : 0.7);
     if (p.state === S.DODGE && p.anim) p.perfectDodgeAnim(att);
     impact.fov(4);
     if (!att.invincible) att.openT = (att.boss ? 0.9 : 1.4) * (hg ? 2 : 1);
@@ -4620,6 +4751,7 @@ const game = {
     if (this.player) { this.player.remove(); }
     for (const q of projectiles) scene.remove(q.m); projectiles.length = 0;
     if (this.player) clearSpirits(this.player);
+    narr.newRun();
     this.player = new Player(); this.player.alive = true;
     const p = this.player, U = meta.up;
     p.base.maxHp += 10 * U.hp; p.base.atk += U.atk; p.recalc(); p.hp = p.maxHp;
@@ -4724,6 +4856,7 @@ const game = {
     for (const sc of lightSources) { sc.dark = this.darkRooms.has(sc.room); sc.node.visible = !sc.dark || sc.kind === 'storm'; }
     hud.flash('FLOOR ' + this.floor + '  ·  ' + world.theme.name + (this.mod ? '  ·  ' + MODS[this.mod].name : ''));
     if (this.floor <= 2 || Math.random() < 0.3) say(this.floor <= 6 ? 'f' + this.floor : 'fx', { delay: 1.6 });
+    narr.floor(this.floor);
   },
   onHit(att, victim, dmg, blocked, a = {}, isDot = false, heavy = false) {
     const p = this.player;
@@ -4731,7 +4864,7 @@ const game = {
     if (victim !== p) hud.lastEnemy = victim; else if (att !== p) hud.lastEnemy = att;
     if (att === p && !isDot && !a.noProc && !blocked) {
       // combo meter: 12 hits without a break triggers Rage
-      this.combo++; this.comboT = 1.6;
+      this.combo++; this.comboT = 1.6; narr.combo(this.combo); narr.noteHit(a, p);
       // style: varied moves score, repeating the same one scores little
       const lm = p.lastMoves || (p.lastMoves = []); addStyle(14 * (lm.includes(p.atkName) ? 0.35 : 1) + (a.throw ? 60 : 0)); lm.push(p.atkName); if (lm.length > 3) lm.shift();
       if ((a.limb || '').startsWith('tt') && p.relics.has('thunder_heel') && ++p.kickCount % 3 === 0) { ringFx(victim.pos, 0x8fd8ff, 2.4); areaHit(victim.pos, p, 2.4, { ...QUAKE, noProc: true }, victim); }
@@ -4795,7 +4928,7 @@ const game = {
         setTimeout(() => { p.revive(); p.hp = p.maxHp * 0.5; ringFx(p.pos, 0xffd34d, 3.5, 0.6); blastFx(p.pos, 0xffe08a, 3); hud.flash('UNDYING!'); }, 900);
         return;
       }
-      hud.flash('K.O.'); if (Math.random() < 0.3) say('dead' + rint(1, 3), { again: true, cool: 90, group: 'dead', delay: 1.2 });
+      hud.flash('K.O.'); narr.died();
       // roguelite: the run ends, shards go to the dojo
       setTimeout(() => {
         const shards = this.floor * 10 + this.kills + (this.bestStyle || 0) * 5;
@@ -4808,7 +4941,7 @@ const game = {
       if (f.volatile) afterLanded(f, () => { gib(f); explode(f.pos.clone(), f, 2.6, 14 + this.floor * 3, false); });
       if (f.lastEnv) addStyle(250, 'ENVIRONMENT KILL!');
       if (this.mod === 'volatile') afterLanded(f, () => { gib(f); explode(f.pos.clone(), this.player, 2.4, 16 + this.floor * 3, false); });
-      this.player.gainXp(f.xpValue); if (!hud.levelUp || hud.levelUp.t <= 0) hud.flash('+' + f.xpValue + ' XP');
+      narr.kill(f); this.player.gainXp(f.xpValue); if (!hud.levelUp || hud.levelUp.t <= 0) hud.flash('+' + f.xpValue + ' XP');
       if (LOOT_ON) setTimeout(() => this.dropLoot(f), f.boss ? 1200 : 900);
       if (f.boss || Math.random() < 0.09 + (f.mech ? 0.04 : 0)) { const sid = SPIRIT_KEYS[rint(0, SPIRIT_KEYS.length - 1)]; setTimeout(() => spawnSpirit(f.pos.clone().setY(0), sid), f.boss ? 1500 : 800); }
       if (this.player.aff.has('combust')) afterLanded(f, () => {
@@ -4826,11 +4959,7 @@ const game = {
   },
   step(dt) {
     voiceUpdate(dt);
-    if (this.player && this.player.hp > 0 && !this.cine && !voice.cur && !voice.q.length) {   // now and then she murmurs
-      if (this.ambT === undefined) this.ambT = 20;
-      this.ambT -= dt;
-      if (this.ambT <= 0) { this.ambT = 60 + Math.random() * 45; let k; do k = 'a' + rint(1, 10); while (k === this.lastAmb); this.lastAmb = k; say(k, { again: true, cool: 0, group: 'amb', delay: 0.5 }); }
-    }
+    narr.tick(dt);
     if (this.player && this.player.hp > 0 && this.player.hp < this.player.maxHp * 0.22 && !this.cine) say('low' + rint(1, 2), { again: true, cool: 200, group: 'low' });
     input.pad = pollPad();
     updateGibs(dt); updateDoor(dt);
@@ -5004,7 +5133,7 @@ go.addEventListener('click', () => {
   const el = document.documentElement;
   if (el.requestFullscreen && matchMedia('(pointer: coarse)').matches) el.requestFullscreen().catch(() => {});
 });
-window.__game = { grantSpirit, clearSpirits, spawnSpirit, SPIRITS, say, spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
+window.__game = { narr, voice, hud, grantSpirit, clearSpirits, spawnSpirit, SPIRITS, say, spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
 }
 </script>
 </body>

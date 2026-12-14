@@ -1,0 +1,103 @@
+# Fragment bank for the contextual narrator (rendered by render_bank.py, assembled at runtime by the engine in index.html).
+# Ids: op=openers, cl=closers, k=kills, ks=streaks, cb=combos, th=throws, hh=big hits taken, sv=survived, fl=flawless, dg=dodge, bk=block,
+# it=items, lv=level, sp_=spirits, ft=floor arrival (theme t, variant v), see_=first sighting, bi=boss intro, ph=boss phase 2, bd=boss hurt,
+# dn=deaths (with number clips n1..n40), m_e/m_m/m_l=mystery by floor tier, id=idle, rn=running, st=style, bh=grab from behind, eat, wb=welcome back.
+BANK = {
+ # openers
+ 'op1': "Listen.", 'op2': "Careful.", 'op3': "Hm.", 'op4': "There.", 'op5': "Oh.", 'op6': "Yes.", 'op7': "Steady now.", 'op8': "I see it too.",
+ 'op9': "Quietly.", 'op10': "Mm.", 'op11': "Look.", 'op12': "Ah.",
+ # closers / tails
+ 'cl1': "Remember that.", 'cl2': "I wonder who taught you.", 'cl3': "Do not ask me how I know.", 'cl4': "Or so I have been told.", 'cl5': "Hold on to that.",
+ 'cl6': "Keep it. You will need it.", 'cl7': "It suits you.", 'cl8': "You always were quick.", 'cl9': "I never tire of watching.", 'cl10': "Forgive me. I am only thinking aloud.",
+ # kills
+ 'k1': "Clean.", 'k2': "That one remembered you.", 'k3': "He will not rise again. Probably.", 'k4': "Efficient. You always were.", 'k5': "One less voice in the walls.",
+ 'k6': "They keep coming. So do you.", 'k7': "Do you feel the rhythm?", 'k8': "Good. Again.", 'k9': "Mercy was never your habit.", 'k10': "There is a name carved beneath him. You would not like it.",
+ 'k11': "He was somebody's son, once. Everyone here was.", 'k12': "Your hands do not hesitate. Interesting.",
+ 'ks1': "Three in a breath. Do not stop now.", 'ks2': "You are warming up. Good.", 'ks3': "A crowd. You used to love a crowd.", 'ks4': "They fall like they are rehearsed.", 'ks5': "Is that anger, or is that joy? You never could tell.",
+ 'k1st': "The first one is always the quietest.", 'k1st2': "And so it begins again.", 'k1st3': "Your hands remember, even if you do not.",
+ # combos
+ 'cb1': "Beautiful.", 'cb2': "You fight like someone who has done this ten thousand times.", 'cb3': "Oh, that was cruel. I liked it.", 'cb4': "Faster. You are still holding back.",
+ 'cb5': "That rhythm. Someone taught you that rhythm.", 'cb6': "Yes. Yes. Do not let them breathe.", 'cb7': "The whole room is afraid of you now.", 'cb8': "That is how a champion moves.",
+ 'cbh1': "Stop. Look at yourself. Do you see what you are?", 'cbh2': "Magnificent. And terrifying.",
+ # throws
+ 'th1': "Gravity is on your side.", 'th2': "You never did like to hit a thing halfway.", 'th3': "He felt that in the walls.", 'th4': "Into the floor. Into the stone. They remember.",
+ 'th5': "Such a gentle grip. Such a terrible ending.", 'th6': "Hold them close. Closer. Now let go.", 'th7': "You enjoy that more than you admit.", 'th8': "The ground is always waiting.",
+ 'thw1': "The wall will remember him.", 'thw2': "Stone against stone. The stone wins.", 'thw3': "You might want to apologise to the masonry.",
+ 'bh1': "From behind. How dishonourable. How like you.", 'bh2': "He never even heard you. Lovely.", 'bh3': "Quiet. Quiet. There. Hold him.", 'bh4': "You know exactly where to put your arms, don't you.",
+ # damage taken, survival, flawless
+ 'hh1': "That will leave a mark.", 'hh2': "Ow. Even I felt that.", 'hh3': "Breathe. You have been hit harder than that.", 'hh4': "Do not stand there. Move.", 'hh5': "He hits like a door. Do not stand in front of the door.",
+ 'sv1': "There you are. I thought I had lost you.", 'sv2': "Still standing. I knew it.", 'sv3': "You are stubborn. It is the one thing that never changed.",
+ 'fl1': "Not a scratch. You have done this before.", 'fl2': "Untouched. Like a ghost. Like me.", 'fl3': "They cannot find you. Remarkable.", 'fl4': "You move as though the room were already in your memory.",
+ 'dg1': "Gone before it landed.", 'dg2': "You felt it coming. Did you feel it, or remember it?", 'dg3': "Graceful.", 'dg4': "Nothing touches you when you listen.",
+ 'bk1': "Patience. A guard is a conversation.", 'bk2': "Parried. They always forget you can do that.", 'bk3': "Good. Let them tire themselves out.",
+ # items
+ 'it1': "A weapon of sorts. Everything here is a weapon of sorts.", 'it2': "How very you. Picking up whatever is nearby.", 'it3': "It will break. Everything breaks. Swing anyway.", 'it4': "You carry it like you have carried it before.",
+ 'it5': "Do not get attached. They never last.", 'ib1': "And it breaks. As promised.", 'ib2': "Gone. Something else will do.", 'ib3': "Splinters. Pity.",
+ 'eat1': "Food. Down here. Do not ask where it came from.", 'eat2': "Eat. You will think more clearly.", 'eat3': "Better. Your colour is coming back.",
+ # level up
+ 'lv1': "Stronger. Or simply remembering.", 'lv2': "Another piece returns. Can you feel it settle?", 'lv3': "Yes. That is the shape you used to be.", 'lv4': "You grow. Be careful what you grow into.",
+ 'lv5': "Level five. You always did start slowly.", 'lv10': "Ten. The last time you reached ten, the walls changed.", 'lv15': "Fifteen. I have not seen you this strong in a long time.",
+ # spirits (each kind)
+ 'sp_ember': "Fire. Someone burned very brightly down here.", 'sp_frost': "Frost. A quiet one. He just wanted to rest.", 'sp_storm': "Lightning. She never could stay still.", 'sp_venom': "Poison. Gentle hands, once. Hard to believe.",
+ 'sp_blood': "Blood. Take what you need. It owes you.", 'sp_titan': "A giant. He carried walls on his back. Now he carries you.", 'sp_gale': "Wind. She wanted to leave. Let her help you instead.",
+ 'sp_hawk': "Eyes. The sharpest eyes in the keep. Use them.", 'sp_blade': "Blades. A swordsman who never lost a duel. Until he did.", 'sp_wolf': "A wolf. Loyal. Even here. Even now.",
+ 'sp_quake': "The earth itself. Stamp, and it answers.", 'sp_halo': "A halo. A saint, or someone who wanted to be one.",
+ 'spe1': "And it fades. They always do.", 'spe2': "Their strength is gone. The memory of it will linger.",
+ # floor arrival variants (theme 0..5, three each)
+ 'ft0a': "Stone Keep. Cold, patient, and older than your name.", 'ft0b': "These walls have heard every one of your footsteps.", 'ft0c': "Torchlight. Someone keeps these burning. I wonder who.",
+ 'ft1a': "The crypt. Mind the moss. It is not only moss.", 'ft1b': "Something is breathing under the floor. Do not step on it.", 'ft1c': "The dead are lighter here. Easier to wake.",
+ 'ft2a': "The forge. Everything here was made to be broken, or to break you.", 'ft2b': "Hear the hammers? They never stop. They are not making anything.", 'ft2c': "Heat. It reminds you of something. Do not chase it.",
+ 'ft3a': "Ice. It preserves things. Names, mostly.", 'ft3b': "So quiet. Listen. That is not wind.", 'ft3c': "Cold clarity. Use it. Think before you swing.",
+ 'ft4a': "Gold. Everyone wanted it. Look where it left them.", 'ft4b': "The temple is watching. The old gods are very patient.", 'ft4c': "Sand in the corridors. Something has been walking here.",
+ 'ft5a': "The sanctum. The walls are thin here. Do you feel it?", 'ft5b': "Nothing is solid in this place. Not even me.", 'ft5c': "Close now. So close. Do not look at the dark. It looks back.",
+ # boss intro / phase / hurt
+ 'bi1': "Goro guards this gate. He is not as slow as he looks.", 'bi2': "The Warden. He has never lost a prisoner. Or a fight.", 'bi3': "The Crimson Monk. Watch his feet. His feet tell the truth.",
+ 'bi4': "Bruno. Remember how this ends. Or do not. It will end anyway.", 'bi5': "Jin. He fights the way you used to. Do you see?", 'bi6': "Mako. The king of this place. Whatever he says, do not believe the smile.",
+ 'bi7': "Another keeper. They get harder the closer you come to the truth.",
+ 'ph1': "He is angry now. Good. Angry men make mistakes.", 'ph2': "Something broke in him. Be careful.", 'ph3': "He is holding nothing back. Neither should you.",
+ 'bd1': "He is faltering. Finish it.", 'bd2': "Almost. Almost.", 'bd3': "There. Do you see his guard open?",
+ # deaths with numbers: "You have fallen" + n + "times." + tail
+ 'dn_a': "You have fallen", 'dn_b': "times.", 'dn_b1': "time.", 'dn_c1': "I have counted every one.", 'dn_c2': "And yet here you are.", 'dn_c3': "It never gets easier to watch.",
+ 'dn_c4': "Each time, a little more of you stays.", 'dn_c5': "I will not tell you the number I am hoping for.", 'dn_first': "So. It finally happened. The first time is always the worst.",
+ 'dn_streak': "Again, so soon? Do not rush. The walls are not going anywhere.", 'dn_boss': "He is stronger than you remember. Or you are weaker. Either is fixable.", 'dn_floor1': "The very first floor. Please do not tell anyone.",
+ # idle / running / style
+ 'id1': "Why do you stop? Is something coming back to you?", 'id2': "Take your time. Time is the one thing I have plenty of.", 'id3': "I can wait. I am very good at waiting.", 'id4': "Listen. The walls are humming. Do you hear it?", 'id5': "You are thinking. Do not think too hard. It hurts.",
+ 'rn1': "In a hurry? The dungeon does not mind.", 'rn2': "Running. That is also very like you.", 'rn3': "Slow down. You are going to miss something.",
+ 'st_fist1': "You favour your fists. You always did.", 'st_fist2': "Hands first. Feet second. That is a boxer's habit.", 'st_kick1': "So many kicks. Someone taught you to dance, once.", 'st_kick2': "You kick like you are afraid to get close. You are not afraid. You are being careful.",
+ 'st_throw1': "You like to throw them. Why is that?", 'st_dodge1': "You dodge before you decide to. That is not training. That is instinct.",
+ # welcome back
+ 'wb1': "You came back. They always do.", 'wb2': "Again. Good. I kept the lights on.", 'wb3': "Welcome home. If you can call it that.", 'wb4': "I wondered if you would return. I was not worried. Much.", 'wb5': "Another descent. Another chance to remember.",
+ # mystery fillers, early (floors 1-2)
+ 'm_e1': "You take your coffee black. You always did.", 'm_e2': "There is a scar on your left hand. You will remember it, soon.", 'm_e3': "Do you hear the crowd? No. Not yet.", 'm_e4': "You wore a green robe once. It was a ridiculous colour.",
+ 'm_e5': "I know your favourite song. I will not hum it. It would break the spell.", 'm_e6': "You were not always alone. That is all I will say.", 'm_e7': "They called you something, in the arena. It was short.", 'm_e8': "Left. Right. Left. You never needed to think about it.",
+ 'm_e9': "Every door in this place is a door you have opened before.", 'm_e10': "Do not look for a way out. Look for a way down.", 'm_e11': "Your name starts with a hard sound. That is all I will give you.", 'm_e12': "You hum when you fight. Did you know?",
+ 'm_e13': "It was raining the day you came here. I remember the sound on the roof.", 'm_e14': "There is a photograph. You are in it. So am I. That is all I will say.",
+ # mystery, mid (3-4)
+ 'm_m1': "Someone is waiting for you at the very bottom. I will not say who.", 'm_m2': "I made a promise, once. I am still keeping it.", 'm_m3': "You asked me to hide the truth from you. I am still wondering why.", 'm_m4': "There was a door you wanted closed. It is still closed.",
+ 'm_m5': "Do you remember the smell of the ring? Sweat, and rain, and old rope.", 'm_m6': "The ones who rise were your opponents. Every one. Did you know that?", 'm_m7': "I wonder what you would do if I told you who I am.",
+ 'm_m8': "Your hands shake when you are afraid. They are not shaking now. Good.", 'm_m9': "You were very good at forgetting. That was the first thing you ever mastered.", 'm_m10': "A boy used to watch you train. He had your eyes.",
+ 'm_m11': "The champion never fell. He simply stopped getting up. That was a choice.", 'm_m12': "You said, I will never come back here. And yet.", 'm_m13': "I could tell you everything, but then there would be no reason to climb.", 'm_m14': "There is a name on the last wall. It is almost yours.",
+ # mystery, late (5-6+)
+ 'm_l1': "We are very close now. Can you feel how thin it is?", 'm_l2': "I am so tired of being the only one who remembers.", 'm_l3': "When you reach the bottom, you will hate me. I have accepted that.", 'm_l4': "Everything I have told you is true. Everything I have not told you is worse.",
+ 'm_l5': "You built this place. Not the stone. The reason for it.", 'm_l6': "Forgive me. I have been watching you suffer for such a long time.", 'm_l7': "At the very bottom there is a chair. It has your name on it. Do not sit down.", 'm_l8': "Do you know what a keeper is? Someone who cannot leave.",
+ 'm_l9': "I wonder if the version of you at the bottom is waiting for the version of you descending.", 'm_l10': "There is a way to end this. You will not like it. I will not stop you.", 'm_l11': "I am not as kind as I sound. You should remember that.", 'm_l12': "Whatever you decide down there, I was always on your side.",
+ 'm_l13': "Only a little further. I can hear him breathing.", 'm_l14': "I lied about one thing. Only one. You will know it when you see it.",
+ # enemy sightings (once ever) by role
+ 'see_zombie': "The slow ones. They do not know they are dead.", 'see_skeleton': "Bones. They are lighter than they look. They hit harder than they look.", 'see_ghoul': "A ghoul. Faster than the others. Hungrier.",
+ 'see_spider': "Eight legs. Do not let it climb on you.", 'see_imp': "An imp. They throw fire. Do not stand still.", 'see_brute': "A brute. Do not trade blows. Move around him.",
+ 'see_cinder': "Embers with teeth. They bite when you stand near the heat.", 'see_wraith': "A wraith. Cold to the touch. Cold to the memory.", 'see_yeti': "Something big. Something furry. Something very angry.",
+ 'see_mage': "A mage. Kill him first. Always the mage first.", 'see_frostwolf': "A wolf of ice. Loyalty is cheap here.", 'see_mummy': "Wrapped in the old dead. They burn. Remember that.",
+ 'see_guardian': "Gilded stone. He will not stop. You must.", 'see_scarab': "A scarab. They swarm. Keep moving.", 'see_voidling': "A voidling. It will appear behind you. Turn around.",
+ 'see_cultist': "Cultists. They worship something you used to know.", 'see_horror': "I will not name that one. Do not look at it too long.", 'see_watcher': "An eye. It sees everything. It remembers more.",
+ 'see_archer': "An archer. Do not walk in straight lines.", 'see_knight': "A knight. Strike him from behind, or wait for his shield to drop.", 'see_halberd': "A halberd. Long reach. Get inside it.",
+ 'see_bat': "Bats. Annoying. Unpredictable. Squash them quickly.", 'see_dasher': "He charges. Sidestep him. Then hit him as he turns.", 'see_phantom': "A phantom. Hit it while it is solid.",
+ 'see_doppel': "Is that you? No. No, it only borrowed your shape.", 'see_shaman': "A shaman. He keeps the others alive. Remove him.", 'see_berserker': "A berserker. Do not stand your ground. Dance.",
+ 'see_bull': "A bull. A great deal of weight. A great deal of rage. Step aside.", 'see_splitter': "It splits when you strike it. Hit it harder.", 'see_counter': "He counters. Do not be predictable.",
+ 'see_ironhide': "Ironhide. Punches slide off him. Throw him instead.", 'see_ninja': "Quiet, fast and deadly. Watch the shadows.", 'see_bomber': "He carries explosives. Do not be near him when he falls.",
+ 'see_porcupine': "Spines. Do not hold on to him for long.", 'see_tombscarab': "Beetles. Armoured. Hit them from above, or from behind.",
+ 'see_any': "Something new. Be careful. I do not know that one either.",
+}
+for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty thirty-five forty fifty".split()):
+    pass
+NUMS = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty".split()
+for i, w in enumerate(NUMS): BANK['n%d' % (i + 1)] = w

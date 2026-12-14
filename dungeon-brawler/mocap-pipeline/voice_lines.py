@@ -4,7 +4,7 @@ import subprocess, sys, json, os
 LINES = {
  'intro1': "Wake up. Please. You have been asleep for such a long time.",
  'intro2': "You do not remember your name. That is alright. I remember it.",
- 'intro3': "There is a way out of this place. Six gates, and six keepers. Climb, and I will tell you who you are.",
+ 'intro3': "There is a way out of this place. Six gates, and six keepers. Go down, and I will tell you who you are.",
  'f1': "The Keep of Echoes. You have walked these halls before. Your hands remember, even if you do not.",
  'f2': "Do not be afraid of the ones who rise. They were fighters once. So were you.",
  'f3': "Something burns here, to melt down old belts and old names. Mind the heat.",
@@ -38,7 +38,7 @@ LINES = {
  'a7': "Keep moving. The walls are patient. I am not.",
  'a8': "There was a time you wanted to forget all of this. I granted your wish.",
  'a9': "Good. Just like that. Your hands are remembering.",
- 'a10': "Someone is waiting at the top. I will not say who.",
+ 'a10': "Someone is waiting at the bottom. I will not say who.",
  'name': "I wonder what you will do, when you remember. I wonder if you will forgive me.",
 }
 import numpy as np, soundfile as sf
