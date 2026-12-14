@@ -2944,7 +2944,7 @@ const narr = (() => {
     const c = have.filter(i => score(i) === m), id = c[Math.floor(Math.random() * c.length)];
     sess[id] = (sess[id] || 0) + 1; used[id] = (used[id] || 0) + 1; return id;
   }
-  const mystery = () => pick([...ids('m_' + tier(), 32), ...(tier() === 'e' ? ids('a', 20) : [])]);
+  const mystery = () => pick([...ids('m_' + tier(), 48), ...(tier() === 'e' ? ids('a', 28) : [])]);
   function utter(main, o = {}) {   // main: array of ids; o.pri 0 chatter .. 3 must-speak
     const pri = o.pri || 0, t = now();
     if (audio.muted && !audio.ctx) return false;
@@ -2958,7 +2958,7 @@ const narr = (() => {
     if (!o.bare && pri <= 1 && Math.random() < 0.2) parts.push(pick(ids('op', 12)));
     parts.push(...main.filter(Boolean));
     const len = parts.reduce((s, i) => s + (VOICE_TEXT[i] || '').length, 0);
-    if (!o.bare && len < 70 && Math.random() < (o.tail === undefined ? 0.3 : o.tail)) parts.push(Math.random() < 0.55 ? pick(ids('cl', 16)) : mystery());
+    if (!o.bare && len < 70 && Math.random() < (o.tail === undefined ? 0.3 : o.tail)) parts.push(Math.random() < 0.55 ? pick(ids('cl', 19)) : mystery());
     parts.forEach((id, i) => { voice.q.push({ id, delay: i ? 0 : (o.delay || 0), cont: i > 0 }); voiceLoad(id); });
     save(); return true;
   }
@@ -2970,7 +2970,7 @@ const narr = (() => {
       st.streak = t - st.streakT < 6 ? st.streak + 1 : 1; st.streakT = t;
       if (st.kills === 1 && st.fresh) { st.fresh = false; utter([pick(['k1st', 'k1st2', 'k1st3'])], { pri: 2, delay: 0.6, tail: 0.1 }); return; }
       if (st.streak === 4) { utter([pick(['ks1', 'ks2', 'ks3', 'ks4', 'ks5'])], { pri: 1, delay: 0.5 }); return; }
-      if (roll(0.05)) utter([pick(ids('k', 22))], { pri: 0, delay: 0.5 });
+      if (roll(0.05)) utter([pick(ids('k', 27))], { pri: 0, delay: 0.5 });
     },
     combo(n) {
       st.combo = n; const tr = n >= 25 ? 3 : n >= 15 ? 2 : n >= 8 ? 1 : 0;
@@ -2980,7 +2980,7 @@ const narr = (() => {
       st.lastHurt = now(); st.quiet = 0; st.flaw = false; st.hits++;
       if (dmg > p.maxHp * 0.16 && roll(0.2)) utter([pick(ids('hh', 10))], { pri: 1, delay: 0.4, tail: 0.1 });
     },
-    thrown(C) { st.throws++; if (roll(0.45)) utter([pick(C.wall ? ids('thw', 3) : ids('th', 16))], { pri: 2, delay: 1.4 }); },
+    thrown(C) { st.throws++; if (roll(0.45)) utter([pick(C.wall ? ids('thw', 3) : ids('th', 19))], { pri: 2, delay: 1.4 }); },
     behind() { if (roll(0.5)) utter([pick(ids('bh', 4))], { pri: 2, delay: 0.5, tail: 0.1 }); },
     dodge() { st.dodges++; if (roll(0.08)) utter([pick(ids('dg', 7))], { pri: 0, delay: 0.5, tail: 0.1 }); },
     parry() { if (roll(0.08)) utter([pick(ids('bk', 3))], { pri: 0, delay: 0.5, tail: 0.1 }); },
@@ -3031,7 +3031,7 @@ const narr = (() => {
       // idle / running
       const moving = p.moveInput && p.moveInput.lengthSq() > 0.05, enemiesNear = fighters.some(f => f.team === 1 && f.state !== S.KO && Math.hypot(f.pos.x - p.pos.x, f.pos.z - p.pos.z) < 10);
       st.idleT = moving || enemiesNear ? 0 : st.idleT + dt; st.runT = Math.hypot(p.vel.x, p.vel.z) > (p.walkSpeed || 3) * 1.35 ? st.runT + dt : 0;
-      if (st.idleT > 25) { st.idleT = 0; utter([pick(ids('id', 8))], { pri: 0, tail: 0.1 }); }
+      if (st.idleT > 25) { st.idleT = 0; utter([pick(ids('id', 11))], { pri: 0, tail: 0.1 }); }
       if (st.runT > 9) { st.runT = 0; if (roll(0.5)) utter([pick(ids('rn', 3))], { pri: 0, tail: 0 }); }
       // habits
       st.styleT -= dt;
@@ -4636,7 +4636,7 @@ const BOSSES = [
   { name: 'Ryuen', title: 'The Crimson Monk', base: 'Monk', moves: ['e_lunge', 'e_side_kick', 'e_high_kick'], top: 0xa01820, band: 0x111111 },
   { name: 'Bruno', title: 'Bonebreaker', base: 'Thug', moves: ['e_haymaker', 'e_haymaker', 'e_front_kick', 'e_side_kick', 'throw'], top: 0x1a1a1a, band: 0xe0e0e0 },
   { name: 'Jin', title: 'Shadow Ronin', base: 'Duelist', moves: ['e_lunge', 'e_high_kick', 'e_jab', 'e_side_kick'], top: 0x14141e, band: 0x8a3aff },
-  { name: 'Mako', title: 'The Dungeon King', base: 'Brawler', moves: ['e_haymaker', 'e_high_kick', 'e_lunge', 'e_side_kick', 'e_front_kick', 'throw'], top: 0x5a3a00, band: 0xffd700 },
+  { name: 'Mako', title: 'Keeper of the Last Door', base: 'Brawler', moves: ['e_haymaker', 'e_high_kick', 'e_lunge', 'e_side_kick', 'e_front_kick', 'throw'], top: 0x5a3a00, band: 0xffd700 },
 ];
 const tellTex = col => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? 9 : 31; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.fill(); return new THREE.CanvasTexture(c); };
 const tellTexY = tellTex('#ffd23a'), tellTexR = tellTex('#ff2a1a'), tellTexB = tellTex('#3a8aff');
