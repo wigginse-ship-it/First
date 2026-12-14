@@ -687,8 +687,14 @@ function lightRooms(T, shift) {
       if (kind === 'beam' || kind === 'storm') {   // free-standing: toward the middle, kept apart
         const [cx, cy] = roomCenter(r), c = cellPos(cx, cy); x = c.x + (k ? -1 : 1) * rint(0, 1) * CELL * 0.7; z = c.z + (k ? 1 : -1) * rint(0, 1) * CELL * 0.7;
       } else {   // against a wall
-        const mid = sd % 2 ? r.y + rint(1, Math.max(1, r.h - 2)) : r.x + rint(1, Math.max(1, r.w - 2));
-        const cx = sd === 0 || sd === 2 ? mid : sd === 1 ? r.x + r.w - 1 : r.x, cy = sd === 0 ? r.y : sd === 2 ? r.y + r.h - 1 : mid, c = cellPos(cx, cy), off = CELL / 2 - 0.4;
+        let cx = 0, cy = 0, ok = false;
+        for (let tries = 0; tries < 24 && !ok; tries++) {   // only on solid stretches of wall: never in a doorway or corridor mouth
+          const mid = sd % 2 ? r.y + rint(0, r.h - 1) : r.x + rint(0, r.w - 1);
+          cx = sd === 0 || sd === 2 ? mid : sd === 1 ? r.x + r.w - 1 : r.x; cy = sd === 0 ? r.y : sd === 2 ? r.y + r.h - 1 : mid;
+          const ox = sd === 1 ? 1 : sd === 3 ? -1 : 0, oy = sd === 2 ? 1 : sd === 0 ? -1 : 0, ax = oy ? 1 : 0, ay = ox ? 1 : 0;
+          ok = !isFloor(cx + ox, cy + oy) && !isFloor(cx + ox + ax, cy + oy + ay) && !isFloor(cx + ox - ax, cy + oy - ay);
+        }
+        const c = cellPos(cx, cy), off = CELL / 2 - 0.4;
         x = c.x + (sd === 1 ? off : sd === 3 ? -off : 0); z = c.z + (sd === 2 ? off : sd === 0 ? -off : 0);
       }
       const src = addSource(kind, x, z, pal[(i + k) % pal.length], kind === 'brazier' ? I * 1.25 : I); src.room = i;
@@ -5429,7 +5435,7 @@ go.addEventListener('click', () => {
   const el = document.documentElement;
   if (el.requestFullscreen && matchMedia('(pointer: coarse)').matches) el.requestFullscreen().catch(() => {});
 });
-window.__ROLES = ROLES; window.__MODELS = MODELS; window.__world = world;
+window.__lights = () => lightSources; window.__ROLES = ROLES; window.__MODELS = MODELS; window.__world = world;
 window.__game = { pickupProp, endIntroCine, narr, voice, hud, grantSpirit, clearSpirits, spawnSpirit, SPIRITS, say, spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
 }
 </script>
