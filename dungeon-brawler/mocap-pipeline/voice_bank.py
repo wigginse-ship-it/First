@@ -133,3 +133,20 @@ BANK.update({
 })
 
 BANK.update({'lv5': "You always did start slowly. And then you did not stop.", 'lv10': "The last time you were this strong, the walls changed.", 'lv15': "I have not seen you like this in a very long time."})
+
+BANK.update({'m_m15': "You cannot leave until you have seen the very bottom.", 'm_l15': "The way out begins at the very bottom. That is the cruelty of it."})
+
+BANK.update({
+ 'kb1': "Sir Aldric. He swore an oath to guard this door, and then forgot whom he swore it to. You know the feeling.",
+ 'kd1': "He remembered, at the end. Did you hear? He said a name. It was not his own.",
+ 'kb2': "The Gravewarden. He counts the bones in the crypt, and he is always one short. Do not let him count you.",
+ 'kd2': "Now the count is right. That is all he ever wanted.",
+ 'kb3': "The Furnace Tyrant. Something old, fed to the forge so that the forge would not starve. It does not know the forge is cold.",
+ 'kd3': "The fires are going out. Down here, that is not always good news.",
+ 'kb4': "The Pale Mare. The last thing the rider saw. She still waits for someone to ride her.",
+ 'kd4': "Ride on, then. You were always going to.",
+ 'kb5': "Sekhet. The temple was built around her, not the other way. She has been coiled here since before the gold.",
+ 'kd5': "The gods are quieter now. I did not think they could be.",
+ 'kb6': "The Archivist. It has recorded every fight you have ever had. It would like to show you the ones you lost.",
+ 'kd6': "It kept a file on you. Thicker than you would like. I took the last page. Do not ask.",
+})
