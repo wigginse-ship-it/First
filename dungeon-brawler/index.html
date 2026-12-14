@@ -1649,6 +1649,10 @@ class Fighter {
       if (a.projectile === 'star' || BOLTS[a.projectile]) spawnShuriken(this, hand, tgt, a.projectile);
       else { const lead = game.player.pos.clone(); spawnBomb(this, hand, lead.setY(0.18)); }
     }
+    if (this === game.player && this.wantDodge && !a.throw && !a.projectile && f >= (a.startup || 0) + (a.active || 4) + 3) {   // dodge-cancel out of the recovery
+      this.wantDodge = false; this.buffered = ''; this.bufferFrames = 0; this.ribbon && (this.ribbon.done = true); this.ribbon = null;
+      hud.pop('CANCEL'); ringFx(this.pos, 0x9fe0ff, 1.2); this.startDodge(); return { x: 0, z: 0 };
+    }
     if (this === game.player && (this.buffered === 'PK' || this.buffered === 'KG') && !a.special && !a.throw && a.cancel && f >= a.cancel[0] && f <= a.cancel[1]) {
       const n = this.attackFor(this.buffered); this.buffered = ''; this.bufferFrames = 0; this.startAttack(n, true); return { x: 0, z: 0 };
     }
@@ -2174,7 +2178,7 @@ class Player extends Fighter {
       this.noRun = analog < 0.01 && !input.runOn && !calm && !this.target; }   // locked on: always free to run (the lock-on branch already limits it to closing in or backing off)
     // dodge: a quick tap on a direction (touch pad or keyboard)
     if (input.tapDir) {
-      if (this.state === S.FREE || this.state === S.BLOCK) { this.dodgeStick = { x: input.tapDir.x, y: input.tapDir.y }; this.wantDodge = true; }
+      if (this.state === S.FREE || this.state === S.BLOCK || this.state === S.ATTACK) { this.dodgeStick = { x: input.tapDir.x, y: input.tapDir.y }; this.wantDodge = true; }
       input.tapDir = null;
     }
     if (consume('lock')) { this.autoLock = !(this.autoLock ?? true); hud.flash(this.autoLock ? 'Auto lock-on: ON' : 'Auto lock-on: OFF'); if (!this.autoLock) this.target = null; }
