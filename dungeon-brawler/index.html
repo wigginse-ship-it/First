@@ -5100,9 +5100,9 @@ const M_MOVES = {
   mb_flurry2: { startup: 14, active: 5, recovery: 8, dmg: 6, push: 1.5, lunge: 3, lunge_from: 7, lunge_to: 12, chain: 'mb_flurry3' },
   mb_flurry3: { startup: 16, active: 6, recovery: 38, dmg: 11, push: 4, lunge: 4, lunge_from: 9, lunge_to: 15, knockback: 2 },
   mb_oath: { startup: 30, active: 8, recovery: 8, dmg: 14, push: 4, lunge: 10, lunge_from: 20, lunge_to: 34, act: 'jump', knockback: 2, chain: 'mb_oath2' },   // Aldric's oath-breaker: a leaping strike...
-  mb_oath2: { startup: 26, active: 8, recovery: 8, dmg: 18, push: 5, knockback: 3, radius: 0.9, chain: 'mb_oath3' },   // ...a crushing overhead blow...
-  mb_oath3: { startup: 28, active: 12, recovery: 56, dmg: 24, push: 6, radius: 1.5, lunge: 2, lunge_from: 28, lunge_to: 38, knockback: 4 },   // ...and a great spinning cleave
-  mb_backhand: { startup: 40, active: 12, recovery: 50, dmg: 21, push: 6, radius: 1.35, knockback: 5, lunge: 2.5, lunge_from: 40, lunge_to: 50, tell: 22, ko: { clip: 'ko', knock: 10, side: 6, launch: 3, spin: 20, speed: 1.1, slow: true } },   // a slow, grand backhanded slap
+  mb_oath2: { startup: 26, active: 8, recovery: 8, dmg: 18, push: 5, knockback: 3, radius: 0.65, chain: 'mb_oath3' },   // ...a crushing overhead blow...
+  mb_oath3: { startup: 28, active: 12, recovery: 56, dmg: 24, push: 6, radius: 1.05, lunge: 2, lunge_from: 28, lunge_to: 38, knockback: 4 },   // ...and a great spinning cleave
+  mb_backhand: { startup: 40, active: 12, recovery: 50, dmg: 21, push: 6, radius: 0.95, knockback: 5, lunge: 2.5, lunge_from: 40, lunge_to: 50, tell: 22, ko: { clip: 'ko', knock: 10, side: 6, launch: 3, spin: 20, speed: 1.1, slow: true } },   // a slow, grand backhanded slap
   mb_fire: { startup: 26, active: 2, recovery: 36, dmg: 10, projectile: 'fire' }, mb_ice: { startup: 26, active: 2, recovery: 36, dmg: 9, projectile: 'ice' }, mb_void: { startup: 28, active: 2, recovery: 36, dmg: 12, projectile: 'void' },
 };
 for (const k in M_MOVES) MOVES[k] = Object.assign({ ko: { clip: 'ko', knock: 5, launch: 3, speed: 1.2 }, hitstun: 16, blockstun: 10, limb: 'front', radius: 0.4, push: 2, next: {} }, M_MOVES[k]);
