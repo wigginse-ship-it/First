@@ -1970,7 +1970,7 @@ class Fighter {
           m.vel.y = 4;
         }
       }
-      if (this.rise && !this.risen && !this.boss) {   // zombies get back up once
+      if (this.rise && !this.risen && !this.boss && this.anim && !(this instanceof Beast)) {   // zombies get back up once
         this.risen = true;
         if (Math.random() < 0.2) say('rise', { delay: 0.8 }); setTimeout(() => { if (this.removed || this.corpse || this.state !== S.KO) return; this.revive(); this.hp = this.maxHp * 0.45; this.armorCount = 0; hud.pop('RISES AGAIN!'); ringFx(this.pos, 0x7aff6a, 2); sfx('boss', 0.4); }, 1500);
       } else game.onDied(this, k);
@@ -5190,7 +5190,7 @@ const game = {
       e = new Enemy({ name: nm, moveset: ENEMY_MOVES[nm], colors, maxHp: (45 + 12 * f) * HPM, atk: (8 + f) * 1.35 * DMGM, def: 9 + 0.6 * f, xpValue: 10 + 4 * f, blockSkill: Math.min(0.6, 0.2 + 0.08 * f) });
     }
     if (!(role && String(role).startsWith('k_'))) {
-      if (f >= 2 && !(e instanceof Slime) && Math.random() < Math.min(0.7, 0.2 * (f - 1))) e.rise = true;   // rising dead
+      if (f >= 2 && !(e instanceof Slime) && !(e instanceof Beast) && Math.random() < Math.min(0.7, 0.2 * (f - 1))) e.rise = true;   // rising dead
       if (f >= 4) { e.walkSpeed *= 1.12; e.runSpeed *= 1.12; }
       if (f >= 3 && Math.random() < Math.min(0.5, 0.12 * (f - 2)) ) {   // elites
         e.maxHp *= 1.7; e.hp = e.maxHp; e.atk *= 1.25; e.xpValue = Math.round(e.xpValue * 2.2); e.name = 'Elite ' + e.name; e.elite = true;
@@ -5212,7 +5212,7 @@ const game = {
     clearGibs();
     this.spikes = []; this.barrels = []; this.shrines = []; this.ambush = null; this.ambushRooms = []; this.darkRooms = new Set(); this.deal = null;
     this.floorT = 0;
-    const mk = Object.keys(MODS); this.mod = this.floor >= 2 ? mk[rint(0, mk.length - 1)] : null;
+    const mk = Object.keys(MODS); this.mod = null;   // floor modifiers (glass cannon, volatile, darkness...) are switched off: a regular playthrough
     const cast = THEME_CAST[(this.floor - 1) % THEME_CAST.length];
     const pool = [];
     for (const k of cast[0]) for (let i = 0; i < 3; i++) pool.push(k);   // the theme's own enemies show up most
