@@ -1658,6 +1658,8 @@ class Fighter {
     }
     if (f === a.startup - 2) sfx('whoosh', this === game.player ? 0.9 : 0.5);
     if (a.pickup && f === a.startup) { const k = this.pickTarget; this.pickTarget = null; if (k && props.includes(k) && !this.held) pickupProp(this, k); }
+    if (a.quake && f === a.startup + 3 && this !== game.player) { ringFx(this.pos, 0xd8c08a, a.quake); cam.shake = Math.max(cam.shake, 0.5); sfx('heavy'); dustFx(this.pos, 8); areaHit(this.pos, this, a.quake, { dmg: a.dmg, hitstun: 22, blockstun: 10, push: 4, knockback: 3, noProc: false, ko: { clip: 'ko', knock: 7, launch: 4, speed: 1.1 } }); }
+    if (a.chain && this !== game.player && f >= a.startup + a.active + 2 && game.player && game.player.state !== S.KO) { this.startAttack(a.chain, true); return { x: 0, z: 0 }; }
     if (a.projectile === 'item' && f === a.startup) { throwHeld(this); }
     else if (a.projectile && f === a.startup && game.player) {
       const hand = this.tipWorld(a.limb || 'hd_r', new THREE.Vector3()), tgt = game.player.pos.clone().setY(1.2);
@@ -4714,12 +4716,12 @@ const ENEMY_MOVES = {
   Monk: { P: 'e_lunge', K: 'e_side_kick' }, Duelist: { P: 'e_lunge', K: 'e_high_kick' }, Kickboxer: { P: 'e_jab', K: 'e_high_kick' },
 };
 const BOSSES = [
-  { name: 'Goro', title: 'Gatekeeper', base: 'Bruiser', moves: ['e_haymaker', 'e_front_kick', 'e_jab', 'throw'], top: 0x3a1010, band: 0xf2c230 },
-  { name: 'Kade', title: 'Iron Warden', base: 'Kickboxer', moves: ['e_jab', 'e_high_kick', 'e_front_kick'], top: 0x4a5560, band: 0xff3a2a },
-  { name: 'Ryuen', title: 'The Crimson Monk', base: 'Monk', moves: ['e_lunge', 'e_side_kick', 'e_high_kick'], top: 0xa01820, band: 0x111111 },
-  { name: 'Bruno', title: 'Bonebreaker', base: 'Thug', moves: ['e_haymaker', 'e_haymaker', 'e_front_kick', 'e_side_kick', 'throw'], top: 0x1a1a1a, band: 0xe0e0e0 },
-  { name: 'Jin', title: 'Shadow Ronin', base: 'Duelist', moves: ['e_lunge', 'e_high_kick', 'e_jab', 'e_side_kick'], top: 0x14141e, band: 0x8a3aff },
-  { name: 'Mako', title: 'Keeper of the Last Door', base: 'Brawler', moves: ['e_haymaker', 'e_high_kick', 'e_lunge', 'e_side_kick', 'e_front_kick', 'throw'], top: 0x5a3a00, band: 0xffd700 },
+  { name: 'Goro', title: 'Gatekeeper', base: 'Bruiser', moves: ['e_haymaker', 'e_front_kick', 'e_jab', 'throw', 'm_horiz', 'stomp', 'headbutt', 'm_runjump'], top: 0x3a1010, band: 0xf2c230 },
+  { name: 'Kade', title: 'Iron Warden', base: 'Kickboxer', moves: ['e_jab', 'e_high_kick', 'e_front_kick', 'm_kick', 'z_kick', 'm_back', 'm_360'], top: 0x4a5560, band: 0xff3a2a },
+  { name: 'Ryuen', title: 'The Crimson Monk', base: 'Monk', moves: ['e_lunge', 'e_side_kick', 'e_high_kick', 'm_swipe', 'm_jump', 'm_360', 'headbutt'], top: 0xa01820, band: 0x111111 },
+  { name: 'Bruno', title: 'Bonebreaker', base: 'Thug', moves: ['e_haymaker', 'e_haymaker', 'e_front_kick', 'e_side_kick', 'throw', 'stomp', 'm_down', 'm_360', 'm_runjump'], top: 0x1a1a1a, band: 0xe0e0e0 },
+  { name: 'Jin', title: 'Shadow Ronin', base: 'Duelist', moves: ['e_lunge', 'e_high_kick', 'e_jab', 'e_side_kick', 'm_runjump', 'm_swipe', 'm_back', 'm_jump'], top: 0x14141e, band: 0x8a3aff },
+  { name: 'Mako', title: 'Keeper of the Last Door', base: 'Brawler', moves: ['e_haymaker', 'e_high_kick', 'e_lunge', 'e_side_kick', 'e_front_kick', 'throw', 'm_360', 'stomp', 'm_down', 'm_runjump', 'headbutt'], top: 0x5a3a00, band: 0xffd700 },
 ];
 const tellTex = col => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? 9 : 31; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.fill(); return new THREE.CanvasTexture(c); };
 const tellTexY = tellTex('#ffd23a'), tellTexR = tellTex('#ff2a1a'), tellTexB = tellTex('#3a8aff');
@@ -4872,7 +4874,7 @@ const MODELS = {
     });
   },
 };
-const MODEL_CLIPS = { idle: /idle|flying|standing/i, walk: /walk(?!slow)|walking/i, run: /run/i, attack: /attack(?!2)|punch|swordAttack/i, death: /death/i, hit: /hit/i };
+const MODEL_CLIPS = { idle: /idle|flying|standing/i, walk: /walk(?!slow)|walking/i, run: /run/i, attack: /attack(?!2)|punch|swordAttack/i, death: /death/i, hit: /hit/i, jump: /jump/i };
 class ModelBeast extends Beast {
   buildBody() {
     const g = MODELS.cache[this.model], root = new THREE.Group(); this.rig = root; this.visual.add(root); this.parts = {};
@@ -4901,6 +4903,21 @@ class ModelBeast extends Beast {
     this.acts = A; this.curA = null; this.facePrev = -1; this.faceSet = null; this.face = null;
     this.setAct('idle', false);
   }
+  attackFor() {
+    if (!this.moveSet) return super.attackFor();
+    const p = game.player, d = p ? Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) : 2;
+    let pool = this.moveSet.filter(m => m !== this.lastMove && !MOVES[m].projectile && (d > 3.2 || !/lunge|leap/.test(m) || Math.random() < 0.3));
+    if (!pool.length) pool = this.moveSet.filter(m => !MOVES[m].projectile);
+    const n = pool[rint(0, pool.length - 1)]; this.lastMove = n; return n;
+  }
+  think() {
+    super.think();
+    const proj = this.moveSet && this.moveSet.find(m => MOVES[m].projectile), p = game.player;
+    if (proj && this.aggro && p && this.state === S.FREE && (this.projCd = (this.projCd || 200) - 1) <= 0) {
+      const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+      if (d > 3.8 && d < 11) { this.projCd = rint(240, 420); this.startAttack(proj); } else this.projCd = 30;
+    }
+  }
   setAct(k, once, ts = 1) {
     const a = this.acts[k] || this.acts.idle; if (!a) return;
     if (a !== this.curA || once) {
@@ -4912,7 +4929,7 @@ class ModelBeast extends Beast {
   advanceAnim(dt) {
     this.idleTime += dt; const mv = Math.hypot(this.vel.x, this.vel.z), st = this.state, A = this.acts, rig = this.rig;
     if (st !== this.lastSt) {
-      if (st === S.ATTACK) { const d = (atkTotal(this.atkData) / 60) || 0.8, c = A.attack.getClip().duration; this.atkTS = Math.min(3, Math.max(0.6, c / d)); this.setAct('attack', true, this.atkTS); }
+      if (st === S.ATTACK) { const d = (atkTotal(this.atkData) / 60) || 0.8, c = A.attack.getClip().duration; const ak = this.atkData.act && A[this.atkData.act] ? this.atkData.act : 'attack'; this.atkAct = ak; const c2 = A[ak].getClip().duration; this.atkTS = Math.min(3, Math.max(0.6, c2 / d)); this.setAct(ak, true, this.atkTS); }
       else if (st === S.KO) this.setAct('death', true, 1.4);
       else if ((st === S.HITSTUN || st === S.BLOCKSTUN) && A.hit) this.setAct('hit', true, 1.5);
       this.lastSt = st;
@@ -4922,7 +4939,7 @@ class ModelBeast extends Beast {
       if (this.noWalkClip && k !== 'idle') rig.position.y = Math.abs(Math.sin(this.idleTime * 9)) * 0.12; else if (!this.fly) rig.position.y = lerp(rig.position.y, 0, 0.2);
     }
     if (this.fly) rig.position.y = this.fly + Math.sin(this.idleTime * 2.5) * 0.08;
-    if (st === S.ATTACK && this.curA === A.attack) this.curA.timeScale = this.windup > 0 ? 0.08 : this.atkTS;   // freeze in the wind-up pose so the attack reads
+    if (st === S.ATTACK && this.curA === A[this.atkAct || 'attack']) this.curA.timeScale = this.windup > 0 ? 0.08 : this.atkTS;   // freeze in the wind-up pose so the attack reads
     const wu = st === S.ATTACK && this.windup > 0 ? 0.35 + 0.3 * Math.sin(this.idleTime * 30) : 0;
     if (this.mats) for (const m of this.mats) m.emissive.setRGB(wu * (this.unblockableAtk ? 1 : 0.8), wu * (this.unblockableAtk ? 0.1 : 0.45), 0);
     if (wu > 0) rig.scale.setScalar(1 + 0.05 * Math.sin(this.idleTime * 30)); else if (rig.scale.x !== 1) rig.scale.setScalar(1);
@@ -4937,6 +4954,14 @@ const M_MOVES = {
   mb_bite: { startup: 14, active: 7, recovery: 24, dmg: 11, push: 3, lunge: 6, lunge_from: 14, lunge_to: 21 },
   mb_slam: { startup: 22, active: 8, recovery: 34, dmg: 15, push: 4.5, lunge: 3, lunge_from: 22, lunge_to: 28, knockback: 2 },
   mb_sting: { startup: 16, active: 6, recovery: 24, dmg: 9, push: 2, lunge: 7, lunge_from: 16, lunge_to: 22 },
+  mb_lunge: { startup: 18, active: 9, recovery: 30, dmg: 13, push: 3.5, lunge: 12, lunge_from: 16, lunge_to: 28, radius: 0.5 },   // a long charging rush
+  mb_leap: { startup: 28, active: 8, recovery: 38, dmg: 15, push: 4, lunge: 9, lunge_from: 20, lunge_to: 34, act: 'jump', quake: 2.4, knockback: 2 },   // spring and land with a shockwave
+  mb_sweep: { startup: 20, active: 11, recovery: 32, dmg: 12, push: 4.5, radius: 1.25, lunge: 1.5, lunge_from: 20, lunge_to: 28 },   // a wide arc
+  mb_quake: { startup: 32, active: 4, recovery: 42, dmg: 14, push: 4, radius: 0.5, quake: 3.6, knockback: 3 },   // ground slam, shockwave all round
+  mb_flurry: { startup: 11, active: 5, recovery: 5, dmg: 6, push: 1.5, lunge: 3, lunge_from: 11, lunge_to: 16, chain: 'mb_flurry2' },   // three quick strikes
+  mb_flurry2: { startup: 7, active: 5, recovery: 5, dmg: 6, push: 1.5, lunge: 3, lunge_from: 7, lunge_to: 12, chain: 'mb_flurry3' },
+  mb_flurry3: { startup: 9, active: 6, recovery: 30, dmg: 11, push: 4, lunge: 4, lunge_from: 9, lunge_to: 15, knockback: 2 },
+  mb_fire: { startup: 26, active: 2, recovery: 36, dmg: 10, projectile: 'fire' }, mb_ice: { startup: 26, active: 2, recovery: 36, dmg: 9, projectile: 'ice' }, mb_void: { startup: 28, active: 2, recovery: 36, dmg: 12, projectile: 'void' },
 };
 for (const k in M_MOVES) MOVES[k] = Object.assign({ ko: { clip: 'ko', knock: 5, launch: 3, speed: 1.2 }, hitstun: 16, blockstun: 10, limb: 'front', radius: 0.4, push: 2, next: {} }, M_MOVES[k]);
 const MR = (model, name, hint, short, o) => Object.assign({ name, hint, short, beast: 'model', model, move: 'mb_bite', hp: 1.0, poise: 1.0, size: 1.0, speed: 1.0 }, o);
@@ -4960,12 +4985,12 @@ Object.assign(ROLES, {
   drone: MR('robot', 'Archive Drone', 'A cataloguing machine that has begun to catalogue you.', 'fists glance off', { theme: 5, base: 'ironhide', move: 'mb_slam', hp: 1.3, poise: 1.5, tint: 0x6a8aff, speed: 1.0 }),
   lostraptor: MR('raptor', 'Time-lost Raptor', 'Out of its own age and furious about it.', 'dodge the leap', { theme: 5, speed: 1.6, hp: 1.0, size: 1.1, reach: 3, tint: 0xa06aff }),
   // keepers: one per floor
-  k_aldric: MR('knight', 'Sir Aldric the Oathless', 'A knight who swore an oath and forgot to whom.', 'a duellist', { theme: 0, keeper: 1, title: 'Keeper of the Outer Gate', move: 'mb_slam', hp: 5, poise: 5, size: 1.1, speed: 1.1 }),
-  k_warden: MR('skeleton', 'The Gravewarden', 'He counts the bones in the crypt. He is one short.', 'relentless', { theme: 1, keeper: 1, title: 'Keeper of the Ossuary', move: 'mb_slam', hp: 5, poise: 5, size: 1.1, speed: 1.0, tint: 0xa8c8a0, big: 1.7 }),
-  k_tyrant: MR('trex', 'The Furnace Tyrant', 'It has been feeding the forge for a very long time.', 'a charging giant', { theme: 2, keeper: 1, title: 'Keeper of the Foundry', move: 'mb_bite', hp: 6, poise: 6, size: 1.3, speed: 0.9, reach: 2.4, tint: 0xe0602a }),
-  k_mare: MR('horse', 'The Pale Mare', 'She was the last thing the rider saw.', 'fast and merciless', { theme: 3, keeper: 1, title: 'Keeper of the Frost', move: 'mb_slam', hp: 5, poise: 5, size: 1.1, speed: 1.4, reach: 2.6, tint: 0xe0f0ff, big: 1.3 }),
-  k_sekhet: MR('snake', 'Sekhet, Coil of Ages', 'The temple was built around her. Not the other way.', 'a giant serpent', { theme: 4, keeper: 1, title: 'Keeper of the Sun Vault', move: 'mb_sting', hp: 5, poise: 5, size: 1.4, speed: 1.2, reach: 2.8, tint: 0xe8c040, big: 3.2, dotHit: { dmg: 3, col: '#7aff6a', label: 'POISON' } }),
-  k_archivist: MR('robot', 'The Archivist', 'It has recorded every fight you have ever had. It would like to show you.', 'it knows your moves', { theme: 5, keeper: 1, title: 'Keeper of the Last Record', move: 'mb_slam', hp: 6, poise: 6, size: 1.2, speed: 1.1, tint: 0x8a6aff, big: 1.8 }),
+  k_aldric: MR('knight', 'Sir Aldric the Oathless', 'A knight who swore an oath and forgot to whom.', 'a duellist', { moves: ['mb_slam', 'mb_lunge', 'mb_flurry', 'mb_sweep', 'mb_leap'], theme: 0, keeper: 1, title: 'Keeper of the Outer Gate', move: 'mb_slam', hp: 5, poise: 5, size: 1.1, speed: 1.1 }),
+  k_warden: MR('skeleton', 'The Gravewarden', 'He counts the bones in the crypt. He is one short.', 'relentless', { moves: ['mb_slam', 'mb_flurry', 'mb_sweep', 'mb_quake', 'mb_lunge'], theme: 1, keeper: 1, title: 'Keeper of the Ossuary', move: 'mb_slam', hp: 5, poise: 5, size: 1.1, speed: 1.0, tint: 0xa8c8a0, big: 1.7 }),
+  k_tyrant: MR('trex', 'The Furnace Tyrant', 'It has been feeding the forge for a very long time.', 'a charging giant', { moves: ['mb_bite', 'mb_slam', 'mb_quake', 'mb_lunge', 'mb_sweep', 'mb_fire'], theme: 2, keeper: 1, title: 'Keeper of the Foundry', move: 'mb_bite', hp: 6, poise: 6, size: 1.3, speed: 0.9, reach: 2.4, tint: 0xe0602a }),
+  k_mare: MR('horse', 'The Pale Mare', 'She was the last thing the rider saw.', 'fast and merciless', { moves: ['mb_slam', 'mb_lunge', 'mb_leap', 'mb_flurry', 'mb_ice'], theme: 3, keeper: 1, title: 'Keeper of the Frost', move: 'mb_slam', hp: 5, poise: 5, size: 1.1, speed: 1.4, reach: 2.6, tint: 0xe0f0ff, big: 1.3 }),
+  k_sekhet: MR('snake', 'Sekhet, Coil of Ages', 'The temple was built around her. Not the other way.', 'a giant serpent', { moves: ['mb_sting', 'mb_lunge', 'mb_sweep', 'mb_flurry', 'mb_void'], theme: 4, keeper: 1, title: 'Keeper of the Sun Vault', move: 'mb_sting', hp: 5, poise: 5, size: 1.4, speed: 1.2, reach: 2.8, tint: 0xe8c040, big: 3.2, dotHit: { dmg: 3, col: '#7aff6a', label: 'POISON' } }),
+  k_archivist: MR('robot', 'The Archivist', 'It has recorded every fight you have ever had. It would like to show you.', 'it knows your moves', { moves: ['mb_slam', 'mb_flurry', 'mb_quake', 'mb_lunge', 'mb_leap', 'mb_void'], theme: 5, keeper: 1, title: 'Keeper of the Last Record', move: 'mb_slam', hp: 6, poise: 6, size: 1.2, speed: 1.1, tint: 0x8a6aff, big: 1.8 }),
 });
 // each floor theme has its own cast: three new types plus three older ones
 const THEME_CAST = [
@@ -5131,7 +5156,7 @@ const game = {
     } else if (role && ROLES[role].beast) {
       const R = ROLES[role], b = R.base || role, sz = R.size || 1, sp = R.speed || 1;
       const BC = R.beast === 'model' ? (MODELS.ready(R.model) ? ModelBeast : null) : Beast; if (!BC) { MODELS.load(R.model); return this.spawnEnemy(r, 'rat' === role ? 'archer' : ['frostwolf', 'spider', 'bat'][rint(0, 2)]); }
-      e = new BC({ model: R.model, modelYaw: (CREATURE[R.model] || {}).yaw || 0, modelH: (CREATURE[R.model] || { h: 1 }).h * (R.big || 1) * (R.size || 1), noWalkClip: R.noWalkClip, name: R.name, title: R.title, keeper: R.keeper, beast: R.beast, tint: R.tint, moveName: R.move, fly: R.fly || 0, size: sz, hurtR: 0.5 * sz, hurtH: (R.fly ? 2.0 : 1.0) * sz, radius: 0.34 * sz, walkSpeed: 1.9 * sp, runSpeed: 4.4 * sp, attackRange: R.reach || (R.ranged ? 1.5 : 1.7), maxHp: (45 + 12 * f) * R.hp * HPM, atk: (8 + f) * 1.35 * DMGM, def: 9 + 0.6 * f, xpValue: 12 + 4 * f, poise: (22 + f * 4) * R.poise });
+      e = new BC({ model: R.model, modelYaw: (CREATURE[R.model] || {}).yaw || 0, modelH: (CREATURE[R.model] || { h: 1 }).h * (R.big || 1) * (R.size || 1), noWalkClip: R.noWalkClip, name: R.name, title: R.title, keeper: R.keeper, beast: R.beast, tint: R.tint, moveName: R.move, moveSet: R.moves, fly: R.fly || 0, size: sz, hurtR: 0.5 * sz, hurtH: (R.fly ? 2.0 : 1.0) * sz, radius: 0.34 * sz, walkSpeed: 1.9 * sp, runSpeed: 4.4 * sp, attackRange: R.reach || (R.ranged ? 1.5 : 1.7), maxHp: (45 + 12 * f) * R.hp * HPM, atk: (8 + f) * 1.35 * DMGM, def: 9 + 0.6 * f, xpValue: 12 + 4 * f, poise: (22 + f * 4) * R.poise });
       e.mech = b; e.roleKey = role; e.ranged = R.ranged ? 'beast' : null; Object.assign(e, { dotHit: R.dotHit, slowHit: R.slowHit });
     } else if (role) {
       const R = ROLES[role], b = R.base || role, sz = R.size || 1, sp = R.speed || 1;
