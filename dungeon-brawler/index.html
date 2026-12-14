@@ -217,7 +217,15 @@ function copyPose(a, out) { out.hy = a.hy; out.rx = a.rx; out.rz = a.rz; out.d.s
 // ------------------------------------------------------------ input
 const input = { held: {}, taps: {}, move: { x: 0, y: 0 }, touchMove: { x: 0, y: 0 }, camDelta: { x: 0, y: 0 } };
 const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyJ: 'block', KeyK: 'punch', KeyL: 'kick', Space: 'jump', ShiftLeft: 'dodge', ShiftRight: 'dodge', Tab: 'lock', KeyQ: 'cam_left', KeyE: 'cam_right', KeyI: 'gear', Escape: 'gear', KeyP: 'gear', KeyM: 'mute' };
+function breakFree(p) {   // mash any button to wrench out of an enemy's grip
+  const g = p.grabber; p.struggle = 0; p.grabImmune = 3.5;
+  if (g) { g.grabbed = null; const fw = g.forward(); g.setState(S.HITSTUN); g.stun = 45; g.sf = 0; g.knock.set(fw.x * 2.5, 0, fw.z * 2.5); }
+  p.grabber = null; p.invuln = false; p.setState(S.FREE); p.pos.y = 0;
+  if (g) { const dx = p.pos.x - g.pos.x, dz = p.pos.z - g.pos.z, d = Math.hypot(dx, dz) || 1; p.knock.set(dx / d * 5, 0, dz / d * 5); }
+  hud.pop('ESCAPED!'); ringFx(p.pos, 0x9fe0ff, 1.8); sfx('dodge'); cam.shake = Math.max(cam.shake, 0.25);
+}
 function press(a) {
+  { const p = game.player; if (p && p.state === S.THROWN && p.grabber && a !== 'mute' && a !== 'gear') { p.struggle = (p.struggle || 0) + (a === 'dodge' ? 2 : 1); if (p.struggle >= 3) breakFree(p); } }
   if (game.cine && game.cine.phase !== 'hold' && a !== 'mute' && game.cine.t > 0.3) { game.cine.skip = true; return; }
   if (game.introCine && a !== 'mute') { if (game.introCine.t > 1.0) endIntroCine(); return; }
   if (game.bossCine && a !== 'mute') { if (game.bossCine.t > 0.5) endBossCine(); return; }
@@ -1431,6 +1439,7 @@ class Fighter {
   step(dt) {
     this.prev.copy(this.pos); this.prevRot = this.rotY; if (this.armorPopT > 0) this.armorPopT -= dt;
     if (this.hitstop > 0) { this.hitstop--; return; }
+    if (this.grabImmune > 0) this.grabImmune -= dt;
     if (this.slowT > 0) { this.slowT -= dt; this.slowFlip = !this.slowFlip; if (this.slowFlip) return; }   // frozen: run at half rate
     if (this.openT > 0) this.openT -= dt;
     if (this.maxPoise) { if (this.poiseT > 0) this.poiseT -= dt; else if (this.state !== S.DIZZY) this.poise = Math.min(this.maxPoise, this.poise + this.maxPoise * 0.22 * dt); }
@@ -1678,7 +1687,7 @@ class Fighter {
           g.rotY = g.prevRot = yawOf(-fw.x, -fw.z);
         } else {
           // slam
-          this.grabbed = null; g.grabber = null; g.invuln = false; g.setState(S.FREE);
+          this.grabbed = null; g.grabber = null; g.invuln = false; g.setState(S.FREE); if (g === game.player) g.grabImmune = 3.5;
           tmpV.copy(g.pos); tmpV.y += 1;
           g.takeHit(this, a, tmpV.clone());
           // the thrown body becomes a projectile that bowls over anyone it flies into
@@ -1698,16 +1707,17 @@ class Fighter {
     return { x: 0, z: 0 };
   }
   tryGrab() {
+    const wasP = this === game.player;
     const fw = this.forward(); let best = null, bd = 1.35 * (this.size || 1);
     for (const f of fighters) {
-      if (f === this || f.team === this.team || f.state === S.KO || f.state === S.THROWN || f.state === S.DOWN || f.invuln || f.pos.y > 0.2 || f.boss && !this.boss) continue;
+      if (f === this || f.team === this.team || f.state === S.KO || f.state === S.THROWN || f.state === S.DOWN || f.invuln || f.pos.y > 0.2 || f.boss && !this.boss || (f === game.player && f.grabImmune > 0)) continue;
       const dx = f.pos.x - this.pos.x, dz = f.pos.z - this.pos.z, d = Math.hypot(dx, dz);
       if (d < bd && (dx * fw.x + dz * fw.z) / (d || 1) > 0.45) { best = f; bd = d; }
     }
     if (!best) return;
     this.grabbed = best; best.grabber = this; best.setState(S.THROWN); best.knock.set(0, 0, 0);
     if (best.anim) best.play('hit', 0.25, 0.1, true);
-    hud.flash(this === game.player ? 'GRAB!' : 'GRABBED!');
+    if (best === game.player) { best.struggle = 0; hud.flash('MASH TO ESCAPE!'); } else hud.flash(this === game.player ? 'GRAB!' : 'GRABBED!');
     this.behindGrab = (best.forward().x * fw.x + best.forward().z * fw.z) > 0.35; if (this === game.player && this.behindGrab) narr.behind();
   }
   threatType() {
