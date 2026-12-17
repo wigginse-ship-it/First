@@ -22,6 +22,10 @@ ed = mk(); ed.dur = '8th'; ed.dots = 1; ed.addMidi(60, false); ed.addMidi(64, tr
   ed = mk(); ed.insertLine('|TimeSig|Signature:3/4'); for (let i = 0; i < 4; i++) ed.addMidi(60, false);
   if (ed.items().map(i => i.type === 'Bar' ? '|' : i.type === 'Note' ? 'n' : '').join('') !== 'nnn|n') throw new Error('3/4 auto bars');
   ed.doUndo(); ed.doUndo(); if (ed.items().some(i => i.type === 'Bar')) throw new Error('undo should remove the note and its bar'); }
+// ambiguous black keys default to flats, except C# and F#
+{ const sp = m => { const e = mk(); e.addMidi(m, false); return e.items().filter(i => i.type === 'Note')[0].line.replace(/.*Pos:/, '').replace(/\|.*/, ''); };
+  const want = { 61: '#', 63: 'b', 66: '#', 68: 'b', 70: 'b' };
+  for (const k in want) if (!sp(+k).includes(want[k])) throw new Error('spelling ' + k + ' -> ' + sp(+k)); }
 console.log('midi input entry ok');
 // typing notes with the computer keyboard (letters / rests) also closes full measures, and chord edits still reach the last note
 { const ed2 = mk(); ed2.dur = 'Half'; ed2.addLetter('C'); ed2.addLetter('E');

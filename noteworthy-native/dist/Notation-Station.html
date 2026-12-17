@@ -1732,7 +1732,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       let flat;
       if (this.acc === 'b') flat = true; else if (this.acc === '#') flat = false;
       else if (keyAcc0[fl] === -1 && keyAcc0[sl] !== 1) flat = true; else if (keyAcc0[sl] === 1 && keyAcc0[fl] !== -1) flat = false;
-      else flat = flats;
+      else flat = flats || !/#/.test(c.key) && semi !== 1 && semi !== 6;   // no hint: sharp keys lean sharp; otherwise flats, except C# and F#, which read better as sharps
       if (flat) { letter = fl; off = -1; } else { letter = sl; off = 1; }
     }
     const d = oct * 7 + LETTERS.indexOf(letter) + (letter === 'C' && off < 0 ? 0 : 0);
