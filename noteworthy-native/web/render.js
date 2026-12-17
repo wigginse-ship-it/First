@@ -197,11 +197,15 @@
         const clefT = M0 ? M0.clef : 'Treble';
         const cx = x0 + 6;
         const h0 = out.length;
+        const ceAny = M0 && M0.els.filter(e => e.type === 'Clef').pop();
+        if (!(ceAny && ceAny.hidden)) {   // a clef that was deleted keeps its pitch mapping but draws nothing
         if (clefT === 'Treble') out.push(glyph(0x61, cx, yOf(top, -2)));
         else if (clefT === 'Bass') out.push(glyph(0x62, cx, yOf(top, -4)));
         else if (clefT === 'Alto' || clefT === 'Tenor') out.push(glyph(0x63, cx, yOf(top, -4)));
         else out.push(glyph(0x5D, cx, yOf(top, -4)));
-        { const ce = M0 && M0.els.filter(e => e.type === 'Clef').pop(); if (ce && out.length > h0) { const seg = out.splice(h0).join(''); out.push(`<g class="e${ce.sid}">${seg}</g>`); } }
+        { const ce = ceAny; if (ce && out.length > h0) { const seg = out.splice(h0).join(''); out.push(`<g class="e${ce.sid}">${seg}</g>`); }
+          else if (!ce && out.length > h0) { const seg = out.splice(h0).join(''); out.push(`<g class="edefclef" data-s="${st.i}">${seg}</g>`); } }
+        }
         if (M0 && M0.key) {
           let kx = cx + 36; const k0 = out.length;
           for (const p of keyPositions(M0.key, M0.clef)) { out.push(glyph(p.sharp ? 0x64 : 0x66, kx, yOf(top, p.pos))); kx += 8; }

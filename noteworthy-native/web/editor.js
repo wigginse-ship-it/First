@@ -190,7 +190,10 @@
   P.addMidi = function (midi, asChord) { this.addMidiRaw(midi, asChord); };
   P.addLetter = function (letter) { this.addNote(this.posForLetter(letter)); };
   P.addBar = function () { this.insertLine('|Bar'); };
-  P.deleteBefore = function () { if (this.caret > 0) this.commit(() => { this.items().splice(this.caret - 1, 1); this.caret--; }); };
+  // the assumed treble clef of a bare staff: deleting it adds an invisible Treble clef, so pitches keep their meaning but no clef is drawn
+  P.hasClefItem = function () { return this.items().some(i => i.type === 'Clef'); };
+  P.hideDefaultClef = function () { if (this.hasClefItem()) return false; this.commit(() => { this.items().splice(0, 0, NWC.makeItem('|Clef|Type:Treble|Visibility:Never')); this.caret++; }); return true; };
+  P.deleteBefore = function () { if (this.caret === 0 && this.hideDefaultClef()) return; if (this.caret > 0) this.commit(() => { this.items().splice(this.caret - 1, 1); this.caret--; }); };
   P.deleteAt = function () { if (this.caret < this.items().length) this.commit(() => { this.items().splice(this.caret, 1); }); };
   P.move = function (d) { this.caret = Math.max(0, Math.min(this.items().length, this.caret + d)); this.onChange(); };
   P.moveStaff = function (d) { const n = Math.max(0, Math.min(this.score.staves.length - 1, this.staff + d)); if (n !== this.staff) { this.staff = n; this.caret = this.items().length; this.onChange(); } };
