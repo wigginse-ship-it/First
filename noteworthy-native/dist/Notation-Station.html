@@ -1649,6 +1649,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     if (this.rest) { line = '|Rest|Dur:' + this.durString(true); }
     else { line = '|Note|Dur:' + this.durString() + '|Pos:' + acc + pos + this.head + (this.courtesy ? ')' : '') + (this.tie ? '^' : '') + (this.stem ? '|Opts:Stem=' + this.stem : ''); }
     this.insertLine(line); this.sel = null; this.afterEntry();
+    this.autoBar();
     this.onChange();
   };
   // shift-click: add a note to the chord just before the caret
@@ -1661,7 +1662,8 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   };
   const sortPos = l => l.sort((a, b) => NWC.parsePos(a).pos - NWC.parsePos(b).pos);
   // Cmd+Delete: remove only the chord note sitting on the cursor's line; nothing happens if there is none
-  P.removeFromChord = function (pos) {
+  P.removeFromChord = function (pos) { return this.overAutoBar(() => this.removeFromChordRaw(pos)); };
+  P.removeFromChordRaw = function (pos) {
     const items = this.items(), prev = items[this.caret - 1];
     if (!prev || (prev.type !== 'Note' && prev.type !== 'Chord')) return false;
     const v1 = NWC.list(prev.f.Pos), v2 = prev.f.Pos2 ? NWC.list(prev.f.Pos2) : [];
@@ -1675,7 +1677,8 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     return true;
   };
   // add a note at `pos` to the chord before the caret, using the length selected in the tool row
-  P.addToChord = function (pos, dur) {   // dur: join the chord's own length (keys struck together share one length even though the first note already used up the dot/tie settings)
+  P.addToChord = function (pos, dur) { return this.overAutoBar(() => this.addToChordRaw(pos, dur)); };
+  P.addToChordRaw = function (pos, dur) {   // dur: join the chord's own length (keys struck together share one length even though the first note already used up the dot/tie settings)
     const items = this.items(), prev = items[this.caret - 1];
     if (!prev || (prev.type !== 'Note' && prev.type !== 'Chord')) return this.addNote(pos);
     const v1 = NWC.list(prev.f.Pos), v2 = prev.f.Pos2 ? NWC.list(prev.f.Pos2) : [];
@@ -1698,7 +1701,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     return best - M;
   };
   // insert by MIDI number (piano keys); spelling follows the key signature; accidentals added only where needed
-  P.addMidi = function (midi, asChord) {   // asChord: the note joins the chord just entered (keys struck together) instead of starting a new one
+  P.addMidiRaw = function (midi, asChord) {   // asChord: the note joins the chord just entered (keys struck together) instead of starting a new one
     const c = this.context(), M = NWC.CLEF_MIDDLE[c.clef] || 34, flats = /b/.test(c.key);
     const semi = midi % 12, oct = Math.floor(midi / 12) - 1;
     const nat = { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' };
@@ -1743,6 +1746,23 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
         this.items()[this.caret - 1] = NWC.makeItem(this.items()[this.caret - 1].line.replace(/Pos:[^|]*/, 'Pos:' + a2 + pos)); this.score.source = NWC.serialize(this.score); this.onChange(); }
     }
   };
+  // Entering notes from the piano / a MIDI keyboard also draws the bar lines: when the notes since the last bar add up to the time signature (4/4 if none was given) a bar line follows.
+  const barLenOf = sig => { if (sig === 'Common' || sig === 'AllaBreve') return 4; const m = /^(\d+)\/(\d+)$/.exec(sig || ''); return m ? (+m[1]) * 4 / (+m[2]) : 4; };
+  // an automatic bar line sits between the last note and the caret; chord edits act on that note, so step over the line and put it back afterwards
+  P.overAutoBar = function (fn) {
+    const items = this.items(), b = items[this.caret - 1], n = items[this.caret - 2]; let moved = false;
+    if (b && b.type === 'Bar' && !b.f.Style && n && (n.type === 'Note' || n.type === 'Chord')) { items.splice(this.caret - 1, 1); this.caret--; moved = true; }
+    const r = fn(); if (moved) this.autoBar(); return r;
+  };
+  P.autoBar = function () {
+    const items = this.items(), st = this.score.staves[this.staff]; let sig = '4/4';
+    for (let i = 0; i < this.caret && i < items.length; i++) if (items[i].type === 'TimeSig') sig = items[i].f.Signature || sig;
+    const bl = barLenOf(sig), els = new Map(NWC.analyzeStaff(st).els.map(x => [x.idx, x])); let sum = 0, any = false;
+    for (let i = this.caret - 1; i >= 0; i--) { const it = items[i]; if (it.type === 'Bar') break; const x = els.get(i); if (x && x.kind === 'chord' && !(x.dur && x.dur.grace)) { sum += x.len || 0; any = true; } }
+    if (!any || Math.abs(sum - bl) > 1e-6 || (items[this.caret] && items[this.caret].type === 'Bar')) return;
+    this.addBar(); this.undo.pop();   // one undo step takes back the note and its bar line together
+  };
+  P.addMidi = function (midi, asChord) { this.addMidiRaw(midi, asChord); };
   P.addLetter = function (letter) { this.addNote(this.posForLetter(letter)); };
   P.addBar = function () { this.insertLine('|Bar'); };
   P.deleteBefore = function () { if (this.caret > 0) this.commit(() => { this.items().splice(this.caret - 1, 1); this.caret--; }); };
