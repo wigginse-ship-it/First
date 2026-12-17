@@ -1675,12 +1675,12 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     return true;
   };
   // add a note at `pos` to the chord before the caret, using the length selected in the tool row
-  P.addToChord = function (pos) {
+  P.addToChord = function (pos, dur) {   // dur: join the chord's own length (keys struck together share one length even though the first note already used up the dot/tie settings)
     const items = this.items(), prev = items[this.caret - 1];
     if (!prev || (prev.type !== 'Note' && prev.type !== 'Chord')) return this.addNote(pos);
     const v1 = NWC.list(prev.f.Pos), v2 = prev.f.Pos2 ? NWC.list(prev.f.Pos2) : [];
     if ([...v1, ...v2].some(t => NWC.parsePos(t).pos === pos)) return false;
-    const want = this.durString(), tok = this.acc + pos + this.head + (this.courtesy ? ')' : '') + (this.tie ? '^' : '');
+    const want = dur || this.durString(), tok = this.acc + pos + this.head + (this.courtesy ? ')' : '') + (this.tie ? '^' : '');
     const d1 = prev.f.Dur, d2 = v2.length ? (prev.f.Dur2 || d1) : null;
     let f = prev.f, a = v1, b = v2;
     if (want === d1) a = sortPos(v1.concat(tok));
@@ -1723,7 +1723,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     if (asChord && !this.rest) {
       const prev = this.items()[this.caret - 1];
       if (prev && (prev.type === 'Note' || prev.type === 'Chord')) {
-        const keepAcc = this.acc; this.acc = acc; const ok = this.addToChord(pos); this.acc = keepAcc;
+        const keepAcc = this.acc, keepTie = this.tie; this.acc = acc; this.tie = NWC.list(prev.f.Pos).some(t => NWC.parsePos(t).tie); const ok = this.addToChord(pos, prev.f.Dur); this.acc = keepAcc; this.tie = keepTie;
         if (ok) {   // the bar's earlier accidentals can change what the new head means: compare what the analyser hears with the key that was struck
           const st = this.score.staves[this.staff], el = NWC.analyzeStaff(st).els.find(x => x.idx === this.caret - 1), tr = +st.instr.Trans || 0;
           const n = el && el.notes && el.notes.find(x => x.pos === pos);
@@ -3012,7 +3012,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   }
   function previewNote(midi) { const s = activeSound(); if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch: s.patch, ch: s.ch - 1 }); else player.preview(midi, s.patch, s.perc); }
   // ---- MIDI keyboard input. In a browser it comes from Web MIDI; in the Mac app from CoreMIDI (nwcMidiIn / nwcMidiDevices are called by the native shell).
-  const midiHeld = new Map(); let chordT0 = 0, midiNames = null, bendArmed = true;
+  const midiHeld = new Map(); let chordT0 = 0, chordOpen = false, midiNames = null, bendArmed = true;
   const DUR_ORDER = ['Whole', 'Half', '4th', '8th', '16th', '32nd', '64th'];
   function midiSetDur(i) { i = Math.max(0, Math.min(6, i)); if (ed.dur !== DUR_ORDER[i]) { ed.dur = DUR_ORDER[i]; ed.onChange(); toast('Duration: ' + DUR_ORDER[i]); } }
   function midiNoteOn(n, v) {
@@ -3021,10 +3021,10 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     if (nativeAudio) { midiHeld.set(n, s.ch - 1); post({ type: 'audio', op: 'on', midi: n, patch: s.patch, ch: s.ch - 1, vel: Math.max(1, v || 96) }); } else previewNote(n);
     if (!midiInOn || !doc || VIEW.free) return;
     const now = performance.now();
-    if (!ed.rest && now - chordT0 < 70) ed.addMidi(n, true);   // keys struck together make one chord
-    else { chordT0 = now; ed.addMidi(n, false); }
+    if (!ed.rest && chordOpen && now - chordT0 < 70) ed.addMidi(n, true);   // keys struck together (before any is released) make one chord
+    else { chordT0 = now; chordOpen = true; ed.addMidi(n, false); }
   }
-  function midiNoteOff(n) { if (midiHeld.has(n)) { post({ type: 'audio', op: 'off', midi: n, ch: midiHeld.get(n) }); midiHeld.delete(n); } }
+  function midiNoteOff(n) { chordOpen = false; if (midiHeld.has(n)) { post({ type: 'audio', op: 'off', midi: n, ch: midiHeld.get(n) }); midiHeld.delete(n); } }
   function midiController(cc, v) {   // as in NoteWorthy: the mod wheel, data-entry slider and pedal pick the note length remotely
     if (!midiInOn || !doc) return;
     if (cc === 1 || cc === 4 || cc === 6 || cc === 11) midiSetDur(Math.floor(v * 7 / 128));

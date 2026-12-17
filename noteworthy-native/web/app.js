@@ -290,7 +290,7 @@
   }
   function previewNote(midi) { const s = activeSound(); if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch: s.patch, ch: s.ch - 1 }); else player.preview(midi, s.patch, s.perc); }
   // ---- MIDI keyboard input. In a browser it comes from Web MIDI; in the Mac app from CoreMIDI (nwcMidiIn / nwcMidiDevices are called by the native shell).
-  const midiHeld = new Map(); let chordT0 = 0, midiNames = null, bendArmed = true;
+  const midiHeld = new Map(); let chordT0 = 0, chordOpen = false, midiNames = null, bendArmed = true;
   const DUR_ORDER = ['Whole', 'Half', '4th', '8th', '16th', '32nd', '64th'];
   function midiSetDur(i) { i = Math.max(0, Math.min(6, i)); if (ed.dur !== DUR_ORDER[i]) { ed.dur = DUR_ORDER[i]; ed.onChange(); toast('Duration: ' + DUR_ORDER[i]); } }
   function midiNoteOn(n, v) {
@@ -299,10 +299,10 @@
     if (nativeAudio) { midiHeld.set(n, s.ch - 1); post({ type: 'audio', op: 'on', midi: n, patch: s.patch, ch: s.ch - 1, vel: Math.max(1, v || 96) }); } else previewNote(n);
     if (!midiInOn || !doc || VIEW.free) return;
     const now = performance.now();
-    if (!ed.rest && now - chordT0 < 70) ed.addMidi(n, true);   // keys struck together make one chord
-    else { chordT0 = now; ed.addMidi(n, false); }
+    if (!ed.rest && chordOpen && now - chordT0 < 70) ed.addMidi(n, true);   // keys struck together (before any is released) make one chord
+    else { chordT0 = now; chordOpen = true; ed.addMidi(n, false); }
   }
-  function midiNoteOff(n) { if (midiHeld.has(n)) { post({ type: 'audio', op: 'off', midi: n, ch: midiHeld.get(n) }); midiHeld.delete(n); } }
+  function midiNoteOff(n) { chordOpen = false; if (midiHeld.has(n)) { post({ type: 'audio', op: 'off', midi: n, ch: midiHeld.get(n) }); midiHeld.delete(n); } }
   function midiController(cc, v) {   // as in NoteWorthy: the mod wheel, data-entry slider and pedal pick the note length remotely
     if (!midiInOn || !doc) return;
     if (cc === 1 || cc === 4 || cc === 6 || cc === 11) midiSetDur(Math.floor(v * 7 / 128));

@@ -100,12 +100,12 @@
     return true;
   };
   // add a note at `pos` to the chord before the caret, using the length selected in the tool row
-  P.addToChord = function (pos) {
+  P.addToChord = function (pos, dur) {   // dur: join the chord's own length (keys struck together share one length even though the first note already used up the dot/tie settings)
     const items = this.items(), prev = items[this.caret - 1];
     if (!prev || (prev.type !== 'Note' && prev.type !== 'Chord')) return this.addNote(pos);
     const v1 = NWC.list(prev.f.Pos), v2 = prev.f.Pos2 ? NWC.list(prev.f.Pos2) : [];
     if ([...v1, ...v2].some(t => NWC.parsePos(t).pos === pos)) return false;
-    const want = this.durString(), tok = this.acc + pos + this.head + (this.courtesy ? ')' : '') + (this.tie ? '^' : '');
+    const want = dur || this.durString(), tok = this.acc + pos + this.head + (this.courtesy ? ')' : '') + (this.tie ? '^' : '');
     const d1 = prev.f.Dur, d2 = v2.length ? (prev.f.Dur2 || d1) : null;
     let f = prev.f, a = v1, b = v2;
     if (want === d1) a = sortPos(v1.concat(tok));
@@ -148,7 +148,7 @@
     if (asChord && !this.rest) {
       const prev = this.items()[this.caret - 1];
       if (prev && (prev.type === 'Note' || prev.type === 'Chord')) {
-        const keepAcc = this.acc; this.acc = acc; const ok = this.addToChord(pos); this.acc = keepAcc;
+        const keepAcc = this.acc, keepTie = this.tie; this.acc = acc; this.tie = NWC.list(prev.f.Pos).some(t => NWC.parsePos(t).tie); const ok = this.addToChord(pos, prev.f.Dur); this.acc = keepAcc; this.tie = keepTie;
         if (ok) {   // the bar's earlier accidentals can change what the new head means: compare what the analyser hears with the key that was struck
           const st = this.score.staves[this.staff], el = NWC.analyzeStaff(st).els.find(x => x.idx === this.caret - 1), tr = +st.instr.Trans || 0;
           const n = el && el.notes && el.notes.find(x => x.pos === pos);
