@@ -81,7 +81,7 @@
     for (let m = 0; m < nMeas; m++) {
       const slots = new Map(); const get = tl => { const k = Math.round(tl * 1000); if (!slots.has(k)) slots.set(k, { tl: k / 1000, acc: 0, grace: 0 }); return slots.get(k); };
       get(0);
-      let mlen = 0, prefix = 0, prefixH = 0;
+      let mlen = 0, prefix = 0, prefixH = 0, tailW = 0;
       for (const st of staves) {
         const M = st.ms[m]; if (!M) continue;
         let pw = 0;
@@ -103,7 +103,11 @@
           if (e.type === 'Clef' && m > 0) pw += 0; // widths handled below
         }
         // mid-song clef/key changes
-        M.prefixItems = M.els.filter(e => !e.hidden && (e.type === 'Clef' || e.type === 'Key' || e.type === 'TimeSig'));
+        // a Clef entered before the bar line (after the measure's notes) is a small courtesy clef at the end of the measure; one after the bar line is a full-size clef at the start of the next
+        const fc = M.els.findIndex(e => e.kind === 'chord');
+        M.tailClefs = M.els.filter((e, k) => !e.hidden && e.type === 'Clef' && fc >= 0 && k > fc);
+        M.prefixItems = M.els.filter(e => !e.hidden && (e.type === 'Clef' || e.type === 'Key' || e.type === 'TimeSig') && !M.tailClefs.includes(e));
+        tailW = Math.max(tailW, M.tailClefs.length * 22);
         M.prefW = 0;
         for (const e of M.prefixItems) {
           if (e.type === 'TimeSig') M.prefW += timeWidth(e.sig);
@@ -130,6 +134,7 @@
       });
       // an empty measure stays compact: its bar line follows the clef / time signature closely (about 7 units) and a bare measure is about 25 wide
       const empty = !ordered.some(sl => sl.min); if (empty) slotsW = 0;
+      if (!empty) slotsW += tailW;
       const lead = empty ? Math.max(-3, 25 - (m > 0 ? prefix : prefixH)) : LEAD;   /* -3: the time signature's own trailing space already counts in its width */
       meas.push({ slots, ordered, mlen, prefix, prefixH, slotsW, lead, natural: prefix + slotsW + lead });
     }
@@ -255,7 +260,7 @@
               const li = e.type === 'Clef' ? { x: hd ? x0 + 6 : px, w: 26 } : e.type === 'Key' ? { x: hd ? x0 + 42 : px, w: Math.max(10, nk * 8) } : { x: px, w: 14 };
               layout.items.push({ s: st.i, i: e.idx, x: li.x, w: li.w, top, sys: si }); }
             const p0 = out.length;
-            if (e.type === 'Clef') { if (m === S.from) continue; const ct = e.clef; out.push(glyph(ct === 'Treble' ? 0x61 : ct === 'Bass' ? 0x62 : 0x63, px, yOf(top, ct === 'Treble' ? -3.4 : -4), 'sm')); px += 34; }
+            if (e.type === 'Clef') { if (m === S.from) continue; const ct = e.clef; out.push(glyph(ct === 'Treble' ? 0x61 : ct === 'Bass' ? 0x62 : 0x63, px, yOf(top, -4))); px += 34; }
             else if (e.type === 'Key') { if (m === S.from) continue; for (const p of keyPositions(e.key, M.clef)) { out.push(glyph(p.sharp ? 0x64 : 0x66, px, yOf(top, p.pos))); px += 8; } px += 8; }
             else if (e.type === 'TimeSig') {
               const sg = normSig(e.sig);
@@ -266,6 +271,11 @@
             }
             if (out.length > p0) { const seg = out.splice(p0).join(''); out.push(`<g class="e${e.sid}">${seg}</g>`); }
           }
+          (M.tailClefs || []).forEach((e, k, arr) => {
+            const ct = e.clef, tx = mx + mw - 4 - (arr.length - k) * 22;
+            layout.items.push({ s: st.i, i: e.idx, x: tx, w: 18, top, sys: si });
+            out.push(`<g class="e${e.sid}">${glyph(ct === 'Treble' ? 0x61 : ct === 'Bass' ? 0x62 : 0x63, tx, yOf(top, ct === 'Treble' ? -3.4 : -4), 'sm')}</g>`);
+          });
           // collect placed chords
           const placed = [];
           let graceN = 0;
