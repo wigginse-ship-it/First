@@ -324,7 +324,7 @@
     if (native) { midiInOn = true; midiNames = null; post({ type: 'midi', op: 'start' }); syncTools(); return; }
     if (!navigator.requestMIDIAccess) { D.message('MIDI Input', 'This web view cannot open MIDI input devices. Use the on-screen piano keys, or play a connected keyboard through an app that supports Web MIDI (Chrome, Edge).'); return; }
     try { const acc = await navigator.requestMIDIAccess(); const hook = i => { i.onmidimessage = m => { const [s, n, v] = m.data, t = s & 0xF0; if (t === 0x90 && v > 0) nwcMidiIn(1, n, v); else if (t === 0x80 || t === 0x90) nwcMidiIn(0, n, 0); else if (t === 0xB0) nwcMidiIn(2, n, v); else if (t === 0xE0) nwcMidiIn(3, n | (v << 7), 0); }; }; acc.inputs.forEach(hook); acc.onstatechange = () => acc.inputs.forEach(hook); midiInOn = acc.inputs.size > 0; if (!midiInOn) D.message('MIDI Input', 'No MIDI input devices were found.'); syncTools(); }
-    catch (e) { D.message('MIDI Input', 'MIDI access was denied.'); }
+    catch (e) { D.message('MIDI Input', 'The browser refused MIDI access (' + (e && e.name || 'denied') + '). Web pages shown inside Claude are not allowed to use MIDI devices, and Safari does not support Web MIDI at all. Use the Notation Station Mac app, which reads USB and Bluetooth keyboards directly, or open this page on its own in Chrome/Edge and allow MIDI when asked.'); }
   }
 
   // ================= helpers =================
