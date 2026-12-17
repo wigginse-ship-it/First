@@ -210,8 +210,7 @@
       const head = NWC.staffHead('Staff-' + n, Math.min(n, 16), 0);
       const st = { name: 'Staff-' + n, label: '', abbr: '', group: 'Standard', props: {}, instr: {}, lyrics: [], items: [], head };
       for (const l of head.slice(1)) { const it = NWC.makeItem(l); Object.assign(it.type === 'StaffProperties' ? st.props : st.instr, it.f); }
-      st.items.push(NWC.makeItem('|Clef|Type:Treble'), NWC.makeItem('|Key|Signature:C|Tonic:C'), NWC.makeItem('|TimeSig|Signature:4/4'));
-      this.score.staves.push(st); this.staff = this.score.staves.length - 1; this.caret = 3;
+      this.score.staves.push(st); this.staff = this.score.staves.length - 1; this.caret = 0;
     });
   };
   P.setInfo = function (key, value) {
