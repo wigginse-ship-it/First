@@ -864,7 +864,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       });
       // an empty measure stays compact: its bar line follows the clef / time signature closely (about 7 units) and a bare measure is about 25 wide
       const empty = !ordered.some(sl => sl.min); if (empty) slotsW = 0;
-      const lead = empty ? ((prefix || prefixH) ? -3 : 25) : LEAD;   /* -3: the time signature's own trailing space already counts in its width */
+      const lead = empty ? ((prefixH || (prefix && m > 0)) ? -3 : 25) : LEAD;   /* -3: the time signature's own trailing space already counts in its width */
       meas.push({ slots, ordered, mlen, prefix, prefixH, slotsW, lead, natural: prefix + slotsW + lead });
     }
 
