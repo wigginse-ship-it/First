@@ -34,7 +34,7 @@
 
   function render(score, opts) {
     opts = opts || {};
-    const SC = !!opts.scroll; let W = opts.width || 1000; const MX = SC ? 24 : 68; let usable = W - 2 * MX;
+    const SC = !!opts.scroll; let W = opts.width || 1000; /* editor view: the staff runs in from the very left edge and the clef sits about two staff spaces in */ const MX = SC ? 12 : 68; let usable = W - 2 * MX;
     const out = [];
     const layout = { items: [], systems: [] };
     let rid = 0;
@@ -49,7 +49,8 @@
         e.rid = rid++; e.idx = ek++; e.sid = st.i + '_' + e.idx;
         if (e.type === 'Bar') { cur.bar = e; ms.push(cur); cur = { els: [], startT: e.t, bar: null }; } else cur.els.push(e);
       }
-      if (cur.els.length || !ms.length) ms.push(cur);
+      // a plain bar line typed at the very end (Tab) stays an ordinary bar line: the staff always finishes with its own, empty, closing measure and the thick ending bar
+      if (cur.els.length || !ms.length || (ms[ms.length - 1].bar && (!ms[ms.length - 1].bar.style || ms[ms.length - 1].bar.style === 'Single'))) ms.push(cur);
       // state at the start of each measure (after any leading Clef/Key)
       let clef = 'Treble', shift = 0, key = '';
       for (const m of ms) {
@@ -140,7 +141,7 @@
     // ----- systems -----
     const headerFor = (m) => {
       let w = 0;
-      for (const st of vis) { const M = st.ms[m]; if (!M) { w = Math.max(w, 26); continue; } const nk = M.key ? keyPositions(M.key, M.clef).length : 0; w = Math.max(w, nk ? 30 + nk * 8 : 26); }
+      for (const st of vis) { const M = st.ms[m]; if (!M) { w = Math.max(w, 24); continue; } const nk = M.key ? keyPositions(M.key, M.clef).length : 0; w = Math.max(w, nk ? 28 + nk * 8 : 24); }
       return w + 10;
     };
     const systems = [];
@@ -190,7 +191,7 @@
       vis.forEach((st, k) => {
         const top = tops[k];
         if (S.from > 0 && S.from >= st.ms.length) { st.ends = st.ends || {}; st.ends[si] = -1; return; } // staff already ended in an earlier system
-        st.endX = null; const lineSlot = out.length; out.push(''); st.lineSlot = lineSlot; st.lineTop = top; st.lineX0 = x0; st.lineX1 = x1;
+        st.endX = null; const lineSlot = out.length; out.push(''); st.lineSlot = lineSlot; st.lineTop = top; st.lineX0 = SC ? 0 : x0; st.lineX1 = x1;
         const M0 = st.ms[S.from];
         // header: clef + key
         const clefT = M0 ? M0.clef : 'Treble';
@@ -209,12 +210,13 @@
         if (st.s.label && si === 0 && opts.staffLabels !== false && !SC) { const lb = st.s.label.length > 10 ? (st.s.abbr || st.s.label.slice(0, 9) + '.') : st.s.label; out.push(`<text x="${x0 - 20}" y="${top + 36}" class="lbl" text-anchor="end">${esc(lb)}</text>`); }
       });
       // left system line, braces, brackets (NWC joins every staff of a system with one line)
-      if (vis.length > 1) out.push(line(x0, tops[0], x0, tops[vis.length - 1] + 32, 1.4, 'sl'));
+      const lx = SC ? 1 : x0;
+      if (vis.length > 1) out.push(line(lx, tops[0], lx, tops[vis.length - 1] + 32, 1.4, 'sl'));
       let k = 0;
       while (k < vis.length) {
         let j = k; while (j < vis.length - 1 && joinsNext(j)) j++;
         if (j > k) {
-          out.push(line(x0, tops[k], x0, tops[j] + 32, 1.4, 'sl'));
+          out.push(line(lx, tops[k], lx, tops[j] + 32, 1.4, 'sl'));
           const w = joinsNext(k) || [];
           const kinds = new Set(); for (let q = k; q < j; q++) (joinsNext(q) || []).forEach(x => kinds.add(x));
           if (kinds.has('Brace')) {
@@ -224,7 +226,7 @@
             out.push(line(x0 - 6, tops[k] - 1, x0 - 6, tops[j] + 33, 3, 'sl'));
             out.push(line(x0 - 6, tops[k] - 1, x0, tops[k] - 1, 1.6, 'sl')); out.push(line(x0 - 6, tops[j] + 33, x0, tops[j] + 33, 1.6, 'sl'));
           }
-        } else out.push(line(x0, tops[k], x0, tops[k] + 32, 1.4, 'sl'));
+        } else if (!SC) out.push(line(x0, tops[k], x0, tops[k] + 32, 1.4, 'sl'));
         k = j + 1;
       }
 
@@ -331,7 +333,7 @@
           let style = M.bar ? (M.bar.style || 'Single') : null;
           if (M.bar) layout.items.push({ s: st.i, i: M.bar.idx, x: bx, top, sys: si, bar: true });
           const hasMusic = M.els.some(e => e.kind === 'chord');
-          if (!M.bar && m === st.ms.length - 1 && hasMusic) { const eb = st.s.props.EndingBar || 'Section Close'; style = eb === 'Double' ? 'Double' : eb === 'Single' ? 'Single' : eb.startsWith('Open') ? null : 'SectionClose'; }
+          if (!M.bar && m === st.ms.length - 1) { const eb = st.s.props.EndingBar || 'Section Close'; style = eb === 'Double' ? 'Double' : eb === 'Single' ? 'Single' : eb.startsWith('Open') ? null : 'SectionClose'; }
           if (style && !(M.bar && M.bar.hidden)) { const o1 = out.length; drawBar(style, bx, top, out); st.endX = bx; if (M.bar) { const seg = out.splice(o1).join(''); out.push(`<g class="e${M.bar.sid}">${seg}</g>`); } } else st.endX = null;
           // connect bars across joined staves
           if (k < vis.length - 1 && joinsNext(k) && (joinsNext(k).includes('ConnectBars') || joinsNext(k).includes('Brace') || joinsNext(k).includes('Bracket')) && style && vis[k + 1].ms[m] && !vis[k + 1].short)
