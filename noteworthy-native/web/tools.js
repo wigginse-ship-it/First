@@ -280,7 +280,7 @@
           this.staff = si; this.transposeStaff(0, midiOf[si]);
         }) || (rep.key = rep.key);
         // time signature where the staff has none
-        guarded(si, () => { const items = st.items, first = Math.max(0, items.findIndex(isTimed)); if (items.slice(0, first).some(it => it.type === 'TimeSig')) return; let at = 0; items.slice(0, first + 1).forEach((it, i) => { if (it.type === 'Clef' || it.type === 'Key') at = i + 1; }); items.splice(Math.min(at, items.length), 0, NWC.makeItem('|TimeSig|Signature:' + sig)); if (!perc) rep.meter = sig; });
+        if (st.items.some(isTimed)) guarded(si, () => { const items = st.items, first = Math.max(0, items.findIndex(isTimed)); if (items.slice(0, first).some(it => it.type === 'TimeSig')) return; let at = 0; items.slice(0, first + 1).forEach((it, i) => { if (it.type === 'Clef' || it.type === 'Key') at = i + 1; }); items.splice(Math.min(at, items.length), 0, NWC.makeItem('|TimeSig|Signature:' + sig)); if (!perc) rep.meter = sig; });
         // bar lines where there are none
         if (!st.items.some(it => it.type === 'Bar') && st.items.some(isTimed)) guarded(si, () => { this.staff = si; this.auditBars(); });
         // a bar of nothing but rests is one whole-bar rest

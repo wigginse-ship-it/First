@@ -293,14 +293,14 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       '|StaffProperties|Muted:N|Volume:127|StereoPan:64|Device:0|Channel:' + (channel || 1),
       '|StaffInstrument|Patch:' + (patch || 0) + '|Trans:0|DynVel:10,30,45,60,75,92,108,127'];
   };
-  NWC.blankText = function (title) {
+  NWC.blankText = function (title, bare) {   // bare: no Clef/Key/TimeSig items at all; the editor then assumes treble, C major, 4/4 until you add them
     const fonts = [['StaffItalic', 12, 1, 1], ['StaffBold', 9, 1, 0], ['StaffLyric', 9, 0, 0], ['PageTitleText', 24, 1, 0], ['PageText', 12, 0, 0], ['PageSmallText', 8, 0, 0],
       ['User1', 8, 0, 0], ['User2', 8, 0, 0], ['User3', 8, 0, 0], ['User4', 8, 0, 0], ['User5', 8, 0, 0], ['User6', 8, 0, 0]];
     const L = ['!NoteWorthyComposer(2.75)', '|Editor|ActiveStaff:1|CaretIndex:0|CaretPos:0',
       '|SongInfo|Title:"' + (title || '') + '"|Author:""|Lyricist:""|Copyright1:""|Copyright2:""',
       '|PgSetup|StaffSize:16|Zoom:5|TitlePage:Y|JustifyVertically:Y|PrintSystemSepMark:N|ExtendLastSystem:Y|DurationPadding:Y|PageNumbers:0|StaffLabels:None|BarNumbers:None|StartingBar:1|AllowLayering:Y'];
     for (const f of fonts) L.push('|Font|Style:' + f[0] + '|Typeface:"Times New Roman"|Size:' + f[1] + '|Bold:' + (f[2] ? 'Y' : 'N') + '|Italic:' + (f[3] ? 'Y' : 'N') + '|CharSet:0');
-    L.push(...NWC.staffHead('Staff', 1, 0), '|Clef|Type:Treble', '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:4/4', '!NoteWorthyComposer-End');
+    L.push(...NWC.staffHead('Staff', 1, 0), ...(bare ? [] : ['|Clef|Type:Treble', '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:4/4']), '!NoteWorthyComposer-End');
     return L.join('\r\n') + '\r\n';
   };
 
@@ -2290,7 +2290,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
           this.staff = si; this.transposeStaff(0, midiOf[si]);
         }) || (rep.key = rep.key);
         // time signature where the staff has none
-        guarded(si, () => { const items = st.items, first = Math.max(0, items.findIndex(isTimed)); if (items.slice(0, first).some(it => it.type === 'TimeSig')) return; let at = 0; items.slice(0, first + 1).forEach((it, i) => { if (it.type === 'Clef' || it.type === 'Key') at = i + 1; }); items.splice(Math.min(at, items.length), 0, NWC.makeItem('|TimeSig|Signature:' + sig)); if (!perc) rep.meter = sig; });
+        if (st.items.some(isTimed)) guarded(si, () => { const items = st.items, first = Math.max(0, items.findIndex(isTimed)); if (items.slice(0, first).some(it => it.type === 'TimeSig')) return; let at = 0; items.slice(0, first + 1).forEach((it, i) => { if (it.type === 'Clef' || it.type === 'Key') at = i + 1; }); items.splice(Math.min(at, items.length), 0, NWC.makeItem('|TimeSig|Signature:' + sig)); if (!perc) rep.meter = sig; });
         // bar lines where there are none
         if (!st.items.some(it => it.type === 'Bar') && st.items.some(isTimed)) guarded(si, () => { this.staff = si; this.auditBars(); });
         // a bar of nothing but rests is one whole-bar rest
@@ -2799,7 +2799,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     layoutBars();
   }
   function stashDirty() { const t = curTab(); if (t) t.dirty = ed.dirty; }
-  function newBlank() { songCounter++; openScore(NWC.parse(NWC.blankText('')), '<SONG' + songCounter + '>'); ed.dirty = false; setTitle(); }
+  function newBlank() { songCounter++; openScore(NWC.parse(NWC.blankText('', true)), '<SONG' + songCounter + '>'); ed.dirty = false; setTitle(); }
   function newFromText(text, label) { songCounter++; const sc = NWC.parse(text); sc.info.Title = ''; openScore(sc, '<SONG' + songCounter + '>'); ed.dirty = false; setTitle(); }
   async function confirmDiscard() { return true; } // documents now open in their own tabs, nothing is discarded by opening
   async function openBytes(name, u8) {

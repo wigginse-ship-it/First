@@ -57,7 +57,7 @@
     layoutBars();
   }
   function stashDirty() { const t = curTab(); if (t) t.dirty = ed.dirty; }
-  function newBlank() { songCounter++; openScore(NWC.parse(NWC.blankText('')), '<SONG' + songCounter + '>'); ed.dirty = false; setTitle(); }
+  function newBlank() { songCounter++; openScore(NWC.parse(NWC.blankText('', true)), '<SONG' + songCounter + '>'); ed.dirty = false; setTitle(); }
   function newFromText(text, label) { songCounter++; const sc = NWC.parse(text); sc.info.Title = ''; openScore(sc, '<SONG' + songCounter + '>'); ed.dirty = false; setTitle(); }
   async function confirmDiscard() { return true; } // documents now open in their own tabs, nothing is discarded by opening
   async function openBytes(name, u8) {

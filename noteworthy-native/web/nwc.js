@@ -122,14 +122,14 @@
       '|StaffProperties|Muted:N|Volume:127|StereoPan:64|Device:0|Channel:' + (channel || 1),
       '|StaffInstrument|Patch:' + (patch || 0) + '|Trans:0|DynVel:10,30,45,60,75,92,108,127'];
   };
-  NWC.blankText = function (title) {
+  NWC.blankText = function (title, bare) {   // bare: no Clef/Key/TimeSig items at all; the editor then assumes treble, C major, 4/4 until you add them
     const fonts = [['StaffItalic', 12, 1, 1], ['StaffBold', 9, 1, 0], ['StaffLyric', 9, 0, 0], ['PageTitleText', 24, 1, 0], ['PageText', 12, 0, 0], ['PageSmallText', 8, 0, 0],
       ['User1', 8, 0, 0], ['User2', 8, 0, 0], ['User3', 8, 0, 0], ['User4', 8, 0, 0], ['User5', 8, 0, 0], ['User6', 8, 0, 0]];
     const L = ['!NoteWorthyComposer(2.75)', '|Editor|ActiveStaff:1|CaretIndex:0|CaretPos:0',
       '|SongInfo|Title:"' + (title || '') + '"|Author:""|Lyricist:""|Copyright1:""|Copyright2:""',
       '|PgSetup|StaffSize:16|Zoom:5|TitlePage:Y|JustifyVertically:Y|PrintSystemSepMark:N|ExtendLastSystem:Y|DurationPadding:Y|PageNumbers:0|StaffLabels:None|BarNumbers:None|StartingBar:1|AllowLayering:Y'];
     for (const f of fonts) L.push('|Font|Style:' + f[0] + '|Typeface:"Times New Roman"|Size:' + f[1] + '|Bold:' + (f[2] ? 'Y' : 'N') + '|Italic:' + (f[3] ? 'Y' : 'N') + '|CharSet:0');
-    L.push(...NWC.staffHead('Staff', 1, 0), '|Clef|Type:Treble', '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:4/4', '!NoteWorthyComposer-End');
+    L.push(...NWC.staffHead('Staff', 1, 0), ...(bare ? [] : ['|Clef|Type:Treble', '|Key|Signature:C|Tonic:C', '|TimeSig|Signature:4/4']), '!NoteWorthyComposer-End');
     return L.join('\r\n') + '\r\n';
   };
 
