@@ -6,7 +6,6 @@ import UniformTypeIdentifiers
 import AVFoundation
 import AudioToolbox
 import CoreMIDI
-import CoreAudioKit
 
 /// General MIDI playback through Apple's built-in DLS sound bank (multi-timbral MIDISynth).
 final class GMAudio {
@@ -191,7 +190,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var pageLoaded = false
     let audio = GMAudio()
     let midiIn = MIDIInput()
-    var btWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
@@ -285,14 +283,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             switch body["op"] as? String ?? "" {
             case "start": midiIn.start()
             case "bluetooth":
-                if btWindow == nil {
-                    let vc = CABTMIDICentralViewController()
-                    let w = NSWindow(contentViewController: vc)
-                    w.title = "Bluetooth MIDI Devices"
-                    w.styleMask = [.titled, .closable]
-                    btWindow = w
-                }
-                btWindow?.center(); btWindow?.makeKeyAndOrderFront(nil)
+                // macOS pairs Bluetooth MIDI keyboards in Audio MIDI Setup (Window > Show MIDI Studio > Bluetooth)
+                let url = URL(fileURLWithPath: "/System/Applications/Utilities/Audio MIDI Setup.app")
+                NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
             default: break
             }
         case "url": if let u = (body["url"] as? String).flatMap(URL.init(string:)) { NSWorkspace.shared.open(u) }
