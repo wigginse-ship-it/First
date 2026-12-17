@@ -290,8 +290,6 @@
   }
   function previewNote(midi) { const s = activeSound(); if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch: s.patch, ch: s.ch - 1 }); else player.preview(midi, s.patch, s.perc); }
   // ---- MIDI keyboard input. In a browser it comes from Web MIDI; in the Mac app from CoreMIDI (nwcMidiIn / nwcMidiDevices are called by the native shell).
-  let defClefSel = null;   // staff whose assumed (default) clef was clicked: Delete / Backspace then removes it
-  $('page').addEventListener('pointerdown', ev => { const g = ev.target.closest && ev.target.closest('.edefclef'); if (g) { ev.stopPropagation(); ev.preventDefault(); defClefSel = +g.dataset.s; g.style.opacity = '.45'; toast('Clef selected: press Delete to remove it'); } else defClefSel = null; }, true);
   const midiHeld = new Map(); let chordT0 = 0, chordOpen = false, midiUserOff = false, midiNames = null, bendArmed = true;
   const DUR_ORDER = ['Whole', 'Half', '4th', '8th', '16th', '32nd', '64th'];
   function midiSetDur(i) { i = Math.max(0, Math.min(6, i)); if (ed.dur !== DUR_ORDER[i]) { ed.dur = DUR_ORDER[i]; ed.onChange(); toast('Duration: ' + DUR_ORDER[i]); } }
@@ -744,7 +742,6 @@
     else if (k === 'PageUp') ed.moveStaff(-1); else if (k === 'PageDown') ed.moveStaff(1);
     else if (ctrl && !ev.altKey && (k === 'Backspace' || k === 'Delete')) ed.removeFromChord(ed.curPos);
     else if (ctrl && k === 'Enter') { if (ed.addToChord(ed.curPos) === false && ed.lastChordLimit) { ed.lastChordLimit = false; toast('A chord can hold only two different note lengths'); } const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m); }
-    else if ((k === 'Backspace' || k === 'Delete') && !ctrl && defClefSel !== null) { ed.staff = defClefSel; defClefSel = null; ed.hideDefaultClef(); }
     else if (k === 'Backspace' && !ctrl && !ev.altKey) ed.deleteBefore(); else if (k === 'Delete' && !ctrl && !ev.shiftKey) ed.deleteAt();
     else if (k === 'ContextMenu') { const [x, y] = caretPoint(); NWCUI.popup(ctxItems(), x, y, run, S); }
     else if (k === ' ' && !ctrl && !ev.altKey) run(129);

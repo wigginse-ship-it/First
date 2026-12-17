@@ -52,12 +52,12 @@
       // a plain bar line typed at the very end (Tab) stays an ordinary bar line: the staff always finishes with its own, empty, closing measure and the thick ending bar
       if (cur.els.length || !ms.length || (ms[ms.length - 1].bar && (!ms[ms.length - 1].bar.style || ms[ms.length - 1].bar.style === 'Single'))) ms.push(cur);
       // state at the start of each measure (after any leading Clef/Key)
-      let clef = 'Treble', shift = 0, key = '';
+      let clef = 'Treble', shift = 0, key = '', clefSeen = false;   // no Clef object yet: treble is only implied, nothing is drawn
       for (const m of ms) {
-        for (const e of m.els) { if (e.kind === 'chord') break; if (e.type === 'Clef') { clef = e.clef; shift = e.shift; } if (e.type === 'Key') key = e.key; }
-        m.clef = clef; m.shift = shift; m.key = key;
+        for (const e of m.els) { if (e.kind === 'chord') break; if (e.type === 'Clef') { clef = e.clef; shift = e.shift; clefSeen = true; } if (e.type === 'Key') key = e.key; }
+        m.clef = clef; m.shift = shift; m.key = key; m.clefSeen = clefSeen;
         // track mid-measure changes too so the next measure's state is right
-        for (const e of m.els) { if (e.type === 'Clef') { clef = e.clef; shift = e.shift; } if (e.type === 'Key') key = e.key; }
+        for (const e of m.els) { if (e.type === 'Clef') { clef = e.clef; shift = e.shift; clefSeen = true; } if (e.type === 'Key') key = e.key; }
       }
       st.ms = ms;
       // lyrics -> chords
@@ -198,13 +198,12 @@
         const cx = x0 + 6;
         const h0 = out.length;
         const ceAny = M0 && M0.els.filter(e => e.type === 'Clef').pop();
-        if (!(ceAny && ceAny.hidden)) {   // a clef that was deleted keeps its pitch mapping but draws nothing
+        if (M0 && M0.clefSeen && !(ceAny && ceAny.hidden)) {   // only a clef that is really in the score is drawn
         if (clefT === 'Treble') out.push(glyph(0x61, cx, yOf(top, -2)));
         else if (clefT === 'Bass') out.push(glyph(0x62, cx, yOf(top, -4)));
         else if (clefT === 'Alto' || clefT === 'Tenor') out.push(glyph(0x63, cx, yOf(top, -4)));
         else out.push(glyph(0x5D, cx, yOf(top, -4)));
-        { const ce = ceAny; if (ce && out.length > h0) { const seg = out.splice(h0).join(''); out.push(`<g class="e${ce.sid}">${seg}</g>`); }
-          else if (!ce && out.length > h0) { const seg = out.splice(h0).join(''); out.push(`<g class="edefclef" data-s="${st.i}">${seg}</g>`); } }
+        { const ce = ceAny; if (ce && out.length > h0) { const seg = out.splice(h0).join(''); out.push(`<g class="e${ce.sid}">${seg}</g>`); } }
         }
         if (M0 && M0.key) {
           let kx = cx + 36; const k0 = out.length;

@@ -786,12 +786,12 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
       // a plain bar line typed at the very end (Tab) stays an ordinary bar line: the staff always finishes with its own, empty, closing measure and the thick ending bar
       if (cur.els.length || !ms.length || (ms[ms.length - 1].bar && (!ms[ms.length - 1].bar.style || ms[ms.length - 1].bar.style === 'Single'))) ms.push(cur);
       // state at the start of each measure (after any leading Clef/Key)
-      let clef = 'Treble', shift = 0, key = '';
+      let clef = 'Treble', shift = 0, key = '', clefSeen = false;   // no Clef object yet: treble is only implied, nothing is drawn
       for (const m of ms) {
-        for (const e of m.els) { if (e.kind === 'chord') break; if (e.type === 'Clef') { clef = e.clef; shift = e.shift; } if (e.type === 'Key') key = e.key; }
-        m.clef = clef; m.shift = shift; m.key = key;
+        for (const e of m.els) { if (e.kind === 'chord') break; if (e.type === 'Clef') { clef = e.clef; shift = e.shift; clefSeen = true; } if (e.type === 'Key') key = e.key; }
+        m.clef = clef; m.shift = shift; m.key = key; m.clefSeen = clefSeen;
         // track mid-measure changes too so the next measure's state is right
-        for (const e of m.els) { if (e.type === 'Clef') { clef = e.clef; shift = e.shift; } if (e.type === 'Key') key = e.key; }
+        for (const e of m.els) { if (e.type === 'Clef') { clef = e.clef; shift = e.shift; clefSeen = true; } if (e.type === 'Key') key = e.key; }
       }
       st.ms = ms;
       // lyrics -> chords
@@ -932,13 +932,12 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
         const cx = x0 + 6;
         const h0 = out.length;
         const ceAny = M0 && M0.els.filter(e => e.type === 'Clef').pop();
-        if (!(ceAny && ceAny.hidden)) {   // a clef that was deleted keeps its pitch mapping but draws nothing
+        if (M0 && M0.clefSeen && !(ceAny && ceAny.hidden)) {   // only a clef that is really in the score is drawn
         if (clefT === 'Treble') out.push(glyph(0x61, cx, yOf(top, -2)));
         else if (clefT === 'Bass') out.push(glyph(0x62, cx, yOf(top, -4)));
         else if (clefT === 'Alto' || clefT === 'Tenor') out.push(glyph(0x63, cx, yOf(top, -4)));
         else out.push(glyph(0x5D, cx, yOf(top, -4)));
-        { const ce = ceAny; if (ce && out.length > h0) { const seg = out.splice(h0).join(''); out.push(`<g class="e${ce.sid}">${seg}</g>`); }
-          else if (!ce && out.length > h0) { const seg = out.splice(h0).join(''); out.push(`<g class="edefclef" data-s="${st.i}">${seg}</g>`); } }
+        { const ce = ceAny; if (ce && out.length > h0) { const seg = out.splice(h0).join(''); out.push(`<g class="e${ce.sid}">${seg}</g>`); } }
         }
         if (M0 && M0.key) {
           let kx = cx + 36; const k0 = out.length;
@@ -1771,10 +1770,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   P.addMidi = function (midi, asChord) { this.addMidiRaw(midi, asChord); };
   P.addLetter = function (letter) { this.addNote(this.posForLetter(letter)); };
   P.addBar = function () { this.insertLine('|Bar'); };
-  // the assumed treble clef of a bare staff: deleting it adds an invisible Treble clef, so pitches keep their meaning but no clef is drawn
-  P.hasClefItem = function () { return this.items().some(i => i.type === 'Clef'); };
-  P.hideDefaultClef = function () { if (this.hasClefItem()) return false; this.commit(() => { this.items().splice(0, 0, NWC.makeItem('|Clef|Type:Treble|Visibility:Never')); this.caret++; }); return true; };
-  P.deleteBefore = function () { if (this.caret === 0 && this.hideDefaultClef()) return; if (this.caret > 0) this.commit(() => { this.items().splice(this.caret - 1, 1); this.caret--; }); };
+  P.deleteBefore = function () { if (this.caret > 0) this.commit(() => { this.items().splice(this.caret - 1, 1); this.caret--; }); };
   P.deleteAt = function () { if (this.caret < this.items().length) this.commit(() => { this.items().splice(this.caret, 1); }); };
   P.move = function (d) { this.caret = Math.max(0, Math.min(this.items().length, this.caret + d)); this.onChange(); };
   P.moveStaff = function (d) { const n = Math.max(0, Math.min(this.score.staves.length - 1, this.staff + d)); if (n !== this.staff) { this.staff = n; this.caret = this.items().length; this.onChange(); } };
@@ -3041,8 +3037,6 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
   }
   function previewNote(midi) { const s = activeSound(); if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch: s.patch, ch: s.ch - 1 }); else player.preview(midi, s.patch, s.perc); }
   // ---- MIDI keyboard input. In a browser it comes from Web MIDI; in the Mac app from CoreMIDI (nwcMidiIn / nwcMidiDevices are called by the native shell).
-  let defClefSel = null;   // staff whose assumed (default) clef was clicked: Delete / Backspace then removes it
-  $('page').addEventListener('pointerdown', ev => { const g = ev.target.closest && ev.target.closest('.edefclef'); if (g) { ev.stopPropagation(); ev.preventDefault(); defClefSel = +g.dataset.s; g.style.opacity = '.45'; toast('Clef selected: press Delete to remove it'); } else defClefSel = null; }, true);
   const midiHeld = new Map(); let chordT0 = 0, chordOpen = false, midiUserOff = false, midiNames = null, bendArmed = true;
   const DUR_ORDER = ['Whole', 'Half', '4th', '8th', '16th', '32nd', '64th'];
   function midiSetDur(i) { i = Math.max(0, Math.min(6, i)); if (ed.dur !== DUR_ORDER[i]) { ed.dur = DUR_ORDER[i]; ed.onChange(); toast('Duration: ' + DUR_ORDER[i]); } }
@@ -3495,7 +3489,6 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     else if (k === 'PageUp') ed.moveStaff(-1); else if (k === 'PageDown') ed.moveStaff(1);
     else if (ctrl && !ev.altKey && (k === 'Backspace' || k === 'Delete')) ed.removeFromChord(ed.curPos);
     else if (ctrl && k === 'Enter') { if (ed.addToChord(ed.curPos) === false && ed.lastChordLimit) { ed.lastChordLimit = false; toast('A chord can hold only two different note lengths'); } const m = lastMidi(); if (m && !ed.rest && VIEW.playOnEntry) previewNote(m); }
-    else if ((k === 'Backspace' || k === 'Delete') && !ctrl && defClefSel !== null) { ed.staff = defClefSel; defClefSel = null; ed.hideDefaultClef(); }
     else if (k === 'Backspace' && !ctrl && !ev.altKey) ed.deleteBefore(); else if (k === 'Delete' && !ctrl && !ev.shiftKey) ed.deleteAt();
     else if (k === 'ContextMenu') { const [x, y] = caretPoint(); NWCUI.popup(ctxItems(), x, y, run, S); }
     else if (k === ' ' && !ctrl && !ev.altKey) run(129);
