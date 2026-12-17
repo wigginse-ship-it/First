@@ -128,8 +128,10 @@
         sl.base = Math.max(sl.min || 17, INC * (Math.log2(g / ref) + 2.4)) + 2;
         sl.w = sl.pre + sl.base; slotsW += sl.w;
       });
-      if (!ordered.some(sl => sl.min)) slotsW = Math.max(slotsW, 70); // empty measure
-      meas.push({ slots, ordered, mlen, prefix, prefixH, slotsW, natural: prefix + slotsW + LEAD });
+      // an empty measure stays compact: its bar line follows the clef / time signature closely (about 7 units) and a bare measure is about 25 wide
+      const empty = !ordered.some(sl => sl.min); if (empty) slotsW = 0;
+      const lead = empty ? ((prefix || prefixH) ? -3 : 25) : LEAD;   /* -3: the time signature's own trailing space already counts in its width */
+      meas.push({ slots, ordered, mlen, prefix, prefixH, slotsW, lead, natural: prefix + slotsW + lead });
     }
 
     const barXs = [];
@@ -141,7 +143,7 @@
     // ----- systems -----
     const headerFor = (m) => {
       let w = 0;
-      for (const st of vis) { const M = st.ms[m]; if (!M) { w = Math.max(w, 24); continue; } const nk = M.key ? keyPositions(M.key, M.clef).length : 0; w = Math.max(w, nk ? 28 + nk * 8 : 24); }
+      for (const st of vis) { const M = st.ms[m]; if (!M) { w = Math.max(w, 21); continue; } const nk = M.key ? keyPositions(M.key, M.clef).length : 0; w = Math.max(w, nk ? 25 + nk * 8 : 21); }
       return w + 10;
     };
     const systems = [];
@@ -182,7 +184,7 @@
       const bottomY = cur;
       // horizontal scale
       const pfxOf = (mm, m) => m === S.from ? mm.prefixH : mm.prefix;
-      const fixed = S.hdr + meas.slice(S.from, S.to).reduce((a, mm, i) => a + pfxOf(mm, S.from + i) + LEAD, 0);
+      const fixed = S.hdr + meas.slice(S.from, S.to).reduce((a, mm, i) => a + pfxOf(mm, S.from + i) + mm.lead, 0);
       const slotTotal = meas.slice(S.from, S.to).reduce((a, mm) => a + mm.slotsW, 0);
       let f = (usable - fixed) / slotTotal; if (last) f = Math.min(f, 1.25); f = Math.max(f, 0.55); if (SC) f = 1;
       const x0 = MX, x1 = SC ? MX + fixed + slotTotal + 70 : !opts.fullWidth && last && f === Math.min(f, 1.25) && (fixed + slotTotal * f) < usable ? MX + fixed + slotTotal * f : MX + usable;
@@ -238,9 +240,9 @@
       for (let m = S.from; m < S.to; m++) {
         const MM = meas[m];
         const pfx = m === S.from ? MM.prefixH : MM.prefix;
-        if (m === S.from) { const LS = layout.systems[si]; LS.noteStart = mx + pfx; LS.keyX = x0 + 6 + 30; LS.timeX = x0 + S.hdr; } const mw = pfx + MM.slotsW * f + LEAD;
+        if (m === S.from) { const LS = layout.systems[si]; LS.noteStart = mx + pfx; LS.keyX = x0 + 6 + 30; LS.timeX = x0 + S.hdr; } const mw = pfx + MM.slotsW * f + MM.lead;
         // slot x positions
-        let sx = mx + pfx + LEAD; const slotX = new Map();
+        let sx = mx + pfx + MM.lead; const slotX = new Map();
         for (const sl of MM.ordered) { slotX.set(Math.round(sl.tl * 1000), { x: sx, noteX: sx + sl.pre * 1 + 2, w: sl.w * f, pre: sl.pre }); sx += sl.w * f; }
         const slotAt = tl => { const key = Math.round(tl * 1000); if (slotX.has(key)) return slotX.get(key); let bestK = 0; for (const kk of slotX.keys()) if (kk <= key && kk >= bestK) bestK = kk; return slotX.get(bestK); };
 
