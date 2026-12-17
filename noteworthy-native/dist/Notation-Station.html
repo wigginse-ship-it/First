@@ -935,7 +935,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
         const h0 = out.length;
         const ceAny = M0 && M0.els.filter(e => e.type === 'Clef').pop();
         if (M0 && M0.clefSeen && !(ceAny && ceAny.hidden)) {   // only a clef that is really in the score is drawn
-        if (clefT === 'Treble') out.push(glyph(0x61, cx, yOf(top, -2)));
+        if (clefT === 'Treble') out.push(glyph(0x61, cx, yOf(top, -4)));
         else if (clefT === 'Bass') out.push(glyph(0x62, cx, yOf(top, -4)));
         else if (clefT === 'Alto' || clefT === 'Tenor') out.push(glyph(0x63, cx, yOf(top, -4)));
         else out.push(glyph(0x5D, cx, yOf(top, -4)));
@@ -989,7 +989,7 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
               const li = e.type === 'Clef' ? { x: hd ? x0 + 6 : px, w: 26 } : e.type === 'Key' ? { x: hd ? x0 + 42 : px, w: Math.max(10, nk * 8) } : { x: px, w: 14 };
               layout.items.push({ s: st.i, i: e.idx, x: li.x, w: li.w, top, sys: si }); }
             const p0 = out.length;
-            if (e.type === 'Clef') { if (m === S.from) continue; const ct = e.clef; out.push(glyph(ct === 'Treble' ? 0x61 : ct === 'Bass' ? 0x62 : 0x63, px, yOf(top, ct === 'Treble' ? -2 : -4), 'sm')); px += 34; }
+            if (e.type === 'Clef') { if (m === S.from) continue; const ct = e.clef; out.push(glyph(ct === 'Treble' ? 0x61 : ct === 'Bass' ? 0x62 : 0x63, px, yOf(top, ct === 'Treble' ? -3.4 : -4), 'sm')); px += 34; }
             else if (e.type === 'Key') { if (m === S.from) continue; for (const p of keyPositions(e.key, M.clef)) { out.push(glyph(p.sharp ? 0x64 : 0x66, px, yOf(top, p.pos))); px += 8; } px += 8; }
             else if (e.type === 'TimeSig') {
               const sg = normSig(e.sig);
