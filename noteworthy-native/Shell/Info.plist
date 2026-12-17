@@ -10,6 +10,7 @@
 <key>CFBundleShortVersionString</key><string>3.0-preview</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>13.3</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Notation Station uses Bluetooth to connect to wireless MIDI keyboards.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.music</string>

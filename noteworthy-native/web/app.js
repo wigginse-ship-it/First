@@ -9,7 +9,7 @@
   const VIEW = Object.assign({ zoom: 1.1, edges: false, cross: false, labels: false, stafflabels: false, barnums: false, layering: true, viewer: false, status: true, r1: true, r2: true, r3: true, piano: true, playOnEntry: true, clickPlace: false }, (() => { try { return JSON.parse(localStorage.getItem('nwc.view') || '{}'); } catch (e) { return {}; } })());
   const saveView = () => { try { localStorage.setItem('nwc.view', JSON.stringify(VIEW)); } catch (e) {} };
   const CMD = {}; const CMDN = {};
-  const NODOC = new Set([2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040, 20400, 20401, 20402, 20411]);
+  const NODOC = new Set([303, 2, 3, 9, 13, 16, 36, 54, 55, 56, 12, 192, 193, 195, 204, 205, 206, 207, 228, 236, 20304, 32040, 20400, 20401, 20402, 20411]);
   const DUR = { 101: 'Whole', 102: 'Half', 103: '4th', 104: '8th', 105: '16th', 106: '32nd', 107: '64th' };
   const ACC = { 96: 'n', 98: 'b', 97: '#', 99: 'x', 100: 'v' };
   const HEAD = { 241: '', 242: 'x', 244: 'z' };
@@ -289,10 +289,39 @@
     return { patch, perc, ch: +st.props.Channel || 1 };
   }
   function previewNote(midi) { const s = activeSound(); if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch: s.patch, ch: s.ch - 1 }); else player.preview(midi, s.patch, s.perc); }
+  // ---- MIDI keyboard input. In a browser it comes from Web MIDI; in the Mac app from CoreMIDI (nwcMidiIn / nwcMidiDevices are called by the native shell).
+  const midiHeld = new Map(); let chordT0 = 0, midiNames = null, bendArmed = true;
+  const DUR_ORDER = ['Whole', 'Half', '4th', '8th', '16th', '32nd', '64th'];
+  function midiSetDur(i) { i = Math.max(0, Math.min(6, i)); if (ed.dur !== DUR_ORDER[i]) { ed.dur = DUR_ORDER[i]; ed.onChange(); toast('Duration: ' + DUR_ORDER[i]); } }
+  function midiNoteOn(n, v) {
+    if (!midiInOn) return;
+    const s = activeSound();
+    if (nativeAudio) { midiHeld.set(n, s.ch - 1); post({ type: 'audio', op: 'on', midi: n, patch: s.patch, ch: s.ch - 1, vel: Math.max(1, v || 96) }); } else previewNote(n);
+    if (!midiInOn || !doc || VIEW.free) return;
+    const now = performance.now();
+    if (!ed.rest && now - chordT0 < 70) ed.addMidi(n, true);   // keys struck together make one chord
+    else { chordT0 = now; ed.addMidi(n, false); }
+  }
+  function midiNoteOff(n) { if (midiHeld.has(n)) { post({ type: 'audio', op: 'off', midi: n, ch: midiHeld.get(n) }); midiHeld.delete(n); } }
+  function midiController(cc, v) {   // as in NoteWorthy: the mod wheel, data-entry slider and pedal pick the note length remotely
+    if (!midiInOn || !doc) return;
+    if (cc === 1 || cc === 4 || cc === 6 || cc === 11) midiSetDur(Math.floor(v * 7 / 128));
+  }
+  function midiBend(v) {   // pitch-bend wheel: nudge up for the next shorter length, down for longer, once per push
+    if (!midiInOn || !doc) return; const d = v - 8192;
+    if (Math.abs(d) < 1500) bendArmed = true; else if (bendArmed && Math.abs(d) > 3000) { bendArmed = false; midiSetDur(DUR_ORDER.indexOf(ed.dur) + (d > 0 ? 1 : -1)); }
+  }
+  window.nwcMidiIn = (k, a, b) => { if (k === 1) midiNoteOn(a, b); else if (k === 0) midiNoteOff(a); else if (k === 2) midiController(a, b); else if (k === 3) midiBend(a); };
+  window.nwcMidiDevices = (names, problem) => {
+    const sig = JSON.stringify(names || []); if (sig === midiNames && !problem) return; midiNames = sig;
+    if (!midiInOn) return;
+    toast(problem || (names && names.length ? 'MIDI keyboard: ' + names.join(', ') : 'No MIDI keyboard found yet: plug one in (USB), or pair a Bluetooth one with Tools > Bluetooth MIDI Devices...'));
+  };
   async function toggleMidiIn() {
     if (midiInOn) { midiInOn = false; syncTools(); return; }
+    if (native) { midiInOn = true; midiNames = null; post({ type: 'midi', op: 'start' }); syncTools(); return; }
     if (!navigator.requestMIDIAccess) { D.message('MIDI Input', 'This web view cannot open MIDI input devices. Use the on-screen piano keys, or play a connected keyboard through an app that supports Web MIDI (Chrome, Edge).'); return; }
-    try { const acc = await navigator.requestMIDIAccess(); acc.inputs.forEach(i => { i.onmidimessage = m => { const [s, n, v] = m.data; if (midiInOn && (s & 0xF0) === 0x90 && v > 0 && doc) { previewNote(n); if (!VIEW.free) ed.addMidi(n); } }; }); midiInOn = acc.inputs.size > 0; if (!midiInOn) D.message('MIDI Input', 'No MIDI input devices were found.'); syncTools(); }
+    try { const acc = await navigator.requestMIDIAccess(); const hook = i => { i.onmidimessage = m => { const [s, n, v] = m.data, t = s & 0xF0; if (t === 0x90 && v > 0) nwcMidiIn(1, n, v); else if (t === 0x80 || t === 0x90) nwcMidiIn(0, n, 0); else if (t === 0xB0) nwcMidiIn(2, n, v); else if (t === 0xE0) nwcMidiIn(3, n | (v << 7), 0); }; }; acc.inputs.forEach(hook); acc.onstatechange = () => acc.inputs.forEach(hook); midiInOn = acc.inputs.size > 0; if (!midiInOn) D.message('MIDI Input', 'No MIDI input devices were found.'); syncTools(); }
     catch (e) { D.message('MIDI Input', 'MIDI access was denied.'); }
   }
 
@@ -549,7 +578,7 @@
   def(213, () => { D.message('Record', 'Real-time MIDI recording needs a MIDI input device. Turn on MIDI Input Active (Tools > Play) to enter notes from a keyboard step by step.'); });
   def(222, () => startPlay(true)); def(80, () => startPlay(false)); def(301, () => startPlay(false, 0));
   def(82, () => { if (player.playing) { pausedAt = (performance.now() - playStart) / 1000; player.stop(); if (nativeAudio) post({ type: 'audio', op: 'stop' }); } else if (pausedAt !== null) { const f = pausedAt; pausedAt = null; startPlay(playingStaff !== null, f); } });
-  def(81, () => stopPlay()); def(215, () => toggleMidiIn());
+  def(81, () => stopPlay()); def(215, () => toggleMidiIn()); def(303, () => { if (native) post({ type: 'midi', op: 'bluetooth' }); else D.message('Bluetooth MIDI Devices', 'Pair a Bluetooth MIDI keyboard in your operating system or browser. The Mac app opens its own pairing window from here.'); });
   def([12], () => mixer());
   async function mixer() { if (!doc) { D.message('Volume Control', 'Open or create a score first.'); return; } const rows = ed.summary(); const fields = []; rows.forEach(x => { const p = ed.getStaffProps(x.i); fields.push({ type: 'info', text: (x.i + 1) + '  ' + x.name }, { key: 'v' + x.i, label: 'Volume', type: 'range', min: 0, max: 127, value: p.Volume }, { key: 'p' + x.i, label: 'Pan', type: 'range', min: 0, max: 127, value: p.StereoPan }, { key: 'm' + x.i, label: 'Muted', type: 'check', value: p.Muted === 'Y' }); });
     const r = await D.form('Volume Control', fields, { width: 460 }); if (!r) return; rows.forEach(x => ed.setStaffProps({ Volume: r['v' + x.i], StereoPan: r['p' + x.i], Muted: r['m' + x.i] ? 'Y' : 'N' }, x.i)); }

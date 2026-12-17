@@ -123,7 +123,7 @@
     return best - M;
   };
   // insert by MIDI number (piano keys); spelling follows the key signature; accidentals added only where needed
-  P.addMidi = function (midi) {
+  P.addMidi = function (midi, asChord) {   // asChord: the note joins the chord just entered (keys struck together) instead of starting a new one
     const c = this.context(), M = NWC.CLEF_MIDDLE[c.clef] || 34, flats = /b/.test(c.key);
     const semi = midi % 12, oct = Math.floor(midi / 12) - 1;
     const nat = { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' };
@@ -145,12 +145,26 @@
     const keyAcc = {}; for (const t of NWC.list(c.key)) keyAcc[t[0].toUpperCase()] = t[1] === '#' ? 1 : t[1] === 'b' ? -1 : 0;
     let acc = '';
     if ((keyAcc[letter] || 0) !== off) acc = off === 1 ? '#' : off === -1 ? 'b' : 'n';
+    if (asChord && !this.rest) {
+      const prev = this.items()[this.caret - 1];
+      if (prev && (prev.type === 'Note' || prev.type === 'Chord')) {
+        const keepAcc = this.acc; this.acc = acc; const ok = this.addToChord(pos); this.acc = keepAcc;
+        if (ok) {   // the bar's earlier accidentals can change what the new head means: compare what the analyser hears with the key that was struck
+          const st = this.score.staves[this.staff], el = NWC.analyzeStaff(st).els.find(x => x.idx === this.caret - 1), tr = +st.instr.Trans || 0;
+          const n = el && el.notes && el.notes.find(x => x.pos === pos);
+          if (n && n.midi - tr !== midi) { const a2 = off === 1 ? '#' : off === -1 ? 'b' : 'n'; let done = false;
+            this.items()[this.caret - 1] = NWC.makeItem(this.items()[this.caret - 1].line.replace(/\|(Pos2?):([^|]*)/g, (m, k, v) => '|' + k + ':' + v.split(',').map(t => { const p = NWC.parsePos(t); if (!done && p.pos === pos) { done = true; return a2 + pos + (p.tie ? '^' : '') + (p.head || ''); } return t; }).join(',')));
+            this.score.source = NWC.serialize(this.score); this.onChange(); }
+        }
+        return;
+      }
+    }
     this.addNote(pos, acc);
     // fix up for accidentals earlier in the bar: compare what the analyser hears with what was asked for
     const st = this.score.staves[this.staff], els = NWC.analyzeStaff(st).els, el = els[this.caret - 1];
     if (el && el.kind === 'chord' && el.notes.length === 1 && !this.rest) {
       const got = el.notes[0].midi - (st.instr.Trans ? +st.instr.Trans : 0);
-      if (got !== midi) { const diff = midi - got; const a2 = diff > 0 ? (acc === 'b' ? 'n' : '#') : (acc === '#' ? 'n' : 'b');
+      if (got !== midi) { const a2 = off === 1 ? '#' : off === -1 ? 'b' : 'n';   // an earlier accidental in the bar is in force: say the intended one explicitly
         this.items()[this.caret - 1] = NWC.makeItem(this.items()[this.caret - 1].line.replace(/Pos:[^|]*/, 'Pos:' + a2 + pos)); this.score.source = NWC.serialize(this.score); this.onChange(); }
     }
   };

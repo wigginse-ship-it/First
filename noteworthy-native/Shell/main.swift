@@ -5,6 +5,8 @@ import WebKit
 import UniformTypeIdentifiers
 import AVFoundation
 import AudioToolbox
+import CoreMIDI
+import CoreAudioKit
 
 /// General MIDI playback through Apple's built-in DLS sound bank (multi-timbral MIDISynth).
 final class GMAudio {
@@ -60,11 +62,125 @@ final class GMAudio {
         guard let s = synth else { return }
         for ch in 0..<16 { s.sendController(123, withValue: 0, onChannel: UInt8(ch)) }
     }
+    /// a held key from an external keyboard: sounds until the key is released
+    func keyOn(_ midi: UInt8, patch: UInt8, ch: UInt8, vel: UInt8) {
+        guard ready, let s = synth else { return }
+        s.sendProgramChange(patch, onChannel: ch)
+        s.startNote(midi, withVelocity: max(1, vel), onChannel: ch)
+    }
+    func keyOff(_ midi: UInt8, ch: UInt8) {
+        guard ready, let s = synth else { return }
+        s.stopNote(midi, onChannel: ch)
+    }
     func note(_ midi: UInt8, patch: UInt8, ch: UInt8) {
         guard ready, let s = synth else { return }
         s.sendProgramChange(patch, onChannel: ch)
         s.startNote(midi, withVelocity: 96, onChannel: ch)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { s.stopNote(midi, onChannel: ch) }
+    }
+}
+
+
+/// MIDI keyboards through CoreMIDI: every source the Mac knows (USB class-compliant devices, Bluetooth LE MIDI once paired,
+/// network sessions, virtual ports such as the IAC Driver or a DAW) is listened to, all channels at once, and sources that
+/// appear or disappear later (plugging in, waking, pairing) are picked up automatically. The port asks for MIDI 1.0
+/// messages in UMP form, so CoreMIDI itself converts MIDI 2.0 devices; MIDI 2.0 words are still decoded in case one slips by.
+final class MIDIInput {
+    private var client = MIDIClientRef()
+    private var port = MIDIPortRef()
+    private var connected: [MIDIEndpointRef: String] = [:]
+    var send: (String) -> Void = { _ in }
+    private(set) var started = false
+    private var lastNames: [String]? = nil
+
+    func start() {
+        if started { refresh(force: true); return }
+        started = true
+        let c = MIDIClientCreateWithBlock("Notation Station" as CFString, &client) { [weak self] note in
+            switch note.pointee.messageID {
+            case .msgSetupChanged, .msgObjectAdded, .msgObjectRemoved, .msgPropertyChanged:
+                DispatchQueue.main.async { self?.refresh(force: false) }
+            default: break
+            }
+        }
+        if c != noErr { NSLog("MIDI client: \(c)"); started = false; send("window.nwcMidiDevices && nwcMidiDevices([], 'CoreMIDI could not start (\(c))')"); return }
+        let p = MIDIInputPortCreateWithProtocol(client, "Notation Station Input" as CFString, ._1_0, &port) { [weak self] list, _ in
+            self?.receive(list)
+        }
+        if p != noErr { NSLog("MIDI port: \(p)") }
+        refresh(force: true)
+    }
+
+    private func name(of obj: MIDIObjectRef) -> String {
+        var cf: Unmanaged<CFString>?
+        if MIDIObjectGetStringProperty(obj, kMIDIPropertyDisplayName, &cf) == noErr, let s = cf?.takeRetainedValue() { return s as String }
+        if MIDIObjectGetStringProperty(obj, kMIDIPropertyName, &cf) == noErr, let s = cf?.takeRetainedValue() { return s as String }
+        return "MIDI device"
+    }
+
+    func refresh(force: Bool) {
+        guard started else { return }
+        var present: [MIDIEndpointRef: String] = [:]
+        for i in 0..<MIDIGetNumberOfSources() {
+            let src = MIDIGetSource(i)
+            var offline: Int32 = 0
+            MIDIObjectGetIntegerProperty(src, kMIDIPropertyOffline, &offline)
+            if offline != 0 { continue }
+            present[src] = name(of: src)
+        }
+        for (src, _) in connected where present[src] == nil { MIDIPortDisconnectSource(port, src); connected[src] = nil }
+        for (src, nm) in present where connected[src] == nil {
+            if MIDIPortConnectSource(port, src, nil) == noErr { connected[src] = nm }
+        }
+        let names = connected.values.sorted()
+        if force || lastNames != names {
+            lastNames = names
+            if let d = try? JSONSerialization.data(withJSONObject: names), let j = String(data: d, encoding: .utf8) {
+                send("window.nwcMidiDevices && nwcMidiDevices(\(j))")
+            }
+        }
+    }
+
+    private static let wordsFor: [Int] = [1, 1, 1, 2, 2, 4, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4]   // UMP message type -> size in 32-bit words
+
+    private func receive(_ list: UnsafePointer<MIDIEventList>) {
+        var out: [String] = []
+        for packet in list.unsafeSequence() {
+            let count = Int(packet.pointee.wordCount)
+            withUnsafeBytes(of: packet.pointee.words) { raw in
+                let w = raw.bindMemory(to: UInt32.self)
+                var i = 0
+                while i < count {
+                    let word = w[i]
+                    let type = Int((word >> 28) & 0xF)
+                    let size = MIDIInput.wordsFor[type]
+                    if type == 0x2 {            // MIDI 1.0 channel voice message
+                        let status = Int((word >> 16) & 0xF0), d1 = Int((word >> 8) & 0x7F), d2 = Int(word & 0x7F)
+                        switch status {
+                        case 0x90: out.append(d2 > 0 ? "nwcMidiIn(1,\(d1),\(d2))" : "nwcMidiIn(0,\(d1),0)")
+                        case 0x80: out.append("nwcMidiIn(0,\(d1),0)")
+                        case 0xB0: out.append("nwcMidiIn(2,\(d1),\(d2))")
+                        case 0xE0: out.append("nwcMidiIn(3,\(d1 | (d2 << 7)),0)")
+                        default: break
+                        }
+                    } else if type == 0x4, i + 1 < count {   // MIDI 2.0 channel voice message (64-bit)
+                        let status = Int((word >> 16) & 0xF0), idx = Int((word >> 8) & 0x7F), w2 = w[i + 1]
+                        switch status {
+                        case 0x90: let v = Int(w2 >> 25); out.append(v > 0 ? "nwcMidiIn(1,\(idx),\(v))" : "nwcMidiIn(1,\(idx),1)")
+                        case 0x80: out.append("nwcMidiIn(0,\(idx),0)")
+                        case 0xB0: out.append("nwcMidiIn(2,\(idx),\(Int(w2 >> 25)))")
+                        case 0xE0: out.append("nwcMidiIn(3,\(Int(w2 >> 18)),0)")
+                        default: break
+                        }
+                    }
+                    i += max(1, size)
+                }
+            }
+        }
+        if !out.isEmpty {
+            let js = out.joined(separator: ";")
+            DispatchQueue.main.async { self.send(js) }
+        }
     }
 }
 
@@ -74,6 +190,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var pending: [URL] = []
     var pageLoaded = false
     let audio = GMAudio()
+    let midiIn = MIDIInput()
+    var btWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
@@ -82,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         config.mediaTypesRequiringUserActionForPlayback = []
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
+        midiIn.send = { [weak self] js in self?.web.evaluateJavaScript(js, completionHandler: nil) }
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 860),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
@@ -151,12 +270,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             case "play":
                 if let b = body["midi"] as? String, let d = Data(base64Encoded: b) { audio.play(smf: d, from: (body["from"] as? Double) ?? 0) }
             case "stop": audio.stop()
+            case "on":
+                audio.keyOn(UInt8(truncatingIfNeeded: (body["midi"] as? Int) ?? 60), patch: UInt8(truncatingIfNeeded: (body["patch"] as? Int) ?? 0), ch: UInt8(truncatingIfNeeded: (body["ch"] as? Int) ?? 0), vel: UInt8(truncatingIfNeeded: (body["vel"] as? Int) ?? 96))
+            case "off": audio.keyOff(UInt8(truncatingIfNeeded: (body["midi"] as? Int) ?? 60), ch: UInt8(truncatingIfNeeded: (body["ch"] as? Int) ?? 0))
             case "mute":
                 let m = (body["m"] as? [Any])?.map { ($0 as? Bool) ?? (($0 as? Int) ?? 0 != 0) } ?? []
                 let ch = (body["ch"] as? [Any])?.map { ($0 as? Int) ?? 0 } ?? []
                 audio.setMutes(m, channels: ch)
             case "note":
                 audio.note(UInt8(truncatingIfNeeded: (body["midi"] as? Int) ?? 60), patch: UInt8(truncatingIfNeeded: (body["patch"] as? Int) ?? 0), ch: UInt8(truncatingIfNeeded: (body["ch"] as? Int) ?? 0))
+            default: break
+            }
+        case "midi":
+            switch body["op"] as? String ?? "" {
+            case "start": midiIn.start()
+            case "bluetooth":
+                if btWindow == nil {
+                    let vc = CABTMIDICentralViewController()
+                    let w = NSWindow(contentViewController: vc)
+                    w.title = "Bluetooth MIDI Devices"
+                    w.styleMask = [.titled, .closable]
+                    btWindow = w
+                }
+                btWindow?.center(); btWindow?.makeKeyAndOrderFront(nil)
             default: break
             }
         case "url": if let u = (body["url"] as? String).flatMap(URL.init(string:)) { NSWorkspace.shared.open(u) }
