@@ -274,7 +274,7 @@
           (M.tailClefs || []).forEach((e, k, arr) => {
             const ct = e.clef, tx = mx + mw - 4 - (arr.length - k) * 22;
             layout.items.push({ s: st.i, i: e.idx, x: tx, w: 18, top, sys: si });
-            out.push(`<g class="e${e.sid}">${glyph(ct === 'Treble' ? 0x61 : ct === 'Bass' ? 0x62 : 0x63, tx, yOf(top, ct === 'Treble' ? -3.4 : -4), 'sm')}</g>`);
+            out.push(`<g class="e${e.sid}">${glyph(ct === 'Treble' ? 0x61 : ct === 'Bass' ? 0x62 : 0x63, tx, yOf(top, ct === 'Treble' ? -2.9 : -1.45), 'csm')}</g>`);
           });
           // collect placed chords
           const placed = [];
