@@ -223,6 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         pageLoaded = true
         audio.start { ok in DispatchQueue.main.async { self.web.evaluateJavaScript("window.nwcNativeAudio && nwcNativeAudio(\(ok))", completionHandler: nil) } }
+        midiIn.start()   // listen from the start: a keyboard that is already connected (or plugged in later) switches MIDI input on by itself
         flushPending()
     }
 

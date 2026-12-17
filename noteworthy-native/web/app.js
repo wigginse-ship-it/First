@@ -290,7 +290,7 @@
   }
   function previewNote(midi) { const s = activeSound(); if (nativeAudio) post({ type: 'audio', op: 'note', midi, patch: s.patch, ch: s.ch - 1 }); else player.preview(midi, s.patch, s.perc); }
   // ---- MIDI keyboard input. In a browser it comes from Web MIDI; in the Mac app from CoreMIDI (nwcMidiIn / nwcMidiDevices are called by the native shell).
-  const midiHeld = new Map(); let chordT0 = 0, chordOpen = false, midiNames = null, bendArmed = true;
+  const midiHeld = new Map(); let chordT0 = 0, chordOpen = false, midiUserOff = false, midiNames = null, bendArmed = true;
   const DUR_ORDER = ['Whole', 'Half', '4th', '8th', '16th', '32nd', '64th'];
   function midiSetDur(i) { i = Math.max(0, Math.min(6, i)); if (ed.dur !== DUR_ORDER[i]) { ed.dur = DUR_ORDER[i]; ed.onChange(); toast('Duration: ' + DUR_ORDER[i]); } }
   function midiNoteOn(n, v) {
@@ -314,11 +314,13 @@
   window.nwcMidiIn = (k, a, b) => { if (k === 1) midiNoteOn(a, b); else if (k === 0) midiNoteOff(a); else if (k === 2) midiController(a, b); else if (k === 3) midiBend(a); };
   window.nwcMidiDevices = (names, problem) => {
     const sig = JSON.stringify(names || []); if (sig === midiNames && !problem) return; midiNames = sig;
+    if (names && names.length && !midiInOn && !midiUserOff) { midiInOn = true; syncTools(); }   // a keyboard showed up: MIDI input switches itself on (unless it was turned off on purpose)
     if (!midiInOn) return;
     toast(problem || (names && names.length ? 'MIDI keyboard: ' + names.join(', ') : 'No MIDI keyboard found yet: plug one in (USB), or pair a Bluetooth one with Tools > Bluetooth MIDI Devices...'));
   };
   async function toggleMidiIn() {
-    if (midiInOn) { midiInOn = false; syncTools(); return; }
+    if (midiInOn) { midiInOn = false; midiUserOff = true; syncTools(); return; }
+    midiUserOff = false;
     if (native) { midiInOn = true; midiNames = null; post({ type: 'midi', op: 'start' }); syncTools(); return; }
     if (!navigator.requestMIDIAccess) { D.message('MIDI Input', 'This web view cannot open MIDI input devices. Use the on-screen piano keys, or play a connected keyboard through an app that supports Web MIDI (Chrome, Edge).'); return; }
     try { const acc = await navigator.requestMIDIAccess(); const hook = i => { i.onmidimessage = m => { const [s, n, v] = m.data, t = s & 0xF0; if (t === 0x90 && v > 0) nwcMidiIn(1, n, v); else if (t === 0x80 || t === 0x90) nwcMidiIn(0, n, 0); else if (t === 0xB0) nwcMidiIn(2, n, v); else if (t === 0xE0) nwcMidiIn(3, n | (v << 7), 0); }; }; acc.inputs.forEach(hook); acc.onstatechange = () => acc.inputs.forEach(hook); midiInOn = acc.inputs.size > 0; if (!midiInOn) D.message('MIDI Input', 'No MIDI input devices were found.'); syncTools(); }
