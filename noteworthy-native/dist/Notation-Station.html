@@ -1856,10 +1856,10 @@ window.NWC_TEMPLATES={"Piano":"!NoteWorthyComposer(2.75)\r\n|Editor|ActiveStaff:
     while (lead < sitems.length && /^(Clef|Key|TimeSig)$/.test(sitems[lead].type)) lead++;
     if (this.caret < lead && layout.systems[0] && layout.systems[0].noteStart) {
       const S0 = layout.systems[0], top = S0.staffs.find(q => q.s === this.staff).top, prev = this.caret ? sitems[this.caret - 1].type : null;
-      return { x: prev === null ? S0.x0 + 3 : prev === 'Clef' ? S0.keyX - 3 : prev === 'Key' ? S0.timeX - 3 : S0.noteStart - 8, top };
+      return { x: prev === null ? S0.x0 + 3 : prev === 'Clef' ? S0.keyX - 3 : prev === 'Key' ? S0.timeX - 3 : S0.noteStart - (lead >= sitems.length ? 16 : 8), top };
     }
     const items = layout.items.filter(e => e.s === this.staff);
-    if (!items.length) { const S = layout.systems[0]; return S ? { x: S.x0 + 70, top: S.staffs.find(s => s.s === this.staff).top } : null; }
+    if (!items.length) { const S = layout.systems[0]; return S ? { x: (S.noteStart || S.x0 + 40) - 6, top: S.staffs.find(s => s.s === this.staff).top } : null; }
     const byIdx = items.slice().sort((a, b) => a.i - b.i);
     const next = byIdx.find(e => e.i >= this.caret);
     if (next && next.i === this.caret) return { x: next.x - 5, top: next.top };
