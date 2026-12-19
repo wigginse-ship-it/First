@@ -249,22 +249,50 @@ const tcolOf = (m) => brandT > 0 ? `rgba(${ELEMENTS[brandEl].rgb},.95)` : m.powe
 const ring = (pose, m, r, w) => { pose.flat = { r, k: .96, rev: false, col: tcolOf(m), w }; };
 const MOVE_POSE = {
   // ---- fists ----
-  'fists:H'(pose, m, k) { // Rising Dragon: coil low and turned away, then drive straight up, corkscrewing toward us, the lead fist leading
-    const h0 = m.h[0], h1 = m.h[1];
-    pose.spin = 0; pose.yaw = 0; pose.trail = 0;
+  'fists:H'(pose, m, k) { // Crescent Backfist: coil, the lead fist cocked across the chest, then a whole turn on the lead foot,
+    // the arm flung out level so the back of the fist comes round twice through the space in front of him
+    const h0 = m.h[0], h1 = m.h[1]; pose.trail = 0; pose.yaw = 0; pose.spin = 0;
     if (k < h0) { const q = ease(k / h0);
-      pose.sink = 10 * q; pose.legs = { f: 9, b: -10, fk: 4 + 7 * q, bk: 3 + 8 * q }; pose.lean = .38 * q; pose.yaw = -.4 * q;
-      pose.arm = lerp(1, 1.3, q); pose.elbow = lerp(1.9, .9, q); pose.backArm = lerp(1.3, .9, q); pose.backElbow = 2.3;
-    } else if (k < h1 + .12) { const q = ease(span(k, h0, h0 + (h1 - h0) * .6));
-      pose.spin = lerp(-.4, .75, q); pose.yaw = 0;
-      pose.sink = lerp(10, -3, q); pose.legs = { f: lerp(9, 9, q), b: lerp(-10, -2, q), fk: lerp(11, 17, q), bk: lerp(11, 1, q) }; // the lead knee driven up, the back leg long beneath him
-      pose.lean = lerp(.38, -.14, q); pose.arm = lerp(1.3, -1.42, q); pose.elbow = lerp(.9, .04, q); pose.ext = .9 * q;
-      pose.backArm = lerp(.9, 1.55, q); pose.backElbow = 2.45; // the off hand tucked tight to the ribs
-      pose.trail = 30; pose.trailFrom = .4; pose.trailCol = 'rgba(255,240,200,.95)'; pose.trailW = 6; pose.flow = 10;
-    } else { const q = ease(span(k, h1 + .12, 1));
-      pose.spin = lerp(.75, 0, q); pose.sink = lerp(-3, 2, q); pose.legs = { f: lerp(9, 7, q), b: lerp(-2, -7, q), fk: lerp(17, 4, q), bk: lerp(1, 3, q) };
-      pose.lean = lerp(-.14, .06, q); pose.arm = lerp(-1.25, 1, q); pose.elbow = lerp(.06, 1.9, q); pose.backArm = lerp(1.55, 1.3, q); pose.backElbow = lerp(2.45, 2, q);
+      pose.sink = 7 * q; pose.lean = .22 * q; pose.yaw = -.55 * q; pose.legs = { f: 10, b: -9, fk: 4 + 5 * q, bk: 3 + 5 * q };
+      pose.arm = lerp(1, 2.5, q); pose.elbow = lerp(1.9, 2.3, q); pose.backArm = lerp(1.3, 1.6, q); pose.backElbow = 2.3;
+    } else if (k < h1) { const q = span(k, h0, h1), s = ease(q);
+      pose.spin = TAU * s; pose.sink = lerp(7, 3, s); pose.lean = lerp(.22, .08, s); pose.legs = { f: 9, b: -8, fk: 6, bk: 5 + 3 * Math.sin(q * Math.PI) };
+      pose.arm = lerp(.35, -.05, s); pose.elbow = .2; pose.ext = .9; pose.backArm = 1.6; pose.backElbow = 2.4;
+      pose.trail = 70; pose.trailFrom = .9; pose.trailCol = 'rgba(255,236,190,.95)'; pose.trailW = 7; pose.flow = 9;
+    } else { const q = ease(span(k, h1, 1));
+      pose.sink = lerp(3, 2, q); pose.lean = lerp(.08, .06, q); pose.legs = { f: 9, b: -8, fk: lerp(6, 4, q), bk: lerp(5, 3, q) };
+      pose.arm = lerp(-.05, 1, q); pose.elbow = lerp(.2, 1.9, q); pose.backArm = lerp(1.6, 1.3, q); pose.backElbow = lerp(2.4, 2, q);
     }
+  },
+  'fists:HH'(pose, m, k) { // Reeling Palms: the lead palm driven out, then the rear, each hand hauling back as the other goes, drawing them in
+    const h0 = m.h[0], h1 = m.h[1]; pose.spin = 0; pose.trail = 0;
+    pose.legs = { f: 11, b: -10, fk: 6, bk: 5 }; pose.sink = 6; pose.lean = .3;
+    if (k < h0) { const q = ease(k / h0); pose.yaw = -.3 * q; pose.arm = lerp(1, .9, q); pose.elbow = lerp(1.9, 2.4, q); pose.backArm = lerp(1.3, .9, q); pose.backElbow = lerp(2, 2.2, q); return; }
+    if (k < h1) { const q = span(k, h0, h1), a = q < .5 ? ease(q * 2) : 1 - ease((q - .5) * 2), b = q < .5 ? 0 : ease((q - .5) * 2);
+      pose.yaw = lerp(-.3, .35, q); pose.shift = lerp(-.6, .8, q);
+      pose.arm = lerp(.9, -.02, a); pose.elbow = lerp(2.3, .1, a); pose.ext = a; // the lead palm out, then hauled back
+      pose.backArm = lerp(.9, .02, b); pose.backElbow = lerp(2.2, .1, b); // the rear palm out after it
+      pose.trail = 36; pose.trailFrom = .8; pose.trailCol = 'rgba(255,236,190,.9)'; pose.trailW = 5; pose.flow = 6; return; }
+    const q = ease(span(k, h1, 1)); pose.yaw = lerp(.35, 0, q); pose.shift = lerp(.8, 0, q); pose.sink = lerp(6, 2, q); pose.lean = lerp(.3, .06, q);
+    pose.arm = lerp(.6, 1, q); pose.elbow = lerp(1.6, 1.9, q); pose.backArm = lerp(.02, 1.3, q); pose.backElbow = lerp(.1, 2, q);
+  },
+  'fists:HHH'(pose, m, k) { // Dragon's Wake: a storm of palms, left right left right, that holds them up off the street; then he
+    // gathers low and drives both palms out together, the air bursting off them
+    const F = m.fin ? m.fin.at : (m.finBase ? m.finBase.fin.at : .68), h0 = (m.finBase || m).h[0]; pose.spin = 0; pose.trail = 0;
+    pose.legs = { f: 12, b: -11, fk: 7, bk: 6 }; pose.sink = 7; pose.lean = .34;
+    if (k < F - .06) { const r = Math.max(0, (k - h0)) * m.dur * 26, a = .5 + .5 * Math.sin(r * Math.PI), b = 1 - a; // (the palms take turns, several to the second)
+      pose.yaw = .12 * Math.sin(r * Math.PI); pose.shift = .4 * Math.sin(r * Math.PI);
+      pose.arm = lerp(.9, -.05, a); pose.elbow = lerp(2.3, .12, a); pose.ext = a;
+      pose.backArm = lerp(.9, .05, b); pose.backElbow = lerp(2.3, .12, b);
+      pose.flow = 8; if (k > h0) { pose.trail = 22; pose.trailFrom = .5; pose.trailCol = 'rgba(255,236,190,.85)'; pose.trailW = 4; }
+      return; }
+    if (k < F) { const q = ease(span(k, F - .06, F)); pose.sink = lerp(7, 12, q); pose.yaw = -.5 * q; pose.lean = lerp(.34, .2, q); pose.arm = lerp(.4, 1.5, q); pose.elbow = lerp(1, 1.4, q); pose.backArm = lerp(.4, 1.45, q); pose.backElbow = lerp(1, 1.5, q); return; } // (gathered at the hips)
+    if (k < F + .14) { const q = ease(span(k, F, F + .07));
+      pose.sink = lerp(12, 4, q); pose.yaw = lerp(-.5, .15, q); pose.lean = lerp(.2, .48, q); pose.legs = { f: 15, b: -14, fk: 9, bk: 2 };
+      pose.arm = lerp(1.5, 0, q); pose.elbow = lerp(1.4, 0, q); pose.ext = q; pose.backArm = lerp(1.45, .05, q); pose.backElbow = lerp(1.5, 0, q);
+      pose.glow = 'rgba(255,226,150,.8)'; ring(pose, m, 30 + 20 * q, 7); return; }
+    const q = ease(span(k, F + .14, 1)); pose.sink = lerp(4, 2, q); pose.lean = lerp(.48, .06, q); pose.yaw = lerp(.15, 0, q); pose.legs = { f: lerp(15, 9, q), b: lerp(-14, -8, q), fk: lerp(9, 4, q), bk: lerp(2, 3, q) };
+    pose.arm = lerp(0, 1, q); pose.elbow = lerp(0, 1.9, q); pose.backArm = lerp(.05, 1.3, q); pose.backElbow = lerp(0, 2, q);
   },
   'fists:X'(pose, m, k) { // Rising Fist: sink into the knees with the lead fist dropped to the hip, then drive up off the legs, the fist
     // travelling close up the body past the chin, the hips turning through, and he goes up with it, the arm finishing long overhead

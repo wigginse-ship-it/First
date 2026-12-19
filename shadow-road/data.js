@@ -18,9 +18,11 @@ const WEAPONS = {
       LL:   { dur: .22, h: [.3, .6], x0: 0, x1: 34, dmg: 7, kb: 50, arc: [.9, -.15], lunge: 70 },
       LLL:  { name: 'Hook', dur: .3, h: [.3, .65], x0: 0, x1: 38, dmg: 9, kb: 160, arc: [.3, .3], lunge: 60 },
       LLLL: { name: 'Roundhouse', dur: .48, h: [.34, .66], x0: 0, x1: 42, dmg: 12, kb: 300, kick: 1, lunge: 140, spin: 1, power: 1 }, // a spinning back kick: he turns his back, then the heel comes round
-      H:    { name: 'Rising Dragon', dur: .56, h: [.34, .6], prep: 1, x0: 0, x1: 34, dmg: 13, kb: 60, launch: 430, arc: [1.6, -1.8], hop: 210, lunge: 210, power: 1 },
-      HH:   { name: 'Thunder Palm', dur: .46, h: [.3, .6], x0: 0, x1: 42, dmg: 16, kb: 150, arc: [.2, .2], lunge: 200, power: 2, wall: 1, launch: 460, desc: 'Two Heavies: both palms driven up and forward, lifting them off their feet. Jump to follow them up; a third Heavy throws the Dragon Fist.' }, // both palms driven up and forward under them, lifting them off their feet; then the auto-leap (game.js, upJump)
-      HHH:  { name: 'Dragon Fist', dur: .55, h: [.32, .6], x0: 0, x1: 46, dmg: 24, kb: 460, arc: [.1, .1], lunge: 320, power: 2, wall: 1 }, // the whole body behind one straight punch: sends them flying into the wall
+      H:    { name: 'Crescent Backfist', dur: .44, h: [.22, .62], x0: 0, x1: 40, depth: 24, dmg: 7, kb: 30, multi: .15, lunge: 150, spin: 1, power: 1, desc: 'A stepping spin that lands the back of the fist twice and leaves them standing in front of you.' }, // the heavy chain keeps them close: it ends in the burst
+      HH:   { name: 'Reeling Palms', dur: .46, h: [.18, .58], x0: 0, x1: 44, depth: 24, dmg: 8, kb: -12, launch: 150, multi: .14, lunge: 25, power: 1, desc: 'Two palms that strike and drag them in, lifting them to chest height. Heavy again for the Dragon\'s Wake; Attack for the Lifting Knee.' }, // (kb below nothing: they are pulled in toward him)
+      HHH:  { name: 'Dragon\'s Wake', dur: .92, h: [.08, .8], x0: 0, x1: 46, depth: 26, dmg: 2, kb: 8, launch: 55, multi: .075, lunge: 10, power: 1,
+              fin: { at: .68, dmg: 22, kb: 480, launch: 220, multi: 0, shock: 110, power: 2, wall: 1, lunge: 0 } }, // a storm of palms that holds them up, then both palms at once: a burst that throws them into the wall
+      HHL:  { name: 'Lifting Knee', dur: .42, h: [.2, .56], x0: 0, x1: 36, dmg: 12, kb: 40, launch: 420, kick: 1, lunge: 25, depth: 26, bounce: 1, power: 1 }, // out of the Reeling Palms: a knee that lifts them, and him after them, into the air
       LH:   { name: 'Shoulder Bash', dur: .45, h: [.15, .7], x0: 0, x1: 38, dmg: 15, kb: 420, lunge: 460, arc: [.2, .2], power: 2, wall: 1 },
       LLH:  { name: 'Whirlwind Kick', dur: .62, h: [.15, .85], x0: 0, x1: 42, dmg: 6, kb: 220, kick: 1, around: 1, multi: .11, hop: 260, spin: 2, power: 1 },
       HL:   { name: 'Sky Hammer', dur: .55, h: [.55, .8], x0: 0, x1: 40, dmg: 18, kb: 120, arc: [-2.6, 1.4], hop: 280, lunge: 110, bounce: 1, power: 2 },
@@ -174,7 +176,7 @@ const WEAPONS = {
 const WEAPON_ORDER = ['fists', 'hammer', 'staff', 'sword', 'rapier'];
 // how each swing moves: thrust = a stab straight out, sweep / sweepR = horizontal, around the body; the rest swing on their arcs
 const STYLES = {
-  fists: { L: 'thrust', LL: 'thrust', LLL: 'sweep', LH: 'thrust', HH: 'thrust', HHH: 'thrust', A: 'thrust' },
+  fists: { L: 'thrust', LL: 'thrust', LLL: 'sweep', LH: 'thrust', HH: 'thrust', HHH: 'thrust', HHL: 'thrust', A: 'thrust' },
   hammer: { L: 'sweep', LL: 'sweepR', D: 'sweep', A: 'sweep', AA: 'sweepR', DH: 'sweep', R: 'thrust', H: 'sweep', HHH: 'sweep', DA: 'sweep', RH: 'sweep' },
   staff: { L: 'thrust', M: 'thrust', AA: 'sweep', R: 'thrust', D: 'thrust', DA: 'thrust', JH: 'sweep' },
   sword: { LL: 'sweepR', DA: 'sweep', HH: 'sweep', LLL: 'thrust', D: 'thrust', A: 'sweep', AA: 'thrust', RH: 'sweep', DH: 'sweep', R: 'thrust' },
