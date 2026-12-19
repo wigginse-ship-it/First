@@ -4204,8 +4204,50 @@ function sunBuild() {
     const rays = []; for (let k = 0; k < 8; k++) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.8), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0.22, fog: false, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); r.rotation.z = k / 8 * Math.PI * 2; g.add(r); rays.push(r); }
     scene.add(g); sunO = { g, core, gl, rays, ph: 0, flash: 0 };
   }
-  sunO.g.visible = true; const p = game.player; sunO.g.position.set(p.pos.x, 2.2, p.pos.z); sunCd = 8; sunQ = 25;
+  sunO.g.visible = true; sunO.wh = null; const p = game.player; sunO.g.position.set(p.pos.x, 2.2, p.pos.z); sunCd = 8; sunQ = 25;
   game.memories = []; ascSeen = new Set(); ascT = 0; ascStir = false; ascU = 0; ascStory = ASC_FLOORS === 1 ? ['as2', 'mm1', 'as3', 'mm2', 'mm3', 'as4', 'mm5', 'mm4', 'as5'] : [];
+}
+// SUNLASH: dodge and the sun is flung out along your path on a tether of light. Whatever the beam sweeps is burned and LIT (opened for a full-damage punish); a perfect dodge makes the whip wider and doubles it.
+const sunBeams = [];
+function sunWhipBuild() {
+  if (sunO.beam) return;
+  const mk = (r, op) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })); m.visible = false; scene.add(m); return m; };
+  sunO.beam = mk(0.07, 0.95); sunO.beamG = mk(0.22, 0.28); sunO.whipCd = 0; sunO.prevSt = 0; sunO.hint = false;
+}
+function sunWhip(dt, p, tx, tz, ty) {
+  sunWhipBuild(); const W = sunO.wh; sunO.whipCd = Math.max(0, sunO.whipCd - dt);
+  const st = p.state === S.DODGE ? 1 : 0;
+  if (st && !sunO.prevSt && !W && sunO.whipCd <= 0) {   // a dodge begins: fling the sun
+    const pd = (sunO.pdT || 0) > 0; let dir = (sunO.face || p.forward()).clone(); dir.y = 0; dir.normalize();   // the whip snaps to the nearest enemy, else goes where you were facing before the dodge
+    let best = null, bd = 8.5; for (const f of fighters) { if (f.team === p.team || f.state === S.KO || f.removed) continue; const dx = f.pos.x - p.pos.x, dz = f.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d < bd && d > 0.5 && true) { bd = d; best = f; } }
+    if (best) dir.set(best.pos.x - p.pos.x, 0, best.pos.z - p.pos.z).normalize();
+    sunO.wh = { dir, t: 0, phase: 'out', hit: new Set(), maxD: best ? Math.min(9, bd + 2.5) : 7.5, pd, from: sunO.g.position.clone() };
+    sunO.whipCd = 1.5; sunO.flash = 0.7; sfx('throw', 0.6);
+    if (!sunO.hint) { sunO.hint = true; hud.flash('SUNLASH: dodge to whip the sun out'); }
+  }
+  sunO.prevSt = st; if (!st) { const f0 = p.forward(); sunO.face = new THREE.Vector3(f0.x, 0, f0.z); }
+  if (sunO.pdT > 0) sunO.pdT -= dt;
+  if (!sunO.wh) { sunO.beam.visible = false; sunO.beamG.visible = false; return; }
+  const w = sunO.wh; w.t += dt; const wide = w.pd ? 1.3 : 0.75; let pos;
+  if (w.phase === 'out') { const u = Math.min(1, w.t / 0.38), d = w.maxD * (1 - (1 - u) * (1 - u)); pos = new THREE.Vector3(p.pos.x + w.dir.x * d, 1.3, p.pos.z + w.dir.z * d); w.last = pos.clone(); if (u >= 1) { w.phase = 'back'; w.t = 0; w.hit.clear(); } }
+  else { const u = Math.min(1, w.t / 0.4), e = u * u * (3 - 2 * u), tg = new THREE.Vector3(tx, ty, tz); pos = new THREE.Vector3(lerp(w.last.x, tg.x, e), lerp(w.last.y, tg.y, e), lerp(w.last.z, tg.z, e)); if (u >= 1) { sunO.wh = null; sunO.g.position.copy(tg); sunO.beam.visible = false; sunO.beamG.visible = false; return; } }
+  sunO.g.position.copy(pos);
+  // the tether
+  const A = new THREE.Vector3(p.pos.x, 1.2, p.pos.z), B = pos, len = A.distanceTo(B) || 0.01, mid = A.clone().add(B).multiplyScalar(0.5), up = new THREE.Vector3(0, 1, 0), dv = B.clone().sub(A).normalize();
+  for (const [m, wd] of [[sunO.beam, 1], [sunO.beamG, 1 + 0.25 * Math.sin(performance.now() / 50)]]) { m.visible = true; m.position.copy(mid); m.scale.set(w.pd ? wd * 1.8 : wd, len, w.pd ? wd * 1.8 : wd); m.quaternion.setFromUnitVectors(up, dv); }
+  if (Math.random() < 0.8) mote(mid.clone().lerp(A, Math.random()).setY(1.2), 0xffe08a, 0.16, 0.5, 0.2, 0.15);
+  // what the beam sweeps
+  const ax = A.x, az = A.z, bx = B.x, bz = B.z, sx = bx - ax, sz = bz - az, sl = sx * sx + sz * sz || 1;
+  for (const f of fighters) {
+    if (f.team === p.team || f.state === S.KO || f.removed || w.hit.has(f) || f.ghost || f.memory) continue;
+    const u = clamp(((f.pos.x - ax) * sx + (f.pos.z - az) * sz) / sl, 0, 1), cx = ax + sx * u, cz = az + sz * u;
+    if (Math.hypot(f.pos.x - cx, f.pos.z - cz) > (f.hurtR || 0.4) + wide * 0.55) continue;
+    w.hit.add(f); const hp0 = new THREE.Vector3(f.pos.x, 1.2, f.pos.z), dm = (10 + game.floor * 1.8) * (w.pd ? 2 : 1);
+    f.takeHit(p, { dmg: dm, raw: dm, hitstun: 16, blockstun: 0, push: 2.2, knockback: 2, noProc: true, unblockable: true }, hp0);
+    f.openT = Math.max(f.openT || 0, w.pd ? 2.4 : 1.6); applyDot(f, p, 3 + game.floor * 0.4, '#ffcf6a');
+    ringFx(f.pos, 0xffd070, 2.2, 0.35); blastFx(hp0, 0xfff0b0, 2); hud.pop('LIT!'); sfx('shrine', 0.4); cam.shake = Math.max(cam.shake, 0.18);
+    if (Math.random() < 0.5) say('af' + rint(1, 3), { again: true, cool: 12, group: 'sunf' });
+  }
 }
 function sunTick(dt) {
   if (!sunO) return;
@@ -4213,11 +4255,11 @@ function sunTick(dt) {
   const p = game.player; if (!p) return;
   sunO.g.visible = true; sunO.ph += dt;
   const fw = p.forward(), tx = p.pos.x - fw.x * 0.9 + fw.z * 0.8, tz = p.pos.z - fw.z * 0.9 - fw.x * 0.8, ty = 2.1 + Math.sin(sunO.ph * 2) * 0.12;
-  sunO.g.position.x = lerp(sunO.g.position.x, tx, 1 - Math.exp(-4 * dt)); sunO.g.position.z = lerp(sunO.g.position.z, tz, 1 - Math.exp(-4 * dt)); sunO.g.position.y = lerp(sunO.g.position.y, ty, 1 - Math.exp(-4 * dt));
+  if (!sunO.wh) { sunO.g.position.x = lerp(sunO.g.position.x, tx, 1 - Math.exp(-4 * dt)); sunO.g.position.z = lerp(sunO.g.position.z, tz, 1 - Math.exp(-4 * dt)); sunO.g.position.y = lerp(sunO.g.position.y, ty, 1 - Math.exp(-4 * dt)); }
   sunO.flash = Math.max(0, sunO.flash - dt * 1.6);
   const sc = 1 + sunO.flash * 1.6; sunO.g.scale.setScalar(sc); sunO.rays.forEach((r, k) => { r.rotation.z += dt * (k % 2 ? 0.4 : -0.3); });
   if (game.cine || game.bossCine || game.introCine || game.descendCine || p.hp <= 0 || game.menu) return;
-  sunCd -= dt; sunQ -= dt; ascT += dt;
+  sunCd -= dt; sunQ -= dt; ascT += dt; sunWhip(dt, p, tx, tz, ty);
   if (ASC_FLOORS === 1) {   // one floor tells the whole story: a beat on each new room, the last at the boss's door
     const ri = roomAt(p.pos.x, p.pos.z);
     if (ri >= 0 && !ascSeen.has(ri)) { ascSeen.add(ri); if (ri === world.stairs) { if (!ascSeen.has('end')) { ascSeen.add('end'); ascStory.length = 0; say('mm6', { delay: 0.6 }); say('as6', { delay: 1.2 }); setTimeout(() => { if (window.__asc && !game.ending) memoryFigure(); }, 1400); } } else if (ascStory.length && !voice.cur && !voice.q.length) { ascT = 0; const sid = ascStory.shift(); say(sid, { delay: 0.8 }); if (sid[0] === 'm') setTimeout(() => { if (window.__asc && !game.ending) memoryFigure(); }, 1400); } }
@@ -4234,7 +4276,7 @@ function sunTick(dt) {
     sunCd = 16; sunO.flash = 1; const c = p.pos.clone(); ringFx(c, 0xffe08a, 7, 0.7); ringFx(c, 0xffffff, 4, 0.4); blastFx(c.clone().setY(1), 0xffd070, 5); cam.shake = Math.max(cam.shake, 0.4); sfx('shrine', 0.7);
     areaHit(c, p, 6.2, { ...EXPLODE, dmg: 18 + game.floor * 2, noProc: true, hitstun: 40, push: 5, knockback: 6 }, null);
     if (p.hp < p.maxHp * 0.5) { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.15); say('ah1', { again: true, cool: 40, group: 'sunl' }); }
-    else say(pick(['af1', 'af2', 'af3']), { again: true, cool: 3, group: 'sunf' });
+    else say('af' + rint(1, 3), { again: true, cool: 3, group: 'sunf' });
   }
   if (sunQ <= 0 && !voice.cur && !voice.q.length) { sunQ = 55 + Math.random() * 40; say('aq' + rint(1, 6), { again: true, cool: 1, group: 'aq', delay: 0.4 }); }
 }
@@ -5501,6 +5543,7 @@ const game = {
     if (p.relics.has('mirror') && !att.invincible) applyDot(att, p, a.dmg * att.atk / Math.max(1, p.def) * 1.5, '#ffffff');
   },
   perfectDodge(att) {
+    if (sunO) sunO.pdT = 0.8;
     const p = this.player, hg = p.relics.has('hourglass');
     sfx('dodge'); narr.dodge(); hud.pop('PERFECT DODGE!'); addStyle(120); this.slowmo = Math.max(this.slowmo || 0, hg ? 1.2 : 0.7);
     p.pdBoost = 3.0;   // the next dodge attack within 3 s hits much harder
@@ -5954,7 +5997,7 @@ go.addEventListener('click', () => {
 document.getElementById('devT').addEventListener('click', e => { e.preventDefault(); const d = document.getElementById('devP'); d.style.display = d.style.display === 'none' ? '' : 'none'; });
 if (/[?&]dev\b/.test(location.search)) document.getElementById('devP').style.display = '';
 window.__lights = () => lightSources; window.__ROLES = ROLES; window.__MODELS = MODELS; window.__world = world;
-window.__game = { startSummit, beginAscent, memoryFigure, hungerify, startEnding, endStage, endChoose, startCine, pickupProp, endIntroCine, narr, voice, hud, grantSpirit, clearSpirits, spawnSpirit, SPIRITS, say, spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
+window.__game = { sunWh: () => sunO && sunO.wh, startSummit, beginAscent, memoryFigure, hungerify, startEnding, endStage, endChoose, startCine, pickupProp, endIntroCine, narr, voice, hud, grantSpirit, clearSpirits, spawnSpirit, SPIRITS, say, spawnProp, get props() { return props; }, game, fighters, input, press, release, cam, camera, S, MOVES, get MOCAP() { return MOCAP; }, get level() { return level; }, FOODS, spawnPickup, makeGear, RELICS, grantRelic, spawnBomb, spawnShuriken, startAmbush, explode, MODS, DEALS, resolveDeal, styleRank, get projectiles() { return projectiles; }, meta, audio, world, solid: (x, y, z) => solidAt(x, y, z), startCine, startBossCine, unsealStairs, impact, gib, gibs, FACE, SLIME_FACE, setRunning: v => { running = v; } };
 }
 </script>
 </body>

@@ -28,3 +28,5 @@ Revealed only at the very end of the game; the narrator never says any of it ear
 After the ending the sun is lit and follows him up. The climb is one long level, the Long Stair, that walks through every world he saved, void first and stone last: the enemy cast, the fog and the light change with how far in he is. Everything on it wears the Hunger (ink-black, cold-lamp eyes). Pale memories of the six who loved him stand in rooms while the sun tells who they were. The sun heals and flares when he is swarmed or low. Halfway the Hunger stirs. The boss is the Hunger itself. At the summit it is revealed as the part of Aurel he cut away; he takes it back, the sun rises, everything saved pours up out of the stairs into the first weather in ten thousand years. A sting after the credits says the Hunger was not the only one.
 The six-floor version is still in the code (ASC_FLOORS = 6) and in git history.
 
+
+Sunlash (Ascent mechanic): when the hero dodges, the sun is flung out on a tether of light. Whatever the beam sweeps is burned and lit, which opens it for a full-damage punish. A perfect dodge makes the whip wider and doubles it.
