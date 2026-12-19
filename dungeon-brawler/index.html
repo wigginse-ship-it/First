@@ -1851,10 +1851,10 @@ class Fighter {
       else if (combo) { dmg *= 0.45; tag = 'combo'; }
       else if (!a.throw && a.special) { dmg *= this.boss ? 0.3 : 0.4; tag = 'crush'; }
       else if (!a.throw) {
-        dmg *= this.boss ? 0.06 : 0.08; tag = 'guard';
+        dmg *= this.boss ? 0.06 : /Aldric/.test(this.name) ? 1 : 0.08; tag = /Aldric/.test(this.name) ? 'plain' : 'guard';   // Aldric has no guard: plain hits hurt him
         // mashing into a guard gets you punished
-        this.guardHits = (this.guardT > 0 ? this.guardHits || 0 : 0) + 1; this.guardT = 1.3;
-        if (this.guardHits >= 3 && this.state !== S.ATTACK && this.state !== S.DIZZY) { this.guardHits = 0; this.guardCounter = true; }
+        if (tag === 'guard') { this.guardHits = (this.guardT > 0 ? this.guardHits || 0 : 0) + 1; this.guardT = 1.3; }
+        if (tag === 'guard' && this.guardHits >= 3 && this.state !== S.ATTACK && this.state !== S.DIZZY) { this.guardHits = 0; this.guardCounter = true; }
       }
       if (tag !== 'guard' && tag !== null) this.comboT = 0.7;
       if (!open && !combo) { this.poise -= a.dmg * (P.relics.has('iron_will') ? 1.6 : 1) * (counter ? 2 : tag === 'guard' ? 0.45 : tag === 'crush' ? 2.4 : 1) * (a.throw ? 2 : 1); this.poiseT = 1.6; if (this.poise <= 0) dizzyNext = true; }
