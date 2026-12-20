@@ -277,7 +277,7 @@ const MOVE_POSE = {
     pose.arm = lerp(.6, 1, q); pose.elbow = lerp(1.6, 1.9, q); pose.backArm = lerp(.02, 1.3, q); pose.backElbow = lerp(.1, 2, q);
   },
   'fists:HHH'(pose, m, k) { // Dragon's Wake: a storm of palms, left right left right, that holds them up off the street; then he
-    // gathers low and drives both palms out together, the air bursting off them
+    // sinks into the knees and comes up through them with an uppercut that sends them up into the air
     const F = m.fin ? m.fin.at : (m.finBase ? m.finBase.fin.at : .68), h0 = (m.finBase || m).h[0]; pose.spin = 0; pose.trail = 0;
     pose.legs = { f: 12, b: -11, fk: 7, bk: 6 }; pose.sink = 7; pose.lean = .34;
     if (k < F - .06) { const r = Math.max(0, (k - h0)) * m.dur * 26, a = .5 + .5 * Math.sin(r * Math.PI), b = 1 - a; // (the palms take turns, several to the second)
@@ -286,13 +286,17 @@ const MOVE_POSE = {
       pose.backArm = lerp(.9, .05, b); pose.backElbow = lerp(2.3, .12, b);
       pose.flow = 2; // (no trail on the flurry: the palms are seen, not smeared out past where they reach)
       return; }
-    if (k < F) { const q = ease(span(k, F - .06, F)); pose.sink = lerp(7, 12, q); pose.yaw = -.5 * q; pose.lean = lerp(.34, .2, q); pose.arm = lerp(.4, 1.5, q); pose.elbow = lerp(1, 1.4, q); pose.backArm = lerp(.4, 1.45, q); pose.backElbow = lerp(1, 1.5, q); return; } // (gathered at the hips)
-    if (k < F + .14) { const q = ease(span(k, F, F + .07));
-      pose.sink = lerp(12, 4, q); pose.yaw = lerp(-.5, .15, q); pose.lean = lerp(.2, .48, q); pose.legs = { f: 15, b: -14, fk: 9, bk: 2 };
-      pose.arm = lerp(1.5, 0, q); pose.elbow = lerp(1.4, 0, q); pose.ext = q; pose.backArm = lerp(1.45, .05, q); pose.backElbow = lerp(1.5, 0, q);
-      pose.glow = 'rgba(255,226,150,.6)'; ring(pose, m, 14 + 8 * q, 3); return; } // (a small burst at the palms, no wider than they reach)
-    const q = ease(span(k, F + .14, 1)); pose.sink = lerp(4, 2, q); pose.lean = lerp(.48, .06, q); pose.yaw = lerp(.15, 0, q); pose.legs = { f: lerp(15, 9, q), b: lerp(-14, -8, q), fk: lerp(9, 4, q), bk: lerp(2, 3, q) };
-    pose.arm = lerp(0, 1, q); pose.elbow = lerp(0, 1.9, q); pose.backArm = lerp(.05, 1.3, q); pose.backElbow = lerp(0, 2, q);
+    if (k < F) { const q = ease(span(k, F - .06, F)); // (he drops into the knees, the lead fist sunk down by the hip)
+      pose.sink = lerp(7, 13, q); pose.yaw = -.45 * q; pose.lean = lerp(.34, .3, q); pose.arm = lerp(.4, 1.35, q); pose.elbow = lerp(1, 1.7, q); pose.ext = 0;
+      pose.backArm = lerp(.4, 1.1, q); pose.backElbow = lerp(1, 2.4, q); return; }
+    if (k < F + .14) { const q = ease(span(k, F, F + .08)); // the uppercut: up off the legs, the hips turning through, the fist rising close past the chin
+      pose.sink = lerp(13, 0, q); pose.yaw = lerp(-.45, .3, q); pose.lean = lerp(.3, -.14, q); pose.legs = { f: lerp(12, 14, q), b: lerp(-11, -13, q), fk: lerp(7, 3, q), bk: lerp(6, 1, q) };
+      pose.arm = lerp(1.35, -1.38, q); pose.elbow = lerp(1.7, .75, q); pose.ext = 0;
+      pose.backArm = 1.1; pose.backElbow = 2.4; // (the other hand stays up at the guard)
+      if (q < .95) { pose.trail = 16; pose.trailFrom = 1.1; pose.trailCol = 'rgba(255,226,150,.8)'; pose.trailW = 3; } // (a short arc up the line of the fist)
+      pose.glow = 'rgba(255,226,150,.5)'; return; }
+    const q = ease(span(k, F + .14, 1)); pose.sink = lerp(0, 2, q); pose.lean = lerp(-.14, .06, q); pose.yaw = lerp(.3, 0, q); pose.legs = { f: lerp(14, 9, q), b: lerp(-13, -8, q), fk: lerp(3, 4, q), bk: lerp(1, 3, q) };
+    pose.arm = lerp(-1.38, 1, q); pose.elbow = lerp(.75, 1.9, q); pose.backArm = lerp(1.1, 1.3, q); pose.backElbow = lerp(2.4, 2, q);
   },
   'fists:X'(pose, m, k) { // Rising Fist: sink into the knees with the lead fist dropped to the hip, then drive up off the legs, the fist
     // travelling close up the body past the chin, the hips turning through, and he goes up with it, the arm finishing long overhead
