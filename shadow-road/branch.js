@@ -53,6 +53,11 @@
   const view = () => ctx.fillRect(0, Y_OFF, VW, VIEW_H);
   const ease = (k) => { k = cl01(k); return 1 - Math.pow(1 - k, 3); };
   const FW = 62, FH = 100; // a Trump's face, in its own units (the frame is outside this)
+  // the three roads as painted cards (road_<id>.webp, 2:3, gold frame and name on each): once all three have loaded the
+  // cards dealt out are these, at their own proportions, and the game's silver frame is left off them
+  const ROAD_ART = {}; for (const id of ['moon', 'rebma', 'lorraine']) { const img = new Image(), L = ROAD_ART[id] = { img, ok: false }; img.onload = () => { L.ok = true; }; img.src = 'road_' + id + '.webp'; }
+  const roadArt = () => ROAD_ART.moon.ok && ROAD_ART.rebma.ok && ROAD_ART.lorraine.ok, RA = () => roadArt() ? 2 / 3 : .62; // (a road card's width to its height)
+  const roadFramed = (c) => !(roadArt() && ROAD_ART[c.id]); // (only a card without its own painted frame gets the silver one)
   // the family's Trumps as painted cards (trumps.webp: 30 cards, 10 across, 3 down, 180 x 408 each, gold frame and name
   // plate on each): when the sheet has loaded the deck he riffles and thumbs through is these, at their own proportions
   const ART = new Image(), ART_W = 180, ART_H = 408, ART_AR = ART_W / ART_H, ART_N = 30; let ART_OK = false;
@@ -378,6 +383,7 @@
   function makeMasks(hx) { const M = []; for (let i = 0; i < 7; i++) { const x = VW * (.06 + i * .145) + (hsh(i + 61) - .5) * 30; if (Math.abs(x - hx) < 44) continue; M.push({ x, y: FLOOR_TOP + 26 + hsh(i + 71) * 80, rot: (hsh(i + 81) - .5) * 1.6, s: .95 + hsh(i + 91) * .35 }); } return M; }
   function bakeAll(C) { // the family's cards and the back, painted once at the size they are seen at
     const s = K * 1.35, b = FW * .07;
+    C.backR = roadArt() ? bake(FH * 2 / 3, FH, s, () => paintBack(FH * 2 / 3, FH)) : null; // (the roads' own back, at their shape)
     if (ART_OK) { const bw = FH * ART_AR; C.K = K; C.back = bake(bw, FH, s, () => paintBack(bw, FH)); C.faces = artFaces(); C.b = b; return; } // (the painted cards, and a back cut to their shape)
     C.K = K; C.back = bake(FW, FH, s, () => paintBack(FW, FH));
     C.faces = FAMILY.map(F => { const face = bake(FW, FH, s, () => paintFace(F, FW, FH)); return { F, c: face }; });
@@ -495,6 +501,7 @@
     ctx.restore(); return y;
   }
   function paintPic(k, w, h, t) { // a road's picture (under a world's own card, the stand-in, in case that paints nothing yet)
+    const L = ROAD_ART[k.c.id]; if (L && L.ok) { ctx.drawImage(L.img, 0, 0, w, h); return; } // (the road's painted card, its own frame and name on it)
     const s = STUBS[k.stage];
     if (s && s !== k.c) try { s.draw(ctx, w, h, t); } catch (e) {}
     try { k.c.draw(ctx, w, h, t); } catch (e) { if (!paintPic.warned) { paintPic.warned = 1; console.error(e); } }
@@ -506,7 +513,7 @@
     if (!k.open) { ctx.fillStyle = 'rgba(96,100,116,.78)'; ctx.fillRect(0, 0, w, h); for (let i = 0; i < 5; i++) { ctx.fillStyle = 'rgba(200,204,214,.12)'; ell(w * hsh(i + 5), h * hsh(i + 6), w * .5, h * .08); ctx.fill(); }
       ctx.fillStyle = '#EEF0F4'; ctx.font = `700 ${(h * .055).toFixed(1)}px Cinzel, Georgia, serif`; ctx.textAlign = 'center'; ctx.fillText('THE WAY', w / 2, h * .42); ctx.fillText('IS NOT', w / 2, h * .49); ctx.fillText('OPEN YET', w / 2, h * .56); }
     ctx.restore();
-    frame(-w / 2, -h / 2, w, h, c.name);
+    if (roadFramed(c)) frame(-w / 2, -h / 2, w, h, c.name); else { ctx.strokeStyle = 'rgba(8,6,14,.85)'; ctx.lineWidth = Math.max(.6, w * .012); ctx.strokeRect(-w / 2, -h / 2, w, h); }
     if (seen(c)) { ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.beginPath(); ctx.moveTo(0, h * .1); ctx.lineTo(h * .1, 0); ctx.lineTo(h * .2, 0); ctx.lineTo(0, h * .2); ctx.closePath(); ctx.fillStyle = '#8A1E2A'; ctx.fill(); outline(.6); // a ribbon across the corner: this road's end is seen
       ctx.translate(h * .075, h * .075); ctx.rotate(-Math.PI / 4); ctx.fillStyle = '#F4E2B8'; ctx.font = `700 ${(h * .036).toFixed(1)}px Cinzel, Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('WALKED', 0, 0); ctx.restore(); }
     if (relicWon(c)) { const r = h * .07; ctx.save(); ctx.translate(w / 2 - r * .3, h / 2 - r * .3); ctx.fillStyle = '#B88A30'; circle(0, 0, r); ctx.fill(); outline(.8); ctx.strokeStyle = '#F0D890'; ctx.lineWidth = .8; circle(0, 0, r * .72); ctx.stroke(); silverRose(0, 0, r * .16, false, '#F0D27A'); ctx.restore(); } // a gold seal: its relic is his
@@ -597,13 +604,13 @@
         const st = T_DEAL + j * .3, q = ease((T - st) / .45); if (T < st) continue; const p = C.pos[j];
         if (q < 1 && T < T_BROWSE) { const sx = G.dx, sy = G.dy + dyo, x = lerp(sx, p.x, q), y = lerp(sy, p.y, q) - 40 * Math.sin(Math.PI * q), h = lerp(dh, p.h, q), r = (1 - q) * (j - 1) * 1.6 + (1 - q) * .3;
           if (!C.sounds['deal' + j]) { C.sounds['deal' + j] = 1; sfx('whoosh', .3); }
-          flipCard(x, y, h * .62, h, r, 0, null, C.back, bS(h)); continue; }
+          flipCard(x, y, h * RA(), h, r, 0, null, C.backR || C.back, bS(h)); continue; }
         const f = T >= T_BROWSE ? 1 : sm((T - (T_FLIP + j * .28)) / .36); if (f > .5 && !C.sounds['up' + j]) { C.sounds['up' + j] = 1; sfx(j === 1 ? 'trump' : 'swing', j === 1 ? .6 : .3); }
         const on = j === C.sel && T >= T_BROWSE, sh = C.shake[j] > 0 ? Math.sin(C.real * 60) * 3 * C.shake[j] / .45 : 0; C.shake[j] = Math.max(0, C.shake[j] - rdt);
         const dim = T >= T_BROWSE && !on ? .72 : 1;
-        if (on) { ctx.save(); const gw = p.h * .62; const gl = ctx.createRadialGradient(p.x, p.y, gw * .3, p.x, p.y, p.h * .75); gl.addColorStop(0, 'rgba(200,214,250,.16)'); gl.addColorStop(1, 'rgba(200,214,250,0)'); ctx.fillStyle = gl; ctx.fillRect(p.x - p.h, p.y - p.h, p.h * 2, p.h * 2); ctx.restore(); }
-        flipCard(p.x + sh, p.y + (on ? Math.sin(C.real * 2) * 1.5 : 0), p.h * .62, p.h, 0, f, (w, h) => destFace(C, j, w, h, t + j * 3), C.back, bS(p.h));
-        if (dim < 1) { ctx.save(); ctx.globalAlpha = 1 - dim; ctx.fillStyle = '#06050E'; const w = p.h * .62, bb = bS(p.h); ctx.fillRect(p.x - w / 2 - bb, p.y - p.h / 2 - bb, w + bb * 2, p.h + bb * 2); ctx.restore(); }
+        if (on) { ctx.save(); const gw = p.h * RA(); const gl = ctx.createRadialGradient(p.x, p.y, gw * .3, p.x, p.y, p.h * .75); gl.addColorStop(0, 'rgba(200,214,250,.16)'); gl.addColorStop(1, 'rgba(200,214,250,0)'); ctx.fillStyle = gl; ctx.fillRect(p.x - p.h, p.y - p.h, p.h * 2, p.h * 2); ctx.restore(); }
+        flipCard(p.x + sh, p.y + (on ? Math.sin(C.real * 2) * 1.5 : 0), p.h * RA(), p.h, 0, f, (w, h) => destFace(C, j, w, h, t + j * 3), C.backR || C.back, bS(p.h));
+        if (dim < 1) { ctx.save(); ctx.globalAlpha = 1 - dim; ctx.fillStyle = '#06050E'; const w = p.h * RA(), bb = bS(p.h); ctx.fillRect(p.x - w / 2 - bb, p.y - p.h / 2 - bb, w + bb * 2, p.h + bb * 2); ctx.restore(); }
       }
     }
     // ------- the pick: the card held up, coming alive, and he goes into it -------
@@ -611,7 +618,7 @@
       const c = T - C.commitT;
       for (let j = 0; j < 3; j++) { if (j === C.sel) continue; const p = C.pos[j], q = c / .7; if (q >= 1) continue; // the other two fall away
         ctx.save(); ctx.globalAlpha = 1 - q; ctx.translate(p.x + (j - C.sel) * 20 * q, p.y + 260 * q * q); ctx.rotate((j - C.sel) * q * 1.4); ctx.translate(-p.x, -p.y);
-        flipCard(p.x, p.y, p.h * .62, p.h, 0, 1, (w, h) => destFace(C, j, w, h, t), C.back, bS(p.h)); ctx.restore(); }
+        flipCard(p.x, p.y, p.h * RA(), p.h, 0, 1, (w, h) => destFace(C, j, w, h, t), C.backR || C.back, bS(p.h)); ctx.restore(); }
       stepCard(C, c, t);
       if (c > 1.8 && !C.sounds.step) { C.sounds.step = 1; sfx('whoosh'); }
       if (c > 2.6 && !C.sounds.music) { C.sounds.music = 1; const th = STAGES[C.cards[C.sel].stage].theme; if (TRACKS[th]) playMusic(th); }
@@ -652,7 +659,7 @@
     const hc = lerp(p0.h, Math.min(170, VIEW_H * .58), mv), cx0 = lerp(p0.x, VW / 2, mv), cy0 = lerp(p0.y, Y_OFF + VIEW_H * .48, mv);
     const S1 = [VW * (card.focus ?? .5), Y_OFF + VIEW_H / 2], VC = [VW / 2, Y_OFF + VIEW_H / 2];
     const cx = lerp(cx0, VC[0], zoom), cy = lerp(cy0, VC[1], zoom), px = lerp(cx0, S1[0], zoom), py = lerp(cy0, S1[1], zoom);
-    const w = lerp(hc * .62, VW + 4, zoom), h = lerp(hc, VIEW_H + 4, zoom), sc = lerp(hc / VIEW_H, 1, zoom);
+    const w = lerp(hc * RA(), VW + 4, zoom), h = lerp(hc, VIEW_H + 4, zoom), sc = lerp(hc / VIEW_H, 1, zoom);
     ctx.save(); rrect(cx - w / 2, cy - h / 2, w, h, 4 * (1 - zoom)); ctx.clip();
     if (C.B2 && alive > 0) {
       ctx.save(); ctx.translate(px, py); ctx.scale(sc, sc); ctx.translate(-S1[0], -S1[1]);
@@ -667,7 +674,7 @@
     if (!C.B2 && c > 1.7) { const kk = sm((c - 1.7) / .6); ctx.save(); ctx.globalAlpha = kk * (1 - sm((c - 3) / .5)); ctx.fillStyle = 'rgba(16,12,24,.9)'; const s = h / 140; ctx.translate(cx - w * .1 + (c - 1.7) * 10 * s, cy + h * .38); ctx.scale(s, s); drawHumanoid(heroLook(), { walk: c * 7, weapon: P.w }); ctx.restore(); } // (a world with no painted layers of its own: he walks into the picture itself)
     if (alive < 1 && alive > 0) { ctx.fillStyle = `rgba(200,210,235,${.4 * (1 - alive) * Math.sin(alive * Math.PI)})`; ctx.fillRect(cx - w / 2, cy - h / 2, w, h); } // the silver mist on it, clearing
     ctx.restore();
-    if (zoom < 1) { ctx.save(); ctx.globalAlpha = 1 - zoom * .7; frame(cx - w / 2, cy - h / 2, w, h, zoom < .2 ? card.name : null); ctx.restore(); }
+    if (zoom < 1 && roadFramed(card)) { ctx.save(); ctx.globalAlpha = 1 - zoom * .7; frame(cx - w / 2, cy - h / 2, w, h, zoom < .2 ? card.name : null); ctx.restore(); }
   }
 
   // ---------------- hooks ----------------
