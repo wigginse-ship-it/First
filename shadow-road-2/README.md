@@ -69,3 +69,5 @@ them in whatever order the art arrives.
 - `js/fx.js` (supplied) draws the sword streak over `attack_light` / `attack_heavy`, in the sprite's own pixel space, keyed to the move's elapsed time (it stands still in hit stop). Shown in F2 too.
 - Combo chaining follows SR1: from 30% of a move the next Attack/Heavy press is remembered and fires when the move ends; earlier presses are ignored; a dodge after 40% cancels the recovery.
 - `ART_PROMPTS_CHATGPT.md`: prompts for the missing unarmed, dodge-attack, air-attack and dash-attack sheets, written for ChatGPT's image generator.
+- Nightfall's overhead smash is back as its own clip (`overhead_smash`, 8 frames x 100 ms, live 6-7, slash drawn into the frames) on Rushing Cut (Heavy off the run); the kit's heavy stays on Crescent Flick.
+- `art/reference/sr1-walk/`: SR1's walk cycle captured frame by frame (drawn and sheathed) as a motion reference; prompts F and G in `ART_PROMPTS_CHATGPT.md`.

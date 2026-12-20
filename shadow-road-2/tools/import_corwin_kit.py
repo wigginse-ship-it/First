@@ -38,6 +38,10 @@ for src_name, dst, cells, cell, half in [('idle', 'idle_drawn', 16, J['idle']['c
     im.save(f'{out}/{dst}.webp', quality=90, method=6)
     print(f'{dst}: feet rows {feet} (pivot y {piv}){" - halved" if half else ""}')
 
+# the Nightfall heavy (the overhead smash): kept as its own move. Halved like the other Nightfall sets; its 100 ms a frame and live frames 6-7 come from nightfall/atlas.json
+im = Image.open(f'{root}/art/sheets/nightfall/heavy.png').convert('RGBA')
+im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(f'{out}/overhead_smash.webp', quality=88, method=6)
+
 slug = {'air attack light': 'air_light', 'air attack combo finish': 'air_finish', 'diving thrust': 'dive', 'get up': 'getup', 'guard': 'guard', 'parry': 'parry',
         'riposte': 'riposte', 'charge': 'charge', 'lunge': 'lunge', 'spin flourish': 'flourish', 'rising moon': 'rising_moon', 'victory / level-clear pose': 'victory'}
 sheet = Image.open(f'{src}/Corwin-alpha.png').convert('RGBA')
@@ -59,7 +63,7 @@ pack = Image.new('RGBA', (cols * W, rows * H), (0, 0, 0, 0))
 for k, t in enumerate(tiles): pack.paste(t, ((k % cols) * W, (k // cols) * H))
 pack.save(f'{out}/extra.webp', quality=90, method=6)
 kit = {'extra': {'image': 'extra.webp', 'clips': clips},
-       'timings': {'sword_light': rep['timings'][0], 'sword_heavy': rep['timings'][1]},
-       'active': {'sword_light': rep['activeZeroBased'][0], 'sword_heavy': rep['activeZeroBased'][1]}}
+       'timings': {'sword_light': rep['timings'][0], 'sword_heavy': rep['timings'][1], 'overhead_smash': [100] * 8},
+       'active': {'sword_light': rep['activeZeroBased'][0], 'sword_heavy': rep['activeZeroBased'][1], 'overhead_smash': [5, 6]}}
 open(f'{out}/kit.js', 'w').write('window.KIT = ' + json.dumps(kit) + ';\n')
 print('extra clips:', {k: len(v) for k, v in clips.items()}, f'-> extra.webp {pack.size}')

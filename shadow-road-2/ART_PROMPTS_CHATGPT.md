@@ -7,6 +7,8 @@ What is missing for Corwin, written to get the best out of ChatGPT's image gener
 - **C. Air attacks.** Unarmed and rapier.
 - **D. Dash attacks.** The attacks thrown off a run. They are listed so nobody mixes them up with B.
 - **E. The combo rules**, so the frames chain the way SR1 chains them.
+- **F. A better walk cycle**, from SR1's own frames (reference images in `art/reference/sr1-walk/`).
+- **G. More sword combos**, starting with the light-attack chain.
 
 This file replaces nothing: `ART_PROMPTS.md` Parts 1 and 2 still cover foes, boss, effects and backgrounds.
 Nothing here is art. These are instructions for you to run in ChatGPT.
@@ -244,6 +246,125 @@ hold L   Rising Fist
 The rapier tree is the one already in the game (`L LL LLL Flèche, LLLL Flourish, LLH Thousand Needles, H Lunge, HH Balestra, HHH Starfall Flurry, LH Crescent Flick, HL Moulinet, hold-Attack Rising Moon`).
 
 Every sheet must therefore start from and end near the ready stance (section 2); the finishers (Roundhouse, Dragon's Wake, Rising Fist, Sky Hammer) may end in a different pose that eases back to the ready stance by the last frame.
+
+---
+
+## 7b. F. A better walk cycle, from SR1's reference frames
+
+The reference frames are in `art/reference/sr1-walk/` (captured from the original game, nothing redrawn):
+
+- `sr1_walk_drawn.png`: 4 x 2 sheet, 8 frames, SR1's hero walking with a blade in hand. `sr1_walk_drawn_labeled.png` is the same with the phase named on each frame.
+- `sr1_walk_sheathed.png`: the same walk with empty hands (arms swing freely). `..._labeled.png` likewise.
+- `sr1_walk_drawn_1.png` ... `_8.png` and `sr1_walk_sheathed_1.png` ... `_8.png`: the single frames, if one-at-a-time works better.
+
+These are for **motion only**. SR1's hero is a different, flatter drawing; copy the poses and the rhythm, never the face, costume or line style (image 1 and 2 decide how he looks).
+
+**What makes SR1's walk good (it comes straight from the original's gait code):**
+- One full cycle (two steps) is 0.57 s; 8 frames is about 71 ms a frame. Frames 1 and 5 are the "passing" poses (legs together, body highest), frames 3 and 7 are the "contact" poses (legs furthest apart, body lowest, the hips dip about a pixel-row or two), and frames 2, 4, 6, 8 are the in-betweens.
+- The arms swing against the legs: when the right leg is forward the left arm is forward. Sheathed, the swing is wide. With a blade in hand the sword arm barely swings (it carries the blade low and forward) and the free arm does the swinging.
+- The body leans forward a hair and rocks very slightly twice per cycle (once per step). The head stays level. No torso bobbing beyond the hip dip.
+- The cloak streams further back at the contact frames and settles at the passing frames, trailing a beat behind the body.
+
+### F1. Walk, sword drawn (8 frames), request
+Attach: image 1 = Corwin (idle sheet), image 2 = `walk-sword.png` (the current walk, for scale and layout only), image 3 = `sr1_walk_drawn.png` (the motion reference).
+
+Paste the lock block (section 1, with DRAWN), then:
+```
+ACTION: a walk cycle, 8 frames, looping. Image 3 is a POSE REFERENCE ONLY: copy its rhythm and the leg, arm and body
+positions of each frame in order, but draw Corwin exactly as in images 1 and 2. Do not copy the figure in image 3.
+He walks to the right at an easy, confident pace; the rapier is in his right hand, point low and forward, close to the
+body, and it hardly swings. Frames:
+1 passing: legs together, the back foot just leaving the ground, body at its highest, left arm slightly forward.
+2 down: the front leg reaching, the body starting to drop, the cloak starting to stream back.
+3 contact: the front heel about to land, legs furthest apart, body at its lowest, the free arm swung forward, the cloak
+  streaming furthest back.
+4 up: weight over the front foot, the back leg swinging forward, the body rising.
+5 passing again, the other leg: legs together, the body at its highest.
+6 down: as 2 on the other side.
+7 contact: as 3 on the other side, the free arm swung back this time.
+8 up: as 4 on the other side, leading back into frame 1.
+Frame 8 must flow into frame 1 with no jump, because the cycle loops.
+```
+
+### F2. Walk, sheathed (8 frames), request
+Attach: image 1 = Corwin (`idle-unarmed.png`), image 2 = `walk.png`, image 3 = `sr1_walk_sheathed.png`. Paste the lock block (SHEATHED), then the same ACTION text but replace the third sentence with:
+```
+His hands are free: both arms swing in opposition to the legs, a relaxed swing from the shoulder, elbows slightly bent,
+the sheathed rapier hanging at his left hip and swaying a little with the stride.
+```
+
+### If the walk comes out stiff or off-model
+```
+Same image. The pose reference (image 3) shows a body that drops at the contact frames (3 and 7) and rises at the
+passing frames (1 and 5), with arms swinging against the legs. Redraw frames 2 to 4 and 6 to 8 to show that clearly,
+and keep the boots on one baseline.
+```
+
+I will use it at 90 ms a frame like the current walk unless you want SR1's faster 71 ms; say which.
+
+---
+
+## 7c. G. More sword combos (starting with the light-attack chain)
+
+Right now the rapier's light chain (Attack, Attack, Attack, Attack) plays the SAME kit swing for its first two hits, and
+several other moves borrow another move's frames. To make each step of the chain read differently, here are the sheets
+to ask for, in order of how much they will improve the feel. All are DRAWN (sword in the right hand) and use the lock
+block. The rapier's tree and timings are from SR1; the frames are suggested so each blow chains from the one before.
+
+Chain: **L** rising cut (the kit's `light.png`, already supplied) -> **LL** reverse cut -> **LLL** Flèche -> **LLLL** Flourish (kit) ; **LLH** Thousand Needles.
+
+Start every request with this line: *"Image 2 is his existing light attack, a pivoting rising cut. This new blow follows it in a combo: frame 1 starts from where that blow ends."*
+
+### G1. LL, Reverse Cut (the second light attack) · 8 frames
+A descending cut from the opposite side that answers the first rising cut.
+1 the rapier raised high on his right after the first cut, body turned, weight on the back foot.
+2 a quick small step forward, the blade starting to drop.
+3 the blade sweeping down across his body, hips turning in, the cloak whipping round.
+4 the sweep passes through the middle, the arm extending.
+5 contact: a downward diagonal cut from high right to low left, arm almost straight, front knee bent, the point low.
+6 the blade follows through low, at his left hip, the body turned.
+7 he steps the back foot up, the blade lifting back to guard.
+8 the fencer's guard, ready for the next blow.
+Timing: 40 · 50 · 55 · 40 · 75 (HIT) · 55 · 65 · 65. Active frame 5 (zero-based 4) only.
+
+### G2. LLL, Flèche (the third light attack) · 8 frames
+A running thrust that crosses the gap (SR1: a flèche, 88 reach, big lunge).
+1 guard, weight shifting back.
+2 crouch low behind the front leg, the rapier arm drawn back at the hip, point forward.
+3 he launches off the back foot, the body leaning far forward.
+4 mid-run, almost horizontal, the point leading, the back leg trailing.
+5 contact: the body fully extended and horizontal-ish, the rapier arm and blade in one straight line, both feet nearly off the ground, the cloak flying out behind.
+6 the point still out, the body sinking, the front foot landing.
+7 a long recovery step, the blade lifting.
+8 the guard stance.
+Timing: 60 · 70 · 50 · 45 · 80 (HIT) · 60 · 70 · 70.
+
+### G3. LLH, Thousand Needles (light, light, heavy) · 8 frames
+A flurry: 1 guard; 2 the arm drawn back; 3 to 6 four rapid thrusts straight ahead (each a slightly different arm height and a different back foot position, so the loop doesn't look like one frame repeated; hips and shoulders turn a little); 7 the last thrust, the biggest, the arm fully extended; 8 recover to guard.
+Timing: 60 · 55 · 45 · 45 · 45 · 45 · 80 (HIT) · 70. Frames 3 to 6 repeat while the flurry runs (live frames 3 to 7).
+
+### G4. HHH, Starfall Flurry (heavy x3) · 8 frames
+A storm of fast thrusts that go up as well as forward: like G3 but a wider stance and a higher point: 1 guard; 2 crouch, the blade drawn back; 3 to 6 thrusts at head height, chest height, head height, chest height, a different footing each time; 7 a leap with a final upward thrust, feet off the ground; 8 lands, guard.
+Timing: 65 · 60 · 45 · 45 · 45 · 45 · 85 (HIT) · 85.
+
+### G5. HL, Moulinet (heavy, light) · 8 frames
+A whirling cut that hits on both sides: 1 guard; 2 the blade lifts above the head; 3 a first circle, the blade at shoulder height going round; 4 the blade at his back; 5 the blade at his left, the body turning; 6 the blade at the front, a full circle; 7 a second half-circle and a stop, the point low; 8 guard.
+Timing: 60 · 55 · 55 · 55 · 55 · 55 · 70 · 70. Frames 3 to 6 are live.
+
+### G6. HH, Balestra (heavy, heavy) · 8 frames
+A little forward jump into the thrust: 1 guard; 2 the knees bend, the blade drawn back; 3 he hops forward, both feet off the ground, the arm cocking; 4 airborne, the front foot reaching; 5 contact: both feet landing, the rapier arm fully extended in a lunge, the body low; 6 the lunge held, the back leg straight; 7 recovery, the blade lifting; 8 guard.
+Timing: 70 · 60 · 50 · 40 · 80 (HIT) · 70 · 70 · 70.
+
+### G7. LH, Crescent Flick (light, heavy) · 8 frames
+A flick that launches the foe: 1 guard; 2 the blade swung low behind him; 3 a step forward, the blade sweeping up from low; 4 the blade passing his hip; 5 contact: the point flicking upward, the arm bent, a small hop off the ground; 6 the point at its highest, the body rising; 7 he lands, the blade coming down; 8 guard.
+Timing: 60 · 55 · 50 · 45 · 80 (HIT) · 70 · 70 · 70.
+
+### Make them chain
+The first one or two frames of every move should be close to frame 8 of the move before it, so the rapier's guard stance is the one common pose. When you ask for a whole row of them, keep the guard stance identical in all of them. If a chain still reads as "the same swing twice", send this correction with the two sheets attached:
+```
+These two blows read as the same motion. The second must clearly be a different cut: reversed direction (high right to
+low left), a different step, the body turning the other way. Redraw it, keeping everything else.
+```
 
 ---
 
