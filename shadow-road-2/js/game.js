@@ -47,6 +47,8 @@ const dirKeys = new Set(), lastTap = {}; let shiftDown = false;
 let debug = /[?&]debug=1/.test(location.search);
 function setBtn(b, on) { if (on && !held[b]) pressed[b] = true; held[b] = on; }
 addEventListener('keydown', (e) => {
+  if (e.code === 'F2') { devToggle(); e.preventDefault(); return; }
+  if (dev.on) { devKey(e); e.preventDefault(); return; }
   if (e.repeat) return;
   if (e.code === 'F1') { debug = !debug; e.preventDefault(); return; }
   if (e.code === 'KeyM') { muted = !muted; return; }
@@ -88,6 +90,9 @@ let touchDir = null;
 let mode = 'title', paused = false, zoneIdx = 0, zone = null;
 let P = null, enemies = [], props = [], loot = [], floats = [], projs = [], bursts = [], clouds = [], spawnQ = [], fxs = [];
 let camX = 0, lockX = null, waveIdx = 0, waveActive = false, bossSpawned = false, boss = null;
+// one buffered action (Attack, Heavy, Jump or Dodge), kept for 150 ms: a press made a moment early still happens the moment it can
+let buf = null; const BUF_T = .15;
+function want(b) { if (buf && buf.b === b && buf.age <= BUF_T) { buf = null; return true; } return false; }
 let hitstop = 0, shake = 0, comboN = 0, comboT = 0, fade = 0, fadeDir = 0, nextZone = -1, retryZone = 0, winT = 0, clock = 0, runShards = 0;
 
 function newPlayer() {
@@ -111,7 +116,7 @@ function pickMove(key) {
 function begin(m) {
   if (!m) return;
   const air = P.z > 3;
-  P.state = 'atk'; P.move = m; P.t = 0; P.hits = new Map(); P.q = null; P.seq = air ? '' : m.key; P.seqT = 0;
+  P.state = 'atk'; P.move = m; P.t = 0; P.hits = new Map(); P.seq = air ? '' : m.key; P.seqT = 0;
   if (Math.abs(input.mx) > .3) P.facing = sgn(input.mx);
   P.vx = (m.lunge || 0) * P.facing * (P.shrink < 1 ? P.shrink : 1);
   if (m.hop) P.vz = m.hop; else if (air) P.vz = Math.max(P.vz, m.fly ? 70 : 110);
@@ -129,7 +134,7 @@ function updatePlayer(dt) {
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
   if (P.seqT > 0) { P.seqT -= dt; if (P.seqT <= 0) P.seq = ''; }
   const sp = SPX * W_SPEED * P.shrink, grounded = P.z <= 0 && P.vz <= 0;
-  if (!held.light) { P.holdL = 0; P.holdUsed = false; }
+  if (held.light) P.holdL += dt; else { P.holdL = 0; P.holdUsed = false; }   // how long Attack has been held, from the press (a held Attack becomes Rising Moon)
   switch (P.state) {
     case 'free': {
       const mv = input.mx || input.my;
@@ -139,23 +144,23 @@ function updatePlayer(dt) {
         if (input.mx) { P.facing = sgn(input.mx); P.x += input.mx * v * dt * (grounded ? 1 : .8); }
         P.y += input.my * SPY * W_SPEED * dt * P.shrink * (P.running ? 1.2 : 1);
       } else if (grounded) P.running = false;
-      if (grounded && !P.holdUsed && held.light) { P.holdL += dt; if (P.holdL >= .35) { P.holdUsed = true; begin(RAPIER.tree.X); break; } }
-      if (pressed.dodge && grounded) { startDodge(); break; }
-      if (pressed.jump && grounded) { P.vz = JUMP; P.jvx = (input.mx || 0) * (P.running ? RUN : sp) ; P.airN = 0; }
-      if (pressed.light) { P.holdUsed = true; begin(pickMove('light')); }
-      else if (pressed.heavy) { P.holdUsed = true; begin(pickMove('heavy')); }
+      if (grounded && !P.holdUsed && held.light && P.holdL >= .35) { P.holdUsed = true; begin(RAPIER.tree.X); break; }
+      if (grounded && want('dodge')) { startDodge(); break; }
+      if (grounded && want('jump')) { P.vz = JUMP; P.jvx = (input.mx || 0) * (P.running ? RUN : sp) ; P.airN = 0; }
+      if (want('light')) begin(pickMove('light'));
+      else if (want('heavy')) begin(pickMove('heavy'));
       if (!grounded && P.jvx) P.x += P.jvx * dt * .85;
       break;
     }
     case 'atk': {
       const m = P.move; P.t += dt; const k = P.t / m.dur;
       P.x += P.vx * dt; P.vx *= Math.pow(.02, dt);
-      if (pressed.light) P.q = 'light'; if (pressed.heavy) P.q = 'heavy';
       if (k >= m.h[0] && k <= m.h[1]) doHits(m);
-      if (m.launcher && k >= m.h[0] && P.z <= 0) { /* the Rising Moon lifts him after them */ P.vz = Math.max(P.vz, 330); }
+      if (m.stepV && k >= m.h[0] && k <= m.h[1]) P.x += P.facing * m.stepV * dt;                 // a small step into the light thrust, spread over its extension
+      if (m.launcher && k >= m.h[0] && P.z <= 0) P.vz = Math.max(P.vz, m.launchVz || 330);       // the Rising Moon lifts him (the art lifts him a little too, so less here)
       const air = P.z > 3 || P.vz > 0;
       if (P.t >= m.dur) {
-        const q = P.q; P.state = 'free'; P.move = null;
+        const q = want('light') ? 'light' : want('heavy') ? 'heavy' : null; P.state = 'free'; P.move = null;
         if (!air) P.seqT = .38;
         if (q && (!air || P.airN < 4)) { if (q === 'light' && air && P.airN >= 3) break; begin(pickMove(q)); }
       }
@@ -163,7 +168,7 @@ function updatePlayer(dt) {
     }
     case 'dodge':
       P.t -= dt; P.x += P.dvx * dt; P.y += P.dvy * dt; P.dvx *= Math.pow(.15, dt);
-      if (pressed.light && P.t < .2) { begin(RAPIER.tree.R); break; }
+      if (P.t < .2 && want('light')) { begin(RAPIER.tree.R); break; }
       if (P.t <= 0) P.state = 'free';
       break;
     case 'hurt':
@@ -177,6 +182,7 @@ function updatePlayer(dt) {
       P.t -= dt; P.x += P.vx * dt; P.vx *= Math.pow(.01, dt);
       if (P.t <= 0 && mode === 'play') gameOver();
       break;
+    case 'victory': P.t += dt; P.x += P.vx * dt; P.vx *= Math.pow(.01, dt); break;     // the level-clear pose, held on its last frame
   }
   // gravity
   if (P.z > 0 || P.vz > 0) {
@@ -252,7 +258,7 @@ function playerDamage(dmg, fromX, big) {
   if (P.inv > 0 || P.state === 'dead' || P.state === 'dodge' || P.state === 'down' || (P.state === 'hurt' && P.knocked)) return;
   if (boss && !boss.dead && boss.def.ease) dmg = Math.max(1, Math.round(dmg * boss.def.ease.hurt));
   if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * 1)); // (a shrunken prince is hit as hard, but hits softer himself)
-  P.hp -= dmg; P.inv = .8; P.flash = .15; shake = Math.max(shake, big ? 7 : 4); hitstop = .07; sfx('hurt');
+  buf = null; P.hp -= dmg; P.inv = .8; P.flash = .15; shake = Math.max(shake, big ? 7 : 4); hitstop = .07; sfx('hurt');
   floatText(P.x, P.y, 70, '-' + dmg, '#D0566A', 13);
   const dir = Math.sign(P.x - fromX) || -P.facing; P.vx = dir * (big ? 240 : 130); P.facing = -dir; P.seq = ''; P.move = null; comboN = 0; P.running = false;
   if (P.hp <= 0) { P.hp = 0; P.state = 'dead'; P.vz = 120; P.t = 1.6; return; }
@@ -425,7 +431,7 @@ function updateWorld(dt) {
 const nextZoneBusy = () => fadeDir !== 0 || nextZone >= 0;
 
 // ---------- main loop ----------
-function resetRun() { P = newPlayer(); comboN = 0; runShards = 0; }
+function resetRun() { buf = null; P = newPlayer(); comboN = 0; runShards = 0; }
 function startGame() {
   $('#title').hidden = true; $('#over').hidden = true; $('#win').hidden = true; mode = 'play'; resetRun();
   const zi = Math.min(2, Math.max(0, +(/[?&]zone=(\d)/.exec(location.search) || [0, 0])[1]));
@@ -441,12 +447,15 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
-  if (mode === 'play' && !paused) { if (hitstop > 0) { hitstop -= dt; dt = 0; } update(dt); }
+  if (dev.on) devTick(dt);
+  if (mode === 'play' && !paused && !dev.on) { if (hitstop > 0) { hitstop -= dt; dt = 0; } update(dt); }
   render(); pressed.light = pressed.heavy = pressed.jump = pressed.dodge = false;
   if (mode === 'play' || mode === 'win') refreshHud();
 }
 function update(dt) {
   readDirs();
+  for (const b of ['light', 'heavy', 'jump', 'dodge']) if (pressed[b]) buf = { b, age: 0 };
+  if (buf) buf.age += dt;
   if (dt > 0) {
     updatePlayer(dt); updateWorld(dt);
     for (const e of enemies) updateEnemy(e, dt);
@@ -459,6 +468,7 @@ function update(dt) {
     shake = Math.max(0, shake - dt * 30);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('#banner').classList.remove('on'); }
     if (fadeDir) { fade = clamp(fade + fadeDir * dt / .6, 0, 1); if (fade >= 1 && fadeDir > 0) { fadeDir = -1; if (nextZone >= LEVEL1.zones.length) victory(); else if (nextZone >= 0) { enterZone(nextZone); } nextZone = -1; } else if (fade <= 0 && fadeDir < 0) fadeDir = 0; }
+    if (winT > 0 && P.state === 'free' && P.z <= 0) { P.state = 'victory'; P.t = 0; P.inv = 9; P.vx = 0; }
     if (winT > 0) { winT -= dt; if (winT <= 0) { fadeDir = 1; nextZone = 99; } }
     // the camera only ever moves on, as in the original
     if (lockX !== null) camX += (lockX - camX) * Math.min(1, dt * 6); else camX = Math.max(camX, clamp(P.x - VW * .4, 0, zone.len - VW));
@@ -479,10 +489,11 @@ const pf = (p, n) => clamp(Math.floor(clamp(p, 0, 1) * n), 0, n - 1);
 function playerClip() {
   const m = P.move;
   switch (P.state) {
-    case 'atk': { const n = Sprites.count('corwin', m.clip); return [m.clip, Sprites.strikeFrame('corwin', m.clip, P.t / m.dur, m.h), n]; }
+    case 'atk': return [m.clip, m.timedBy ? Sprites.frameAtMs('corwin', m.clip, P.t * 1000) : Sprites.strikeFrame('corwin', m.clip, P.t / m.dur, m.h)];   // timed: the art's own frame times; otherwise stretched
     case 'dodge': return ['dodge', pf(1 - P.t / .28, 8)];
     case 'hurt': return ['hurt', pf(1 - P.t / (P.hurtT0 || .3), 8)];
-    case 'down': { const e = .7 - P.t; return e < .25 ? ['down', 7] : ['getup', 7 - pf((e - .25) / .45, 5)]; } // lies a moment, then the fall played backwards
+    case 'down': { const e = .7 - P.t; return e < .26 ? ['down', 0] : ['getup', Sprites.frameAtMs('corwin', 'getup', (e - .26) * 1000)]; }   // lies a moment, then gets up on the art's own timing
+    case 'victory': return ['victory', Sprites.frameAtMs('corwin', 'victory', P.t * 1000)];
     case 'dead': return ['ko', pf((1.6 - P.t) / .88, 8)];                                                          // holds the last frame
     default:
       if (P.z > 0 || P.vz > 0) return ['jump', clamp(2 + Math.floor((JUMP - P.vz) / (2 * JUMP) * 5), 2, 6)];       // rise, apex, fall
@@ -523,6 +534,7 @@ function drawEnemy(e, sx, sy) {
 }
 function render() {
   g.setTransform(K, 0, 0, K, 0, 0); g.clearRect(0, 0, VW, VH); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  if (dev.on) { devDraw(); return; }
   if (!P) { drawBackdrop(); return; }
   g.save(); if (shake > 0) g.translate(rand(-shake, shake) * .6, rand(-shake, shake) * .6);
   g.translate(-Math.round(camX), 0); const cx = camX; drawBackdrop2(cx);
@@ -554,16 +566,60 @@ function refreshHud() {
   if (boss) $('#bosshp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
 }
 
+
+// ---------- development preview (F2) ----------
+// Plays any of Corwin's clips on its own, with the art's per-frame timings, mirrored if asked, with the feet line and pivot drawn,
+// and says what each clip is bound to. Clips with no binding yet (guard, parry, riposte, charge, dive) show in red. The game is
+// paused while it is open.   Up/Down or 1-9 choose a clip, Left/Right step a frame (pauses), Space plays, F mirrors, G grid, Esc/F2 closes.
+const dev = { on: false, i: 0, f: 0, t: 0, play: true, flip: false, grid: true };
+const devClips = () => ART.corwin.need.filter((c) => Sprites.count('corwin', c));
+function bindingsOf(c) {
+  const out = []; if (ART.corwin.clips[c].bound) out.push(ART.corwin.clips[c].bound);
+  for (const m of Object.values(RAPIER.tree)) if (m.clip === c) out.push((m.name ? m.name + ' ' : '') + '[' + m.key + ']');
+  return out;
+}
+function devToggle() { if (!Sprites.has('corwin')) return; dev.on = !dev.on; $('#hud').style.visibility = dev.on ? 'hidden' : ''; if (dev.on) { dirKeys.clear(); for (const b in held) held[b] = false; dev.t = 0; dev.f = 0; dev.play = true; } }
+function devKey(e) {
+  const n = devClips().length;
+  if (e.code === 'Escape') { dev.on = false; $('#hud').style.visibility = ''; }
+  else if (e.code === 'ArrowDown') { dev.i = (dev.i + 1) % n; dev.t = 0; dev.f = 0; } else if (e.code === 'ArrowUp') { dev.i = (dev.i + n - 1) % n; dev.t = 0; dev.f = 0; }
+  else if (/^Digit[1-9]$/.test(e.code)) { dev.i = Math.min(n - 1, +e.code[5] - 1); dev.t = 0; dev.f = 0; }
+  else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { const c = devClips()[dev.i], m = Sprites.count('corwin', c); dev.play = false; dev.f = (dev.f + (e.code === 'ArrowRight' ? 1 : m - 1)) % m; }
+  else if (e.code === 'Space') dev.play = !dev.play; else if (e.code === 'KeyF') dev.flip = !dev.flip; else if (e.code === 'KeyG') dev.grid = !dev.grid;
+}
+function devTick(dt) {
+  if (!dev.play) return; const c = devClips()[dev.i], tot = Sprites.totalMs('corwin', c); dev.t += dt * 1000;
+  if (dev.t > tot + 350) dev.t = 0;                                    // a short rest on the last frame, then round again
+  dev.f = Sprites.frameAtMs('corwin', c, dev.t);
+}
+function devDraw() {
+  g.fillStyle = '#15111F'; g.fillRect(0, 0, VW, VH);
+  const list = devClips(), c = list[dev.i], def = ART.corwin.clips[c], n = Sprites.count('corwin', c), ms = Sprites.msList('corwin', c), cx = 440, fy = 270;
+  g.textAlign = 'left'; g.font = '700 9px sans-serif'; g.fillStyle = '#D8AA55'; g.fillText('ANIMATION PREVIEW', 12, 16);
+  list.forEach((name, k) => { const bound = bindingsOf(name).length > 0; g.fillStyle = k === dev.i ? '#fff' : bound ? '#CBBFB2' : '#E0707F'; g.font = (k === dev.i ? '700 ' : '') + '10px sans-serif'; g.fillText((k < 9 ? (k + 1) + ' ' : '  ') + name + (bound ? '' : '  (unbound)'), 12, 34 + k * 14.5); });
+  if (dev.grid) { g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(190, fy + .5); g.lineTo(VW - 10, fy + .5); g.moveTo(cx + .5, 40); g.lineTo(cx + .5, fy + 20); g.stroke(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillText('feet / pivot', 196, fy + 12); }
+  const SC = 1.7; Sprites.draw(g, 'corwin', c, dev.f, cx, fy, { flip: dev.flip, scale: SC });
+  // a 89-unit marker: his standing height, to judge a clip's scale by
+  g.strokeStyle = 'rgba(216,170,85,.5)'; g.beginPath(); g.moveTo(cx + 150, fy); g.lineTo(cx + 150, fy - 89 * SC); g.stroke(); g.fillStyle = '#D8AA55'; g.fillText('standing', cx + 154, fy - 89 * SC + 8);
+  g.fillStyle = '#F4EADB'; g.font = '700 11px sans-serif'; g.fillText(`${c}   frame ${dev.f + 1}/${n}   ${ms[dev.f]} ms   (${ms.reduce((a, b) => a + b, 0)} ms in all)`, 190, 20);
+  g.font = '10px sans-serif'; g.fillStyle = '#CBBFB2';
+  const act = def.active ? `live frames ${def.active[0] + 1}-${def.active[1] + 1}` + (dev.f >= def.active[0] && dev.f <= def.active[1] ? '   <<< LIVE' : '') : (def.hold !== undefined ? 'held: ' + [].concat(def.hold).map((x) => x + 1).join(' / ') : '');
+  g.fillText(act, 190, 34);
+  g.fillStyle = bindingsOf(c).length ? '#7EC2B0' : '#E0707F'; g.fillText(bindingsOf(c).length ? 'bound to: ' + bindingsOf(c).join(', ') : 'UNBOUND: no move uses this yet (play it here)', 190, 46);
+  g.fillStyle = '#8a7d9a'; g.fillText('↑↓ / 1-9 clip   ←→ step   Space play   F mirror   G grid   Esc close', 190, VH - 10);
+}
+
 // ---------- boot ----------
 $('#startBtn').onclick = () => { startGame(); };
 $('#retryBtn').onclick = retry; $('#againBtn').onclick = () => { $('#win').hidden = true; startGame(); };
 $('#resumeBtn').onclick = togglePause; $('#pauseBtn').onclick = togglePause;
 layout();
 Sprites.loadAll().then(() => {
+  if (Sprites.has('corwin')) bindTimings();
   const ready = Object.keys(ART).filter((id) => Sprites.has(id)).map((id) => ART[id].name), waiting = Object.keys(ART).filter((id) => !Sprites.has(id)).map((id) => ART[id].name);
   $('#artStatus').innerHTML = `<b>Art in:</b> ${ready.join(', ') || 'none'}<br><b>Waiting on art (shown as grey boxes):</b> ${waiting.join(', ') || 'nothing'}`;
   $('#startBtn').disabled = false;
   if (/[?&]autostart=1/.test(location.search)) startGame();
 });
 requestAnimationFrame(frame);
-window.SR2 = { get P() { return P; }, get enemies() { return enemies; }, get zone() { return zone; }, get mode() { return mode; }, get boss() { return boss; }, enterZone, startGame, spawnEnemy, get camX() { return camX; } };
+window.SR2 = { dev, devToggle, bindTimings, RAPIER, get buf() { return buf; }, get P() { return P; }, get enemies() { return enemies; }, get zone() { return zone; }, get mode() { return mode; }, get boss() { return boss; }, enterZone, startGame, spawnEnemy, get camX() { return camX; } };

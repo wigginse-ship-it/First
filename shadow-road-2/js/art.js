@@ -8,30 +8,50 @@
 //   src    which clip in the atlas to play         fps / loop   free-running clips (idle, walk...)
 //   frames optional: only these frames of src      active       [first, last] frame of the blow (attack clips)
 //   ms     milliseconds per frame (alternative to fps; the supplied atlas.json's own timing)
+//   timed  1 = the clip's own per-frame times (kit.js) rule it: a move on it takes its length and live window from the art
+//   hold   frame(s) to hold at the end / alternate (dive, charge, victory)
 //   standIn true while the clip is borrowed from another action (it is listed as 'needed' on keyframes.html)
 
 const ART = {
-  // Corwin: the "Nightfall" action set: eight actions of 8 frames, 640x512 cells (shown here as the half-size copies the game
-  // loads, so cell 320x256, pivot at his feet), timing and strike frames from the set's own atlas.json.
+  // Corwin, from two supplied kits (art/sheets/nightfall and art/sheets/corwin-kit; tools/import_grid.py and import_corwin_kit.py
+  // turn them into the images below, and kit.js carries Corwin.json's numbers: per-frame timings, active frames, rectangles).
+  //   scale .5 = world units per image pixel: his standing height is ~89 units in every set (measured, see the importer notes)
+  //   k        a set's own scale multiplier, for art drawn at another size (the extra moves are smaller, so k 1.39)
+  //   msList   per-frame times in ms (from kit.js); a clip with one is TIMED: a move on it takes its length from the art
   corwin: {
     name: 'Corwin', scale: .5,
-    grid: { dir: 'art/grid/corwin/', cell: [320, 256], cols: 4, count: 8, pivot: [160, 233] },
+    sets: [
+      { dir: 'art/grid/corwin/', cell: [320, 256], cols: 4, count: 8, pivot: [160, 233], k: 1, files: ['idle', 'walk', 'dash', 'jump', 'hurt', 'ko'] },   // Nightfall: locomotion, damage, KO
+      { dir: 'art/grid/corwin/', cell: [480, 288], cols: 4, count: 8, pivot: [240, 267], k: 1, files: ['sword_light', 'sword_heavy'] },                 // the two ground sword attacks
+    ],
+    pack: { kit: 'art/grid/corwin/kit.js', image: 'art/grid/corwin/extra.webp', k: 1.39 },                                                                // the twelve extra moves
     clips: {
-      idle:         { src: 'idle',  ms: 170, loop: 1 },
-      walk:         { src: 'walk',  ms: 90,  loop: 1 },
-      run:          { src: 'walk',  ms: 62,  loop: 1, standIn: 1 },   // no run set yet: the walk, quicker
-      dodge:        { src: 'dash',  ms: 49 },
-      jump:         { src: 'jump',  ms: 100 },
-      attack_light: { src: 'light', ms: 55,  active: [5, 6] },
-      attack_heavy: { src: 'heavy', ms: 100, active: [5, 6] },
-      hurt:         { src: 'hurt',  ms: 65 },
-      down:         { src: 'ko',    ms: 110, standIn: 1 },            // lying on the ground: the KO's last frames
-      getup:        { src: 'ko',    ms: 110, standIn: 1 },            // getting up: the KO's fall, played backwards
-      ko:           { src: 'ko',    ms: 110 },
+      idle:         { src: 'idle',  ms: 170, loop: 1, bound: 'standing' },
+      walk:         { src: 'walk',  ms: 90,  loop: 1, bound: 'walking' },
+      run:          { src: 'walk',  ms: 62,  loop: 1, bound: 'running', standIn: 1 },   // no run set yet: the walk, quicker
+      dodge:        { src: 'dash',  ms: 49,  bound: 'Dodge (L)' },
+      jump:         { src: 'jump',  ms: 100, bound: 'Jump (Space)' },
+      hurt:         { src: 'hurt',  ms: 65,  bound: 'taking a hit' },
+      ko:           { src: 'ko',    ms: 110, bound: 'defeat' },
+      attack_light: { src: 'sword_light', timed: 1 },       // active frames come from kit.js
+      attack_heavy: { src: 'sword_heavy', timed: 1 },
+      air_light:    { src: 'air_light',   timed: 1, active: [2, 2] },   // contact on pose 3
+      air_finish:   { src: 'air_finish',  timed: 1, active: [2, 3] },   // downward stab, poses 3-4
+      dive:         { src: 'dive',        timed: 1, hold: 3 },          // hold pose 4 until landing
+      getup:        { src: 'getup',       timed: 1, bound: 'getting up after a knockdown' },
+      down:         { src: 'getup', frames: [0], ms: 100, bound: 'lying after a knockdown' },
+      guard:        { src: 'guard',       timed: 1 },                   // hold 1, flash 2 on block
+      parry:        { src: 'parry',       timed: 1 },                   // deflect on pose 2
+      riposte:      { src: 'riposte',     timed: 1, active: [3, 3] },   // contact on pose 4, after a successful parry
+      charge:       { src: 'charge',      timed: 1, hold: [1, 2] },     // held by alternating poses 2-3
+      lunge:        { src: 'lunge',       timed: 1, active: [2, 2] },   // contact on pose 3
+      flourish:     { src: 'flourish',    timed: 1, active: [1, 4] },   // active poses 2-5
+      rising_moon:  { src: 'rising_moon', timed: 1, active: [2, 3] },   // launch on pose 3, rising strike 3-4
+      victory:      { src: 'victory',     timed: 1, hold: 2, bound: 'level clear' },
     },
-    // actions that borrow another action's frames until they have their own: [what, which frames]
-    standIns: [['run', 'the walk, quicker'], ['A AA AAA DA JH (attacks in the air)', 'the light and heavy attack'], ['knocked down · getting up', 'the KO set (lying frames; the fall backwards)'], ['jump takeoff crouch', 'skipped so the jump answers at once'], ['guard · parry · charge · riposte', '(none yet)']],
-    need: ['idle', 'walk', 'run', 'dodge', 'jump', 'attack_light', 'attack_heavy', 'hurt', 'down', 'getup', 'ko'],
+    // clips with no binding yet are shown in the development preview (F2) instead
+    standIns: [['run', 'the walk, quicker'], ['jump takeoff crouch', 'skipped so the jump answers at once']],
+    need: ['idle', 'walk', 'run', 'dodge', 'jump', 'hurt', 'ko', 'attack_light', 'attack_heavy', 'air_light', 'air_finish', 'dive', 'getup', 'down', 'guard', 'parry', 'riposte', 'charge', 'lunge', 'flourish', 'rising_moon', 'victory'],
   },
 };
 
@@ -56,20 +76,24 @@ const Sprites = (() => {
   async function loadAll() {
     for (const id in ART) {
       const a = ART[id];
-      if (a.grid) { await loadGrid(id, a); continue; }
+      if (a.sets) { await loadSets(id, a); continue; }
       if (!a.atlas) continue;
       if (!(await loadJs(`art/atlas/${a.atlas}.js`)) || !window.ATLAS || !ATLAS[a.atlas]) continue;
       const img = await loadImg(`art/atlas/${ATLAS[a.atlas].image}`);
       if (img) loaded[id] = { img, meta: ATLAS[a.atlas] };
     }
   }
-  // a grid set: one image per action, equal cells in reading order (see tools/import_grid.py). Frame i of a clip is cell i.
-  async function loadGrid(id, a) {
-    const G = a.grid, clips = {}, srcs = [...new Set(Object.values(a.clips).map(c => c.src))];
-    for (const src of srcs) {
-      const img = await loadImg(`${G.dir}${src}.webp`); if (!img) return;      // an action missing: the fighter stays a grey box
-      clips[src] = Array.from({ length: G.count }, (_, i) => ({ img, x: (i % G.cols) * G.cell[0], y: Math.floor(i / G.cols) * G.cell[1], w: G.cell[0], h: G.cell[1], pivot: G.pivot }));
+  // grid sets: one image per action, equal cells in reading order (frame i of an action is cell i), each set with its own cell size,
+  // pivot and scale multiplier k; plus a pack of loose rectangles (the extra moves). Every frame knows its image, rectangle, pivot,
+  // k and (when the art came with them) its own time in ms.
+  async function loadSets(id, a) {
+    const clips = {}, K = (await loadJs(a.pack.kit)) ? window.KIT : null;
+    for (const S of a.sets) for (const f of S.files) {
+      const img = await loadImg(`${S.dir}${f}.webp`); if (!img) return;       // an action missing: the fighter stays a grey box
+      clips[f] = Array.from({ length: S.count }, (_, i) => ({ img, x: (i % S.cols) * S.cell[0], y: Math.floor(i / S.cols) * S.cell[1], w: S.cell[0], h: S.cell[1], pivot: S.pivot, k: S.k, ms: K && K.timings[f] ? K.timings[f][i] : undefined }));
+      if (K && K.active[f]) for (const c of Object.values(a.clips)) if (c.src === f && !c.active) c.active = K.active[f];
     }
+    if (K) { const img = await loadImg(a.pack.image); if (!img) return; for (const n in K.extra.clips) clips[n] = K.extra.clips[n].map(r => Object.assign({ img, k: a.pack.k }, r)); }
     loaded[id] = { img: null, meta: { clips } };
   }
   const has = (id) => !!loaded[id];
@@ -83,6 +107,12 @@ const Sprites = (() => {
   // which frame of a free-running clip is showing at time t
   const fpsOf = (c) => c.fps || (c.ms ? 1000 / c.ms : 8);
   const frameAt = (id, clip, t) => { const n = count(id, clip), c = ART[id].clips[clip]; if (!n) return 0; const i = Math.floor(t * fpsOf(c)); return c.loop ? i % n : Math.min(i, n - 1); };
+  // timed clips: each frame has its own length. msList = the clip's frame times; frameAtMs = the frame showing t ms in (the last one holds)
+  const msList = (id, clip) => frames(id, clip).map(f => f.ms || 100);
+  const totalMs = (id, clip) => msList(id, clip).reduce((a, b) => a + b, 0);
+  function frameAtMs(id, clip, t) { const l = msList(id, clip); let acc = 0; for (let i = 0; i < l.length; i++) { acc += l[i]; if (t < acc) return i; } return Math.max(0, l.length - 1); }
+  // the span [from, to] in ms that frames a0..a1 cover (a blow's live window, read straight off the art)
+  function spanMs(id, clip, a0, a1) { const l = msList(id, clip); return [l.slice(0, a0).reduce((x, y) => x + y, 0), l.slice(0, a1 + 1).reduce((x, y) => x + y, 0)]; }
   // which frame of a blow is showing at progress k (0..1) of a move whose live window is h = [h0, h1]:
   // the clip's own 'active' frames play across the live window, the frames before it across the wind-up, the rest after
   function strikeFrame(id, clip, k, h) {
@@ -99,7 +129,7 @@ const Sprites = (() => {
   function draw(g, id, clip, i, x, y, o) {
     const fr = frames(id, clip)[i]; if (!fr) return false;
     o = o || {};
-    const s = (ART[id].scale || 1) * (o.scale || 1), img = fr.img || loaded[id].img, dir = o.flip ? -1 : 1;
+    const s = (ART[id].scale || 1) * (fr.k || 1) * (o.scale || 1), img = fr.img || loaded[id].img, dir = o.flip ? -1 : 1;
     g.save(); g.translate(x, y); g.scale(dir * s, s * (o.squash || 1)); if (o.rot) g.rotate(o.rot);
     if (o.alpha !== undefined) g.globalAlpha = o.alpha;
     if (o.flash > 0) {
@@ -118,5 +148,5 @@ const Sprites = (() => {
     g.fillStyle = col || '#cde'; g.font = '700 9px sans-serif'; g.textAlign = 'center'; g.fillText(label, x, y - hh - 11); g.fillStyle = '#9ab'; g.font = '8px sans-serif'; g.fillText(sub, x, y - hh - 2);
     g.restore();
   }
-  return { loadAll, has, frames, count, frameAt, strikeFrame, draw, greybox, loaded };
+  return { loadAll, has, frames, count, frameAt, frameAtMs, msList, totalMs, spanMs, strikeFrame, draw, greybox, loaded };
 })();

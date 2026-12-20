@@ -22,6 +22,10 @@ action's `ms` per frame, `loop`, and `active` strike frames. Then:
 2. Give the fighter a `grid` entry and `clips` in `js/art.js` (see `corwin`): `src` is the action file, `ms`/`loop`/`active`
    come from its `atlas.json`.
 
+**Corwin's second kit** (`art/sheets/corwin-kit`: replacement light/heavy sword attacks plus twelve extra moves) is imported with
+`python3 -I tools/import_corwin_kit.py`. It writes `art/grid/corwin/sword_light|sword_heavy.webp`, packs the extra moves into
+`extra.webp`, and writes `kit.js` carrying every number from `Corwin.json` (per-frame times, rectangles, pivots, active frames).
+
 **Loose sheets** (frames drawn on a paper background in rows, like Corwin's first sheet, kept in `art/sheets/`) can still
 be cut with `tools/slice_sheet.py`:
 
@@ -37,6 +41,13 @@ be cut with `tools/slice_sheet.py`:
 Single frames can be dropped in the same way: a one-row sheet per clip works fine.
 
 ## How animation drives the game
+
+- **Timed clips** (the kit's): a move on one takes its length and its live window straight from the art's per-frame times
+  and active frames (`bindTimings` in `js/data.js`). Flip `TIMED_ATTACKS` to `false` to go back to the original durations
+  and windows with the frames stretched across them. Flurries (Starfall Flurry, Thousand Needles) always keep their own.
+- **F2** opens the animation preview: every Corwin clip with its real timings, mirrored if you like, with what each is bound
+  to. Clips nothing uses yet show in red as unbound.
+- One action (Attack, Heavy, Jump, Dodge) is buffered for 150 ms.
 
 - Free-running clips (idle, walk, run) play at their `fps`.
 - A blow's frames are stretched over its wind-up, its live window and its recovery: the clip's `active` frames play

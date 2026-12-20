@@ -19,28 +19,42 @@ const MAX_HP = 100;
 const RAPIER = {
   name: 'Rapier', reach: 44,
   tree: {
-    L:    { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, clip: 'attack_light' },
-    LL:   { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, clip: 'attack_light' },
+    L:    { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light' },
+    LL:   { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light' },
     LLL:  { name: 'Flèche', dur: .34, h: [.3, .62], x1: 88, dmg: 10, kb: 165, lunge: 224, power: 1, clip: 'attack_light' },
-    LLLL: { name: 'Flourish', dur: .5, h: [.18, .82], x1: 66, dmg: 5, kb: 128, around: 1, multi: .1, lunge: 42, power: 1, clip: 'attack_light' },
-    H:    { name: 'Lunge', dur: .42, h: [.36, .62], x1: 100, dmg: 13, kb: 195, lunge: 301, power: 1, wall: 1, clip: 'attack_heavy' },
-    HH:   { name: 'Balestra', dur: .5, h: [.42, .66], x1: 96, dmg: 14, kb: 225, hop: 170, lunge: 182, power: 2, clip: 'attack_heavy' },
-    HHH:  { name: 'Starfall Flurry', dur: .72, h: [.14, .82], x1: 88, dmg: 4, kb: 60, multi: .055, lunge: 63, power: 1, flurry: 1, clip: 'attack_heavy' },
+    LLLL: { name: 'Flourish', dur: .5, h: [.18, .82], x1: 66, dmg: 5, kb: 128, around: 1, multi: .1, lunge: 42, power: 1, clip: 'flourish' },
+    H:    { name: 'Lunge', dur: .42, h: [.36, .62], x1: 100, dmg: 13, kb: 195, lunge: 301, power: 1, wall: 1, clip: 'lunge' },
+    HH:   { name: 'Balestra', dur: .5, h: [.42, .66], x1: 96, dmg: 14, kb: 225, hop: 170, lunge: 182, power: 2, clip: 'lunge' },
+    HHH:  { name: 'Starfall Flurry', dur: .72, h: [.14, .82], x1: 88, dmg: 4, kb: 60, multi: .055, lunge: 63, power: 1, flurry: 1, untimed: 1, clip: 'attack_light' },
     LH:   { name: 'Crescent Flick', dur: .42, h: [.25, .55], x1: 68, dmg: 10, kb: 45, launch: 430, hop: 120, power: 1, clip: 'attack_heavy' },
-    HL:   { name: 'Moulinet', dur: .56, h: [.14, .86], x1: 68, dmg: 4, kb: 68, around: 1, multi: .07, power: 1, clip: 'attack_light' },
-    LLH:  { name: 'Thousand Needles', dur: .6, h: [.12, .82], x1: 80, dmg: 3, kb: 30, multi: .045, lunge: 49, power: 1, flurry: 1, clip: 'attack_light' },
-    X:    { name: 'Rising Moon', dur: .5, h: [.34, .58], x1: 66, dmg: 9, kb: 30, launch: 580, hop: 0, launcher: 1, power: 1, clip: 'attack_heavy' },
-    A:    { dur: .26, h: [.2, .6],  x1: 62,  dmg: 6,  kb: 45,  noStun: 1, clip: 'attack_light' },
-    AA:   { dur: .28, h: [.2, .6],  x1: 70,  dmg: 7,  kb: 68,  noStun: 1, clip: 'attack_light' },
-    AAA:  { dur: .4,  h: [.2, .65], x1: 64,  dmg: 10, kb: 90,  spike: 1, power: 1, clip: 'attack_light' },
-    JH:   { name: 'Falling Petal', dur: .52, h: [.18, .8], x1: 68, dmg: 4, kb: 80, around: 1, multi: .07, power: 1, clip: 'attack_heavy' },
-    DA:   { name: 'Flying Flèche', dur: .44, h: [.22, .62], x1: 98, dmg: 12, kb: 260, fly: 1, power: 1, wall: 1, clip: 'attack_light' },
+    HL:   { name: 'Moulinet', dur: .56, h: [.14, .86], x1: 68, dmg: 4, kb: 68, around: 1, multi: .07, power: 1, clip: 'flourish' },
+    LLH:  { name: 'Thousand Needles', dur: .6, h: [.12, .82], x1: 80, dmg: 3, kb: 30, multi: .045, lunge: 49, power: 1, flurry: 1, untimed: 1, clip: 'attack_light' },
+    X:    { name: 'Rising Moon', dur: .5, h: [.34, .58], x1: 66, dmg: 9, kb: 30, launch: 580, hop: 0, launcher: 1, power: 1, launchVz: 265, clip: 'rising_moon' },
+    A:    { dur: .26, h: [.2, .6],  x1: 62,  dmg: 6,  kb: 45,  noStun: 1, clip: 'air_light' },
+    AA:   { dur: .28, h: [.2, .6],  x1: 70,  dmg: 7,  kb: 68,  noStun: 1, clip: 'air_light' },
+    AAA:  { dur: .4,  h: [.2, .65], x1: 64,  dmg: 10, kb: 90,  spike: 1, power: 1, clip: 'air_finish' },
+    JH:   { name: 'Falling Petal', dur: .52, h: [.18, .8], x1: 68, dmg: 4, kb: 80, around: 1, multi: .07, power: 1, clip: 'flourish' },
+    DA:   { name: 'Flying Flèche', dur: .44, h: [.22, .62], x1: 98, dmg: 12, kb: 260, fly: 1, power: 1, wall: 1, clip: 'air_light' },
     D:    { name: 'Backspin Flèche', dur: .55, h: [.42, .76], x1: 90, dmg: 11, kb: 285, lunge: 364, power: 1, wall: 1, clip: 'attack_light' },
     DX:   { name: 'Rushing Cut', dur: .5, h: [.32, .6], x1: 90, dmg: 16, kb: 300, lunge: 430, power: 2, clip: 'attack_heavy' },
-    R:    { name: 'Low Lunge', dur: .32, h: [.22, .6], x1: 78, dmg: 13, kb: 200, lunge: 420, power: 1, clip: 'attack_light' },
+    R:    { name: 'Low Lunge', dur: .32, h: [.22, .6], x1: 78, dmg: 13, kb: 200, lunge: 420, power: 1, clip: 'lunge' },
   },
 };
 for (const k in RAPIER.tree) RAPIER.tree[k].key = k;
+// TIMED_ATTACKS: a move whose animation comes with its own per-frame times (the art decides how long it takes and when it can hit)
+// takes its length (dur) and live window (h) from that art; the numbers above are what it had before, kept in dur0/h0.
+// false = the original durations and windows, the frames stretched across them. Flurries (untimed) always keep their own.
+const TIMED_ATTACKS = true;
+function bindTimings() {
+  for (const m of Object.values(RAPIER.tree)) {
+    m.dur0 = m.dur0 || m.dur; m.h0 = m.h0 || m.h;
+    const c = ART.corwin.clips[m.clip];
+    if (!(TIMED_ATTACKS && c && c.timed && !m.untimed && c.active && Sprites.count('corwin', m.clip))) { m.dur = m.dur0; m.h = m.h0; m.timedBy = null; continue; }
+    const tot = Sprites.totalMs('corwin', m.clip), [t0, t1] = Sprites.spanMs('corwin', m.clip, c.active[0], c.active[1]);
+    m.dur = tot / 1000; m.h = [t0 / tot, t1 / tot]; m.timedBy = m.clip;
+    if (m.step) m.stepV = m.step / ((t1 - t0) / 1000);     // the small forward step across the extension, as a speed
+  }
+}
 
 // ---------- level 1: Bloomwild Vale · THE FIRST SHADOW ----------
 // Three places, as in the original: the road in, the Thornwood Hollow (the spores shrink whatever they touch), and the
