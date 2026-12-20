@@ -3719,7 +3719,7 @@ function throwHeld(f) {
   const sp = 15, T = dist / sp, g = GRAVITY * 0.45, vy = (ty - hand.y) / T + 0.5 * g * T;
   discardHeld(f);
   const m = buildItem(h.kind); m.position.copy(hand); scene.add(m);
-  projectiles.push({ type: 'item', item: h.kind, m, pos: hand.clone(), vel: new THREE.Vector3(dir.x * sp, vy, dir.z * sp), owner: f, dmg: (I.throwDmg + game.floor * 1.5) * 2.8, life: 3, spin: rnd(10, 16) });
+  projectiles.push({ type: 'item', item: h.kind, m, pos: hand.clone(), vel: new THREE.Vector3(dir.x * sp, vy, dir.z * sp), owner: f, dmg: (I.throwDmg + game.floor * 1.5) * (f === game.player ? 6.5 : 2.8), life: 3, spin: rnd(10, 16) });
   sfx('whoosh', 0.8);
 }
 function dropHeld(f) {
