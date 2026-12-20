@@ -293,6 +293,38 @@ His hands are free: both arms swing in opposition to the legs, a relaxed swing f
 the sheathed rapier hanging at his left hip and swaying a little with the stride.
 ```
 
+### F3. The high frame-rate walk: 32 frames per cycle
+For a much smoother walk, SR1's cycle is captured again at 32 frames (one frame every 1/32 of the cycle, about 18 ms at SR1's pace), sword drawn and sheathed. Files in `art/reference/sr1-walk/`:
+
+- `sr1_walk_drawn_32.png` / `sr1_walk_sheathed_32.png`: all 32 frames, 8 columns x 4 rows (an overview; too big to ask ChatGPT to draw in one go).
+- `..._32_A_frames01-16.png` and `..._32_B_frames17-32.png`: the two halves, 4 x 4 each. These are the ones to attach. The `_labeled` versions name every frame.
+- `frames32/sr1_walk_drawn_01.png` ... `_32.png` (and `sheathed`): one file per frame.
+
+Frame 1 and 17 are the passing poses, 9 and 25 the contact poses; 32 flows into 1.
+
+**How to ask for 32 frames.** ChatGPT cannot draw 32 matching figures in one image. Ask for **four requests of 8 frames** (a 4 x 2 sheet each, the same layout as every other sheet): frames 1-8, 9-16, 17-24, 25-32. Keep the four in ONE chat, and attach the first finished sheet to each later request so the figure stays identical.
+
+For each quarter, paste the lock block (DRAWN or SHEATHED), then:
+```
+ACTION: part [1 of 4] of a 32-frame walk cycle (this sheet is frames [1-8]). Image 3 is a POSE REFERENCE ONLY: it shows
+the whole half of the cycle in 16 frames; draw only frames [1] to [8] of it, in order, copying the leg, arm, body and
+cloak position of each frame. Draw Corwin exactly as in images 1 and 2, not the figure in image 3.
+Consecutive frames differ by only a small step (each is 1/32 of a stride), so the figure barely changes from one frame
+to the next: legs move a few pixels, the cloak drifts a little, the arm swings a little. Do not exaggerate; the smooth
+motion comes from the many small steps.
+[for quarters 2 to 4:] Image 4 is the previous quarter I already approved: frame [first] of this sheet continues
+directly from its last frame, in the same size and the same style.
+```
+Quarter 1 uses `..._A_` frames 1-8, quarter 2 the same sheet frames 9-16, quarter 3 the `_B_` sheet frames 17-24, quarter 4 the `_B_` sheet frames 25-32.
+
+After the four are done, send the combined check:
+```
+Here are the four sheets of one 32-frame walk cycle, in order. Check that frame 8 flows into frame 9, 16 into 17, 24
+into 25 and 32 into 1 with no jump in size, position of the boots, or the cloak. List any frame that jumps.
+```
+
+I will set the timing to whatever you like (SR1's pace is about 18 ms a frame, i.e. a 0.57 s cycle; Corwin's current walk is 90 ms for 8 frames, a 0.72 s cycle, which would be 22 ms a frame at 32 frames). The engine already reads any frame count.
+
 ### If the walk comes out stiff or off-model
 ```
 Same image. The pose reference (image 3) shows a body that drops at the contact frames (3 and 7) and rises at the
