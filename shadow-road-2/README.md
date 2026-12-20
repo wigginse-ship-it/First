@@ -72,3 +72,5 @@ them in whatever order the art arrives.
 - Nightfall's overhead smash is back as its own clip (`overhead_smash`, 8 frames x 100 ms, live 6-7, slash drawn into the frames) on Rushing Cut (Heavy off the run); the kit's heavy stays on Crescent Flick.
 - `art/reference/sr1-walk/`: SR1's walk cycle captured frame by frame (drawn and sheathed) as a motion reference; prompts F and G in `ART_PROMPTS_CHATGPT.md`.
 - `art/reference/sr1-walk/` also holds a 32-frames-per-cycle capture (drawn and sheathed): `..._32.png` overview, `..._32_A/B` halves, and `frames32/` single frames. Prompt F3 explains how to ask for it in four 8-frame requests.
+- Kit update: `walk.png`/`walk-sword.png` were redrawn to follow SR1's phase order (re-imported; feet now on one row). `Corwin.json` also carries per-frame hand and sword-angle numbers for the walk (not needed while the sword is part of the art).
+- ART_PROMPTS_CHATGPT.md: every attack sheet is now 12 frames (key poses plus in-betweens), and section H has paste-ready requests for the light combo's second, third and finishing blows, matched to `light.png`.

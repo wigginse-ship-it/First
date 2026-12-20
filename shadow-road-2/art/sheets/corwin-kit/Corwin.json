@@ -494,6 +494,72 @@
       466
     ],
     "ms": 90,
-    "loop": true
+    "loop": true,
+    "poses": [
+      {
+        "phase": "passing",
+        "hand": [
+          307,
+          319
+        ],
+        "angleDegrees": 41
+      },
+      {
+        "phase": "down",
+        "hand": [
+          352,
+          305
+        ],
+        "angleDegrees": 32
+      },
+      {
+        "phase": "contact",
+        "hand": [
+          370,
+          300
+        ],
+        "angleDegrees": 25
+      },
+      {
+        "phase": "up",
+        "hand": [
+          361,
+          303
+        ],
+        "angleDegrees": 30
+      },
+      {
+        "phase": "passing",
+        "hand": [
+          316,
+          313
+        ],
+        "angleDegrees": 41
+      },
+      {
+        "phase": "down",
+        "hand": [
+          288,
+          313
+        ],
+        "angleDegrees": 51
+      },
+      {
+        "phase": "contact",
+        "hand": [
+          275,
+          319
+        ],
+        "angleDegrees": 54
+      },
+      {
+        "phase": "up",
+        "hand": [
+          331,
+          313
+        ],
+        "angleDegrees": 48
+      }
+    ]
   }
 }
