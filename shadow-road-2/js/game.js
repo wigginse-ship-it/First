@@ -1,0 +1,567 @@
+'use strict';
+// ---------- Shadow Road 2: the engine ----------
+// The same beat-'em-up as the original (a street with depth: x along it, y across its lanes, z up), but every fighter
+// is drawn from sprite frames (art.js). Animations drive the game: a blow's frames play across its wind-up, its live
+// window (the frames art.js marks as the strike) and its recovery, so what you see is what hits.
+
+const $ = (s) => document.querySelector(s);
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const sgn = (v) => (v < 0 ? -1 : 1);
+
+const cv = $('#cv'), g = cv.getContext('2d');
+let K = 1;
+function layout() {
+  const w = innerWidth, h = innerHeight, s = Math.min(w / VW, h / VH), dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.style.width = VW * s + 'px'; cv.style.height = VH * s + 'px';
+  cv.style.left = (w - VW * s) / 2 + 'px'; cv.style.top = (h - VH * s) / 2 + 'px';
+  cv.width = Math.round(VW * s * dpr); cv.height = Math.round(VH * s * dpr); K = cv.width / VW;
+  const hud = $('#hud'); hud.style.width = VW * s + 'px'; hud.style.height = VH * s + 'px'; hud.style.left = cv.style.left; hud.style.top = cv.style.top; hud.style.fontSize = 10 * s + 'px';
+}
+addEventListener('resize', layout);
+
+// ---------- save ----------
+const SAVE_KEY = 'shadowroad2-save-v1';
+let save = { shards: 0, sigils: 0, clears: 0 };
+try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
+const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
+
+// ---------- sound: a few plain synth blips until real audio is supplied ----------
+let actx = null, muted = false;
+function sfx(kind) {
+  if (muted) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const [f, d, type, v] = { swing: [320, .07, 'triangle', .05], hit: [150, .09, 'square', .07], crit: [520, .14, 'sawtooth', .07], hurt: [110, .18, 'sawtooth', .09], pick: [880, .06, 'sine', .05], break: [200, .2, 'square', .08], boom: [70, .3, 'sawtooth', .1] }[kind] || [300, .05, 'sine', .04];
+    const o = actx.createOscillator(), a = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, actx.currentTime); o.frequency.exponentialRampToValueAtTime(Math.max(30, f * .5), actx.currentTime + d);
+    a.gain.setValueAtTime(v, actx.currentTime); a.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d); o.connect(a); a.connect(actx.destination); o.start(); o.stop(actx.currentTime + d);
+  } catch (e) {}
+}
+
+// ---------- input ----------
+const input = { mx: 0, my: 0, run: false };
+const held = { light: false, heavy: false, jump: false, dodge: false }, pressed = { light: false, heavy: false, jump: false, dodge: false };
+const KEYMAP = { KeyJ: 'light', KeyZ: 'light', KeyK: 'heavy', KeyX: 'heavy', Space: 'jump', KeyC: 'jump', KeyL: 'dodge', KeyV: 'dodge' };
+const dirKeys = new Set(), lastTap = {}; let shiftDown = false;
+let debug = /[?&]debug=1/.test(location.search);
+function setBtn(b, on) { if (on && !held[b]) pressed[b] = true; held[b] = on; }
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'F1') { debug = !debug; e.preventDefault(); return; }
+  if (e.code === 'KeyM') { muted = !muted; return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); return; }
+  if (KEYMAP[e.code]) { setBtn(KEYMAP[e.code], true); e.preventDefault(); return; }
+  if (/^(Arrow|Key[WASD])/.test(e.code)) {
+    e.preventDefault(); dirKeys.add(e.code);
+    if (/Arrow(Left|Right)|Key[AD]/.test(e.code)) { const n = performance.now(); if (lastTap[e.code] && n - lastTap[e.code] < 260) input.run = true; lastTap[e.code] = n; }
+  }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { shiftDown = true; input.run = true; }
+});
+addEventListener('keyup', (e) => {
+  if (KEYMAP[e.code]) setBtn(KEYMAP[e.code], false);
+  dirKeys.delete(e.code);
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { shiftDown = false; input.run = false; }
+});
+function readDirs() {
+  const k = (c) => dirKeys.has(c) ? 1 : 0;
+  let mx = k('ArrowRight') + k('KeyD') - k('ArrowLeft') - k('KeyA'), my = k('ArrowDown') + k('KeyS') - k('ArrowUp') - k('KeyW');
+  if (touchDir) { mx = touchDir.x; my = touchDir.y; }
+  input.mx = mx; input.my = my; if (!mx && !my && !shiftDown) input.run = false;
+}
+// touch: a stick on the left, four buttons on the right
+let touchDir = null;
+(function touch() {
+  const joy = $('#joy'), knob = $('#knob'); let id = null, ox = 0, oy = 0;
+  joy.addEventListener('pointerdown', (e) => { id = e.pointerId; joy.setPointerCapture(id); const r = joy.getBoundingClientRect(); ox = r.left + r.width / 2; oy = r.top + r.height / 2; mv(e); });
+  joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) mv(e); });
+  const end = (e) => { if (e.pointerId === id) { id = null; touchDir = null; input.run = false; knob.style.transform = ''; } };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  function mv(e) { const dx = e.clientX - ox, dy = e.clientY - oy, m = Math.hypot(dx, dy), r = 44, c = Math.min(1, m / r); const nx = dx / (m || 1) * c, ny = dy / (m || 1) * c;
+    knob.style.transform = `translate(${nx * 34}px,${ny * 34}px)`; touchDir = { x: Math.abs(nx) > .25 ? sgn(nx) : 0, y: Math.abs(ny) > .3 ? sgn(ny) : 0 }; input.run = Math.abs(nx) > .92; }
+  document.querySelectorAll('#controls [data-b]').forEach((b) => {
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); setBtn(b.dataset.b, true); }); b.addEventListener('pointerup', () => setBtn(b.dataset.b, false)); b.addEventListener('pointercancel', () => setBtn(b.dataset.b, false));
+  });
+})();
+
+// ---------- world state ----------
+let mode = 'title', paused = false, zoneIdx = 0, zone = null;
+let P = null, enemies = [], props = [], loot = [], floats = [], projs = [], bursts = [], clouds = [], spawnQ = [], fxs = [];
+let camX = 0, lockX = null, waveIdx = 0, waveActive = false, bossSpawned = false, boss = null;
+let hitstop = 0, shake = 0, comboN = 0, comboT = 0, fade = 0, fadeDir = 0, nextZone = -1, retryZone = 0, winT = 0, clock = 0, runShards = 0;
+
+function newPlayer() {
+  return { x: 80, y: 300, z: 0, vx: 0, vz: 0, facing: 1, state: 'free', t: 0, hp: MAX_HP, inv: 0, seq: '', seqT: 0, move: null, hits: null, q: null, animT: 0, flash: 0,
+    shrink: 1, shrinkT: 0, airN: 0, landT: 0, running: false, holdL: 0, holdUsed: false, hurtN: 0, knocked: false };
+}
+const hwOf = (e) => e.hw * (e.shrink || 1), hhOf = (e) => e.hh * (e.shrink || 1);
+
+// ---------- the player ----------
+function pickMove(key) {
+  const T = RAPIER.tree, air = P.z > 3;
+  if (air) {
+    if (key === 'light') { if (P.running && P.airN === 0) return T.DA; const k = 'A'.repeat(Math.min(3, P.airN + 1)); return T[k]; }
+    return T.JH;
+  }
+  if (P.state === 'dodge') return T.R;
+  if (P.running) return key === 'light' ? T.D : T.DX;
+  const k = key === 'light' ? 'L' : 'H';
+  return (P.seq && T[P.seq + k]) || T[k];
+}
+function begin(m) {
+  if (!m) return;
+  const air = P.z > 3;
+  P.state = 'atk'; P.move = m; P.t = 0; P.hits = new Map(); P.q = null; P.seq = air ? '' : m.key; P.seqT = 0;
+  if (Math.abs(input.mx) > .3) P.facing = sgn(input.mx);
+  P.vx = (m.lunge || 0) * P.facing * (P.shrink < 1 ? P.shrink : 1);
+  if (m.hop) P.vz = m.hop; else if (air) P.vz = Math.max(P.vz, m.fly ? 70 : 110);
+  if (m.fly) P.vx = P.facing * Math.max(Math.abs(P.vx), 270);
+  if (air) P.airN++;
+  if (m.launcher) P.holdUsed = true;
+  sfx('swing'); P.running = false;
+}
+function startDodge() {
+  const dx = input.mx || P.facing, dy = input.my;
+  P.state = 'dodge'; P.t = .28; P.seq = ''; P.dvx = dx * 330; P.dvy = dy * 150; if (Math.abs(dx) > 0) P.facing = sgn(dx); P.inv = Math.max(P.inv, .3); P.running = false;
+}
+function updatePlayer(dt) {
+  P.animT += dt; P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
+  if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
+  if (P.seqT > 0) { P.seqT -= dt; if (P.seqT <= 0) P.seq = ''; }
+  const sp = SPX * W_SPEED * P.shrink, grounded = P.z <= 0 && P.vz <= 0;
+  if (!held.light) { P.holdL = 0; P.holdUsed = false; }
+  switch (P.state) {
+    case 'free': {
+      const mv = input.mx || input.my;
+      if (mv) {
+        P.running = grounded ? input.run : P.running;
+        const v = P.running ? RUN * P.shrink : sp;
+        if (input.mx) { P.facing = sgn(input.mx); P.x += input.mx * v * dt * (grounded ? 1 : .8); }
+        P.y += input.my * SPY * W_SPEED * dt * P.shrink * (P.running ? 1.2 : 1);
+      } else if (grounded) P.running = false;
+      if (grounded && !P.holdUsed && held.light) { P.holdL += dt; if (P.holdL >= .35) { P.holdUsed = true; begin(RAPIER.tree.X); break; } }
+      if (pressed.dodge && grounded) { startDodge(); break; }
+      if (pressed.jump && grounded) { P.vz = JUMP; P.jvx = (input.mx || 0) * (P.running ? RUN : sp) ; P.airN = 0; }
+      if (pressed.light) { P.holdUsed = true; begin(pickMove('light')); }
+      else if (pressed.heavy) { P.holdUsed = true; begin(pickMove('heavy')); }
+      if (!grounded && P.jvx) P.x += P.jvx * dt * .85;
+      break;
+    }
+    case 'atk': {
+      const m = P.move; P.t += dt; const k = P.t / m.dur;
+      P.x += P.vx * dt; P.vx *= Math.pow(.02, dt);
+      if (pressed.light) P.q = 'light'; if (pressed.heavy) P.q = 'heavy';
+      if (k >= m.h[0] && k <= m.h[1]) doHits(m);
+      if (m.launcher && k >= m.h[0] && P.z <= 0) { /* the Rising Moon lifts him after them */ P.vz = Math.max(P.vz, 330); }
+      const air = P.z > 3 || P.vz > 0;
+      if (P.t >= m.dur) {
+        const q = P.q; P.state = 'free'; P.move = null;
+        if (!air) P.seqT = .38;
+        if (q && (!air || P.airN < 4)) { if (q === 'light' && air && P.airN >= 3) break; begin(pickMove(q)); }
+      }
+      break;
+    }
+    case 'dodge':
+      P.t -= dt; P.x += P.dvx * dt; P.y += P.dvy * dt; P.dvx *= Math.pow(.15, dt);
+      if (pressed.light && P.t < .2) { begin(RAPIER.tree.R); break; }
+      if (P.t <= 0) P.state = 'free';
+      break;
+    case 'hurt':
+      P.t -= dt; P.x += P.vx * dt; P.vx *= Math.pow(.01, dt);
+      if (P.t <= 0 && P.z <= 0) { if (P.knocked) { P.state = 'down'; P.t = .7; P.knocked = false; } else P.state = 'free'; }
+      break;
+    case 'down':
+      P.t -= dt; if (P.t <= 0) { P.state = 'free'; P.inv = Math.max(P.inv, 1); }
+      break;
+    case 'dead':
+      P.t -= dt; P.x += P.vx * dt; P.vx *= Math.pow(.01, dt);
+      if (P.t <= 0 && mode === 'play') gameOver();
+      break;
+  }
+  // gravity
+  if (P.z > 0 || P.vz > 0) {
+    P.vz -= GRAV * dt; P.z += P.vz * dt;
+    if (P.z <= 0) { P.z = 0; P.vz = 0; P.airN = 0; P.landT = .1; P.jvx = 0; if (P.state === 'atk' && P.move && /^(A|JH|DA)/.test(P.move.key)) { P.state = 'free'; P.move = null; } }
+  }
+  P.y = clamp(P.y, FLOOR_TOP + 6, FLOOR_BOT); P.x = clamp(P.x, camX + 14, lockX !== null ? lockX + VW - 14 : zone.len - 14);
+}
+
+// ---------- hits ----------
+function inReach(m, e) {
+  const dx = (e.x - P.x) * P.facing, hw = hwOf(e), hh = hhOf(e);
+  const fwd = m.around ? Math.abs(e.x - P.x) - hw < m.x1 : (dx + hw > -4 && dx - hw < m.x1);
+  return fwd && Math.abs(e.y - P.y) < (m.depth || 22) + hw * .2 && P.z < e.z + hh && e.z < P.z + 62;
+}
+function doHits(m) {
+  const now = P.t;
+  for (const e of enemies) {
+    if (e.dead || e.hidden || (e.state === 'down' && !e.boss && !m.launcher)) continue;
+    const last = P.hits.get(e); if (last !== undefined && !(m.multi && now - last >= m.multi)) continue;
+    if (!inReach(m, e)) continue;
+    P.hits.set(e, now); strike(e, m);
+  }
+  for (const p of props) {
+    if (p.broken || P.hits.has(p)) continue;
+    if (Math.abs(p.x - P.x) < m.x1 + 16 && (p.x - P.x) * P.facing > -16 && Math.abs(p.y - P.y) < 26) { P.hits.set(p, now); hitProp(p); }
+  }
+}
+function critChance(e) {
+  let c = .04; if ((P.x - e.x) * e.facing < 0) c += .12; if (e.state === 'down') c += .14; else if (e.z > 6) c += .05;
+  return Math.min(.35 * 2.05, c * 2.05);
+}
+function strike(e, m) {
+  const dir = m.around ? (Math.sign(e.x - P.x) || P.facing) : P.facing, crit = Math.random() < critChance(e);
+  let dmg = Math.round(m.dmg * rand(.9, 1.1) * (crit ? 2.8 : .78));
+  if (P.z > 15 && e.z > 6) dmg = Math.round(dmg * 1.25);
+  if (e.shrink < .8) dmg = Math.round(dmg * 1.4);
+  if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * .75));
+  hurtEnemy(e, Math.max(1, dmg), dir, m, crit);
+}
+function hurtEnemy(e, dmg, dir, m, crit) {
+  e.hp -= dmg; e.flash = .12; e.barT = 3; comboN++; comboT = 2.2; hitstop = Math.max(hitstop, crit ? .1 : m.power ? .07 : .045); shake = Math.max(shake, crit ? 5 : m.power === 2 ? 4 : 1.5);
+  floatText(e.x, e.y, e.z + hhOf(e) + 8, (crit ? '' : '') + dmg, crit ? '#FFD27A' : '#F4EADB', crit ? 16 : 11); sfx(crit ? 'crit' : 'hit');
+  fxs.push({ name: crit ? 'hit_crit' : 'hit', x: e.x, y: e.y, z: e.z + hhOf(e) * .6, t: 0 }); // (effect sprites, once supplied)
+  if (e.hp <= 0) { killEnemy(e, dir); return; }
+  const heavy = m.power === 2 || m.launch || m.launcher;
+  e.facing = -dir;
+  if (e.def.poise || e.boss) { e.poiseL -= heavy ? 2 : 1; if (e.poiseL > 0 && !m.launch) { e.vx += dir * (m.kb || 0) * e.def.weight * .35; return; } e.poiseL = e.def.poise; }
+  if (m.noStun && !e.boss && e.state !== 'wind') { e.vx += dir * (m.kb || 0) * .5 / e.def.weight; return; }
+  if (e.state === 'wind' && !heavy && !m.launch && !e.boss && Math.random() < .4) { e.vx += dir * 20; return; } // some foes shrug a light blow off mid wind-up
+  e.vx = dir * (m.kb || 0) / Math.max(.3, e.def.weight); e.plan = null; e.hidden = false;
+  if (m.launch || m.launcher) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; }
+  else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, 140); e.state = 'air'; }
+  else if (m.power === 2 || (m.spike && false)) { e.state = 'down'; e.t = 0; e.vz = 120; }
+  else { e.state = 'hurt'; e.t = 0; }
+}
+function killEnemy(e, dir) {
+  e.dead = true; e.state = 'dead'; e.t = 0; e.vx = dir * 160; e.vz = Math.max(e.vz, 160); e.hidden = false;
+  const [a, b] = e.def.shards || [4, 7], n = e.boss ? 14 : 3 + Math.floor(Math.random() * 2), tot = Math.round(rand(a, b) * (e.boss ? 6 : 1));
+  for (let i = 0; i < n; i++) loot.push({ kind: 'shard', x: e.x + rand(-14, 14), y: e.y + rand(-6, 6), z: 10, vz: rand(120, 260), vx: rand(-50, 50), val: Math.max(1, Math.round(tot / n)), t: 0 });
+  if (e.def.sigil && Math.random() < e.def.sigil || e.boss) loot.push({ kind: 'sigil', x: e.x, y: e.y, z: 10, vz: 220, vx: 0, val: e.boss ? 3 : 1, t: 0 });
+  if (!e.boss && Math.random() < .08) loot.push({ kind: 'heal', x: e.x, y: e.y, z: 10, vz: 200, vx: 0, val: 20, t: 0 });
+  sfx('break'); shake = Math.max(shake, e.boss ? 9 : 2); hitstop = Math.max(hitstop, e.boss ? .25 : .06);
+  if (e.boss) { winT = 2.4; $('#bossbar').hidden = true; }
+}
+function hitProp(p) {
+  if (p.kind === 'shroom') { if (p.looted) return; p.looted = true; p.flash = .12; const n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) loot.push({ kind: 'shard', x: p.x, y: p.y, z: 30, vz: rand(100, 200), vx: rand(-60, 60), val: 3, t: 0 }); if (Math.random() < .2) loot.push({ kind: 'heal', x: p.x, y: p.y, z: 30, vz: 180, vx: 0, val: 20, t: 0 }); sfx('pick'); return; }
+  p.broken = true; p.t = 0; sfx('break'); hitstop = Math.max(hitstop, .04);
+  const n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) loot.push({ kind: 'shard', x: p.x, y: p.y, z: 20, vz: rand(120, 240), vx: rand(-70, 70), val: 2, t: 0 });
+  if (Math.random() < .25) loot.push({ kind: 'heal', x: p.x, y: p.y, z: 20, vz: 200, vx: 0, val: 20, t: 0 });
+}
+function playerDamage(dmg, fromX, big) {
+  if (P.inv > 0 || P.state === 'dead' || P.state === 'dodge' || P.state === 'down' || (P.state === 'hurt' && P.knocked)) return;
+  if (boss && !boss.dead && boss.def.ease) dmg = Math.max(1, Math.round(dmg * boss.def.ease.hurt));
+  if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * 1)); // (a shrunken prince is hit as hard, but hits softer himself)
+  P.hp -= dmg; P.inv = .8; P.flash = .15; shake = Math.max(shake, big ? 7 : 4); hitstop = .07; sfx('hurt');
+  floatText(P.x, P.y, 70, '-' + dmg, '#D0566A', 13);
+  const dir = Math.sign(P.x - fromX) || -P.facing; P.vx = dir * (big ? 240 : 130); P.facing = -dir; P.seq = ''; P.move = null; comboN = 0; P.running = false;
+  if (P.hp <= 0) { P.hp = 0; P.state = 'dead'; P.vz = 220; P.t = 1.6; return; }
+  P.state = 'hurt'; P.knocked = !!big; P.t = big ? .45 : .3; if (big) P.vz = 220;
+}
+
+// ---------- enemies ----------
+function spawnEnemy(type, side, isBoss) {
+  const def = EDEF[type];
+  const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VW - 150 : camX + (side > 0 ? VW + 30 : -30), y: isBoss ? 296 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
+    hp: def.hp, max: def.hp, hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false };
+  if (isBoss) { e.cd = 1.6; e.state = 'roar'; e.t = 0; }
+  enemies.push(e); return e;
+}
+function planList(e) { const d = e.def; return d.boss ? d['p' + e.phase] : d.plans; }
+function dist(e) { return { dx: P.x - e.x, dy: P.y - e.y }; }
+function planReach(e, p) { return (e.def.reach || 40) * (p.reachMul || 1) * (e.shrink || 1) + hwOf(e) + 8; }
+function chooseAttack(e) {
+  const list = planList(e), { dx, dy } = dist(e);
+  const opts = list.filter((n) => { const p = PLANS[n]; if (p.proj) return Math.abs(dx) < 330 && Math.abs(dx) > 70 && Math.abs(dy) < 26;
+    if (p.burstAtPlayer) return true; if (p.run) return Math.abs(dx) > 70 && Math.abs(dy) < 20; return Math.abs(dx) < planReach(e, p) && Math.abs(dy) < 22; });
+  if (!opts.length) return false;
+  e.planName = pick(opts); e.plan = PLANS[e.planName]; e.state = 'wind'; e.facing = sgn(dx || e.facing);
+  const ease = e.boss && e.def.ease ? e.def.ease.wind : 1;
+  e.t = 0; e.windT = e.def.wind * e.plan.wind * ease; e.hit = false;
+  if (e.plan.hide) { e.hidden = true; }
+  if (e.plan.burstAtPlayer) { e.tx = P.x; e.ty = P.y; if (!e.plan.hide) bursts.push({ x: P.x, y: P.y, r: e.plan.burstAtPlayer, t: 0, at: e.windT, live: e.plan.live, e, dmg: Math.round(e.def.dmg * e.plan.dmgMul), done: false }); }
+  return true;
+}
+function updateEnemy(e, dt) {
+  e.t += dt; e.animT += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.barT = Math.max(0, e.barT - dt);
+  if (e.shrinkT > 0) e.shrinkT -= dt; e.shrink += ((e.shrinkT > 0 ? .6 : 1) - e.shrink) * Math.min(1, dt * 8);
+  const def = e.def, sk = e.shrink, { dx, dy } = dist(e);
+  // body physics
+  if (def.move !== 'fly' || e.state === 'air' || e.dead || e.state === 'down') {
+    if (e.z > 0 || e.vz > 0) { e.vz -= GRAV * dt; e.z += e.vz * dt; if (e.z <= 0) { e.z = 0; if (e.state === 'air') { e.state = 'down'; e.t = 0; e.vx *= .3; } e.vz = 0; } }
+  }
+  e.x += e.vx * dt * sk; if (e.state !== 'atk') e.vx *= Math.pow(.02, dt); else e.vx *= Math.pow(.1, dt);
+  switch (e.state) {
+    case 'roar': if (e.t > 1.4) { e.state = 'idle'; e.t = 0; } break;
+    case 'phase': e.vx = 0; if (e.t > 1.2) { e.state = 'idle'; e.t = 0; e.cd = .5; } break;
+    case 'idle': {
+      e.facing = sgn(dx || e.facing);
+      const range = def.ranged ? 190 : (def.reach || 40) * .75, sp = def.spd * sk;
+      if (def.move === 'fly') {
+        e.z += ((def.hover + Math.sin(e.animT * 2.2) * 8) - e.z) * Math.min(1, dt * 4);
+        const want = Math.abs(dx) - range;
+        e.x += sgn(dx) * clamp(want, -1, 1) * sp * dt; e.y += clamp(dy, -12, 12) * dt * 2;
+      } else if (def.move === 'hop') {
+        e.hopT -= dt;
+        if (e.z <= 0 && e.hopT <= 0) { e.vz = 210; e.vx = sgn(dx) * sp * 2.6; e.hopT = rand(.6, 1.0); e.y += clamp(dy, -20, 20) * .6; }
+      } else {
+        const want = Math.abs(dx) - range;
+        if (def.ranged) { if (want < -40) e.x -= sgn(dx) * sp * dt * .8; else if (want > 0) e.x += sgn(dx) * sp * dt; } else if (want > 0) e.x += sgn(dx) * sp * dt;
+        if (Math.abs(dy) > 8) e.y += sgn(dy) * Math.min(Math.abs(dy), sp * .7 * dt);
+      }
+      if (e.cd <= 0 && e.z <= 4 + (def.move === 'fly' ? def.hover : 0)) { if (!chooseAttack(e)) e.cd = .25; }
+      break; }
+    case 'wind': {
+      e.vx = 0;
+      if (e.plan.hide) { e.hidden = true; }
+      if (e.t >= e.windT) {
+        e.state = 'atk'; e.t = 0; e.hit = false;
+        const p = e.plan;
+        if (p.hide) { e.hidden = false; e.x = e.tx = P.x; e.y = e.ty = P.y; bursts.push({ x: e.x, y: e.y, r: p.burstAtPlayer, t: 0, at: 0, live: p.live, e, dmg: Math.round(def.dmg * p.dmgMul), done: false }); }
+        e.vx = (p.lunge || 0) * e.facing; if (p.hop) e.vz = p.hop;
+        if (p.proj) { projs.push({ x: e.x + e.facing * (e.hw + 6), y: e.y, z: Math.max(14, e.z + e.hh * .6), vx: e.facing * 170, dmg: def.dmg, t: 0, life: 2.4, name: e.type }); sfx('swing'); }
+        if (p.shock) { bursts.push({ x: e.x + e.facing * (e.hw + 24), y: e.y, r: p.shock, t: 0, at: 0, live: .25, e, dmg: Math.round(def.dmg * p.dmgMul), done: false }); shake = Math.max(shake, 4); sfx('boom'); }
+      }
+      break; }
+    case 'atk': {
+      const p = e.plan; if (p.run) e.x += 0; // (the lunge speed carries it)
+      if (!p.proj && !p.burstAtPlayer && !p.shock && !e.hit && e.t > .02) {
+        const reach = planReach(e, p) + (p.run ? 14 : 0), ddx = (P.x - e.x) * e.facing;
+        if ((p.around ? Math.abs(P.x - e.x) < reach : ddx > -hwOf(e) && ddx < reach) && Math.abs(P.y - e.y) < 24 && P.z < hhOf(e)) { e.hit = true; playerDamage(Math.round(def.dmg * p.dmgMul), e.x, e.boss || p.dmgMul > 1.2); }
+      }
+      if (e.t >= Math.max(.12, p.live)) { e.state = 'recover'; e.t = 0; }
+      break; }
+    case 'recover':
+      if (e.t > (e.boss ? .55 : .4)) { e.state = 'idle'; e.t = 0; e.plan = null; const c = def.cd; e.cd = rand(c[0], c[1]) * (e.boss && e.def.ease ? 1 : 1); }
+      break;
+    case 'hurt': if (e.t > .28 * (e.boss ? .8 : 1)) { e.state = 'idle'; e.t = 0; } break;
+    case 'air': e.hitAir = e.hitAir || 0; break;
+    case 'down': if (e.t > (e.boss ? 1.3 : .8) && e.z <= 0) { e.state = 'idle'; e.t = 0; e.poiseL = def.poise || 0; e.cd = .6; } break;
+    case 'dead': if (e.t > 1.3) e.remove = true; break;
+  }
+  // boss phases (the notches on its bar: 67% and 34%)
+  if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.state = 'phase'; e.t = 0; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; } }
+  e.y = clamp(e.y, FLOOR_TOP + 6, FLOOR_BOT);
+  e.x = clamp(e.x, camX - 60, (lockX !== null ? lockX + VW : zone.len) + 60);
+  if (lockX !== null && e.state !== 'dead' && e.t > 1) e.x = clamp(e.x, lockX + 10, lockX + VW - 10);
+  if (e.state === 'idle' && e.def.move !== 'fly' && e.z > 0 && !e.vz) e.z = 0;
+}
+
+// ---------- loot, props, hazards ----------
+function updateLoot(dt) {
+  for (const l of loot) {
+    l.t += dt; l.x += l.vx * dt; l.vx *= Math.pow(.2, dt);
+    if (l.z > 0 || l.vz > 0) { l.vz -= GRAV * dt; l.z += l.vz * dt; if (l.z < 0) { l.z = 0; l.vz = 0; } }
+    if (l.t > .35 && P.state !== 'dead' && Math.abs(l.x - P.x) < 26 && Math.abs(l.y - P.y) < 20) {
+      l.got = true; sfx('pick');
+      if (l.kind === 'shard') { save.shards += l.val; runShards += l.val; } else if (l.kind === 'sigil') save.sigils += l.val; else if (l.kind === 'heal') { P.hp = Math.min(MAX_HP, P.hp + l.val); floatText(P.x, P.y, 80, '+' + l.val, '#7EC2B0', 12); }
+    }
+  }
+  loot = loot.filter((l) => !l.got && l.t < 40);
+}
+function updateBursts(dt) {
+  for (const b of bursts) {
+    b.t += dt; if (b.t >= b.at && !b.done) { b.done = true; b.hitT = 0; shake = Math.max(shake, 4); sfx('boom'); const sk = P.shrink; if (Math.abs(P.x - b.x) < b.r && Math.abs(P.y - b.y) < b.r * .5 && P.z < 30) playerDamage(b.dmg, b.x, true); }
+  }
+  bursts = bursts.filter((b) => b.t < b.at + b.live + .3);
+}
+function updateProjs(dt) {
+  for (const p of projs) {
+    p.t += dt; p.x += p.vx * dt;
+    if (Math.abs(p.x - P.x) < 12 && Math.abs(p.y - P.y) < 18 && p.z < 70 && P.z < p.z + 12 && P.state !== 'dead') { playerDamage(p.dmg, p.x - sgn(p.vx), false); p.t = 99; }
+  }
+  projs = projs.filter((p) => p.t < p.life && p.x > camX - 40 && p.x < camX + VW + 40);
+}
+function updateSpores(dt) {
+  if (!zone.mech) return;
+  for (const s of props) if (s.kind === 'shroom') {
+    s.cd -= dt; s.flash = Math.max(0, (s.flash || 0) - dt); s.puff = Math.max(0, (s.puff || 0) - dt);
+    const near = Math.abs(P.x - s.x) < 195 || enemies.some((e) => !e.dead && Math.abs(e.x - s.x) < 150);
+    if (s.cd <= 0 && near) { s.cd = rand(3.2, 4.6); s.puff = .5; clouds.push({ x: s.x, y: s.y, R: 135, t: 3.8 }); sfx('boom'); shake = Math.max(shake, 3); }
+  }
+  for (const c of clouds) {
+    c.t -= dt;
+    const inC = (o) => Math.abs(o.x - c.x) < c.R && Math.abs(o.y - c.y) < c.R * .5;
+    if (inC(P)) P.shrinkT = 6; for (const e of enemies) if (!e.dead && !e.boss && inC(e)) e.shrinkT = 6;
+  }
+  clouds = clouds.filter((c) => c.t > 0);
+}
+
+// ---------- the road: waves, places, the boss ----------
+function floatText(x, y, z, text, col, size) { floats.push({ x, y, z, text, col, size, t: 0 }); }
+let bannerT = 0;
+function banner(t, s, dur) { $('#bt').textContent = t; $('#bs').textContent = s || ''; $('#banner').classList.add('on'); bannerT = dur || 2.4; }
+function enterZone(i) {
+  zoneIdx = i; zone = LEVEL1.zones[i]; if (i > 0) retryZone = i;
+  enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = [];
+  props = (zone.pods || []).map((x) => ({ kind: 'pod', x, y: FLOOR_TOP + 46 + (x % 3) * 18, broken: false, t: 0 }));
+  if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: FLOOR_TOP + 22 + (k % 3) * 34, cd: 2 + k * .8, looted: false }));
+  P.x = 50; P.vx = 0; P.state = 'free'; P.move = null; camX = 0; lockX = null; waveIdx = 0; waveActive = false; bossSpawned = false; boss = null;
+  $('#go').hidden = true; $('#bossbar').hidden = true;
+  if (zone.title) banner(zone.title, zone.sub, 2.6);
+}
+function beginWave() {
+  waveActive = true; lockX = clamp(camX, 0, zone.len - VW); $('#go').hidden = true;
+  const wave = LEVEL1.waves[zone.waves[waveIdx]];
+  wave.forEach((t, j) => spawnQ.push({ type: t, side: j % 2 ? -1 : 1, at: j * .8 }));
+}
+function updateWorld(dt) {
+  if (!zone.boss && !waveActive && waveIdx < zone.waves.length && P.x > waveAt(zone, waveIdx)) beginWave();
+  const foesLeft = enemies.some((e) => !e.dead);
+  if (!zone.boss && !waveActive && !nextZoneBusy() && waveIdx >= zone.waves.length) {
+    if (foesLeft) { if (P.x > zone.len - 130) P.x = zone.len - 130; } else {
+      $('#go').hidden = false;
+      if (P.x > zone.len - 90) { fadeDir = 1; nextZone = zoneIdx + 1; }
+    }
+  }
+  if (zone.boss && !bossSpawned && P.x > zone.len - VW * .75) {
+    bossSpawned = true; waveActive = true; lockX = zone.len - VW; $('#go').hidden = true;
+    boss = spawnEnemy(zone.boss, 1, true); $('#bossname').textContent = boss.def.name; $('#bossbar').hidden = false;
+  }
+  for (const s of spawnQ) s.at -= dt;
+  while (spawnQ.length && spawnQ[0].at <= 0) { const s = spawnQ.shift(); spawnEnemy(s.type, s.side, false); }
+  if (waveActive && !bossSpawned && !spawnQ.length && !enemies.some((e) => !e.dead)) { waveActive = false; lockX = null; waveIdx++; $('#go').hidden = false; }
+}
+const nextZoneBusy = () => fadeDir !== 0 || nextZone >= 0;
+
+// ---------- main loop ----------
+function resetRun() { P = newPlayer(); comboN = 0; runShards = 0; }
+function startGame() {
+  $('#title').hidden = true; $('#over').hidden = true; $('#win').hidden = true; mode = 'play'; resetRun();
+  const zi = Math.min(2, Math.max(0, +(/[?&]zone=(\d)/.exec(location.search) || [0, 0])[1]));
+  enterZone(zi); if (zi === 0) banner(LEVEL1.name, LEVEL1.sub, 2.6);
+  persist();
+}
+function gameOver() { mode = 'over'; $('#over').hidden = false; }
+function retry() { $('#over').hidden = true; mode = 'play'; resetRun(); enterZone(retryZone); }
+function victory() { mode = 'win'; save.clears++; persist(); $('#winTxt').textContent = `${save.shards} ◆  ${save.sigils} ✦`; $('#win').hidden = false; }
+function togglePause() { if (mode !== 'play') return; paused = !paused; $('#pause').hidden = !paused; }
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
+  if (mode === 'play' && !paused) { if (hitstop > 0) { hitstop -= dt; dt = 0; } update(dt); }
+  render(); pressed.light = pressed.heavy = pressed.jump = pressed.dodge = false;
+  if (mode === 'play' || mode === 'win') refreshHud();
+}
+function update(dt) {
+  readDirs();
+  if (dt > 0) {
+    updatePlayer(dt); updateWorld(dt);
+    for (const e of enemies) updateEnemy(e, dt);
+    enemies = enemies.filter((e) => !e.remove);
+    updateLoot(dt); updateBursts(dt); updateProjs(dt); updateSpores(dt);
+    for (const p of props) if (p.broken) p.t += dt;
+    for (const f of floats) f.t += dt; floats = floats.filter((f) => f.t < 1);
+    for (const f of fxs) f.t += dt; fxs = fxs.filter((f) => f.t < .5);
+    if (comboT > 0) { comboT -= dt; if (comboT <= 0) comboN = 0; }
+    shake = Math.max(0, shake - dt * 30);
+    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('#banner').classList.remove('on'); }
+    if (fadeDir) { fade = clamp(fade + fadeDir * dt / .6, 0, 1); if (fade >= 1 && fadeDir > 0) { fadeDir = -1; if (nextZone >= LEVEL1.zones.length) victory(); else if (nextZone >= 0) { enterZone(nextZone); } nextZone = -1; } else if (fade <= 0 && fadeDir < 0) fadeDir = 0; }
+    if (winT > 0) { winT -= dt; if (winT <= 0) { fadeDir = 1; nextZone = 99; } }
+    // the camera only ever moves on, as in the original
+    if (lockX !== null) camX += (lockX - camX) * Math.min(1, dt * 6); else camX = Math.max(camX, clamp(P.x - VW * .4, 0, zone.len - VW));
+  }
+}
+
+// ---------- drawing ----------
+// Backdrop: optional parallax layers from art/bg/ (none supplied yet: flat bands stand in for sky and street)
+const BG = { layers: [] };
+function drawBackdrop() {
+  g.fillStyle = '#1a1526'; g.fillRect(0, 0, VW, FLOOR_TOP);
+  g.fillStyle = '#241c33'; g.fillRect(0, FLOOR_TOP, VW, VH - FLOOR_TOP);
+  g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, FLOOR_TOP, VW, 1);
+  for (const L of BG.layers) { const w = L.img.width * L.s, off = -((camX * L.speed) % w); for (let x = off; x < VW; x += w) g.drawImage(L.img, x, L.y, w, L.img.height * L.s); }
+}
+function playerClip() {
+  const m = P.move;
+  switch (P.state) {
+    case 'atk': { const n = Sprites.count('corwin', m.clip); return [m.clip, Sprites.strikeFrame('corwin', m.clip, P.t / m.dur, m.h), n]; }
+    case 'dodge': return ['dodge', clamp(Math.floor((1 - P.t / .28) * 3), 0, 2)];
+    case 'hurt': return ['hurt', Math.floor(P.animT * 14) % 2];
+    case 'down': return ['down', 0];
+    case 'dead': return ['ko', P.t < 1.1 ? 1 : 0];
+    default:
+      if (P.z > 0 || P.vz > 0) return ['jump', P.vz > 140 ? 1 : P.vz < -140 ? 2 : 1];
+      if (P.landT > 0) return ['jump', 3];
+      if (P.running && (input.mx || input.my)) return ['run', Sprites.frameAt('corwin', 'run', P.animT)];
+      if (input.mx || input.my) return ['walk', Sprites.frameAt('corwin', 'walk', P.animT)];
+      return ['idle', Sprites.frameAt('corwin', 'idle', P.animT)];
+  }
+}
+function enemyClip(e) {
+  const A = ART[e.type].clips;
+  const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 ? 'walk' : 'idle'), wind: 'wind', atk: A[e.planName] ? e.planName : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
+  return want;
+}
+function drawShadow(x, y, w) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y, w, w * .28, 0, 0, TAU); g.fill(); }
+function drawPlayer(sx, sy) {
+  const [clip, fi] = playerClip(); drawShadow(sx, sy, 20 * P.shrink * (1 - Math.min(.5, P.z / 200)));
+  const blink = P.inv > 0 && P.state !== 'dead' && Math.floor(clock * 20) % 2 === 0;
+  const ok = Sprites.draw(g, 'corwin', clip, fi, sx, sy - P.z, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1 });
+  if (!ok) Sprites.greybox(g, sx, sy - P.z, 12 * P.shrink, 62 * P.shrink, 'Corwin', clip, '#E8D8A8');
+  if (debug) { g.fillStyle = '#FFE08A'; g.font = '8px monospace'; g.textAlign = 'center'; g.fillText(`${clip}#${fi}`, sx, sy - P.z - 80); if (P.state === 'atk' && P.t / P.move.dur >= P.move.h[0] && P.t / P.move.dur <= P.move.h[1]) { g.strokeStyle = '#ff4466'; const x0 = P.move.around ? sx - P.move.x1 : sx; g.strokeRect(P.move.around ? x0 : (P.facing > 0 ? sx : sx - P.move.x1), sy - P.z - 40, P.move.around ? P.move.x1 * 2 : P.move.x1, 40); } }
+}
+function drawEnemy(e, sx, sy) {
+  if (e.hidden) { if (debug) Sprites.greybox(g, sx, sy, e.hw, 8, e.def.name, 'submerged', '#557'); return; }
+  const clip = enemyClip(e), has = Sprites.count(e.type, clip) > 0; drawShadow(sx, sy, hwOf(e) + 4);
+  const k = e.state === 'wind' ? e.t / e.windT : 0;
+  let drew = false;
+  if (has) { const n = Sprites.count(e.type, clip), fi = e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / .35 * n)) : Sprites.frameAt(e.type, clip, e.animT);
+    drew = Sprites.draw(g, e.type, clip, fi, sx, sy - e.z, { flip: e.facing < 0, scale: e.shrink, flash: e.flash > 0 ? .8 : 0, alpha: e.state === 'dead' ? clamp(1.3 - e.t, 0, 1) : 1 }); }
+  if (!drew) {
+    const col = { wind: '#F0B050', atk: '#E8546A', hurt: '#fff', air: '#fff', down: '#88a', dead: '#666', roar: '#F0B050', phase: '#F0B050' }[e.state] || '#9fc4d8';
+    g.save(); if (e.state === 'dead') g.globalAlpha = clamp(1.3 - e.t, 0, 1);
+    Sprites.greybox(g, sx, sy - e.z, hwOf(e), hhOf(e) * (e.state === 'down' || e.state === 'dead' ? .4 : 1), e.def.name, e.state + (e.planName && (e.state === 'wind' || e.state === 'atk') ? ':' + e.planName : ''), e.flash > 0 ? '#fff' : col);
+    if (e.facing) { g.fillStyle = col; g.fillRect(sx + e.facing * hwOf(e) - 1, sy - e.z - hhOf(e) * .7, 2, 8); }
+    g.restore();
+  }
+  if (!e.boss && !e.dead && e.barT > 0) { const w = 26; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(sx - w / 2, sy - e.z - hhOf(e) - 22, w, 3); g.fillStyle = '#C8485A'; g.fillRect(sx - w / 2, sy - e.z - hhOf(e) - 22, w * Math.max(0, e.hp / e.max), 3); }
+}
+function render() {
+  g.setTransform(K, 0, 0, K, 0, 0); g.clearRect(0, 0, VW, VH); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  if (!P) { drawBackdrop(); return; }
+  g.save(); if (shake > 0) g.translate(rand(-shake, shake) * .6, rand(-shake, shake) * .6);
+  g.translate(-Math.round(camX), 0); const cx = camX; drawBackdrop2(cx);
+  // clouds of spores (flat shapes until their art is supplied)
+  for (const c of clouds) { g.fillStyle = `rgba(210,150,240,${Math.min(.28, c.t * .12)})`; g.beginPath(); g.ellipse(c.x, c.y, c.R, c.R * .5, 0, 0, TAU); g.fill(); }
+  for (const b of bursts) { const live = b.t < b.at; g.strokeStyle = live ? 'rgba(240,176,80,.8)' : 'rgba(232,84,106,.9)'; g.fillStyle = live ? 'rgba(240,176,80,.12)' : 'rgba(232,84,106,.3)'; g.beginPath(); g.ellipse(b.x, b.y, b.r, b.r * .5, 0, 0, TAU); g.fill(); g.stroke(); }
+  // everything standing in the street, back to front
+  const list = [];
+  for (const p of props) list.push({ y: p.y, f: () => drawProp(p) });
+  for (const l of loot) list.push({ y: l.y, f: () => { g.font = '700 12px sans-serif'; g.textAlign = 'center'; g.fillStyle = l.kind === 'shard' ? '#7EC2B0' : l.kind === 'sigil' ? '#C8607A' : '#E07A86'; g.fillText(l.kind === 'shard' ? '◆' : l.kind === 'sigil' ? '✦' : '♥', l.x, l.y - l.z - 4); } });
+  for (const e of enemies) list.push({ y: e.y, f: () => drawEnemy(e, e.x, e.y) });
+  list.push({ y: P.y, f: () => drawPlayer(P.x, P.y) });
+  list.sort((a, b) => a.y - b.y); for (const it of list) it.f();
+  for (const p of projs) { g.fillStyle = '#F0D890'; g.fillRect(p.x - 4, p.y - p.z - 2, 8, 4); }
+  g.textAlign = 'center'; for (const f of floats) { g.globalAlpha = 1 - f.t; g.fillStyle = f.col; g.font = `700 ${f.size}px sans-serif`; g.fillText(f.text, f.x, f.y - f.z - f.t * 26); } g.globalAlpha = 1;
+  g.restore();
+  if (fade > 0) { g.fillStyle = `rgba(0,0,0,${fade})`; g.fillRect(0, 0, VW, VH); }
+  if (debug) { g.fillStyle = '#ddd'; g.font = '9px monospace'; g.textAlign = 'left'; g.fillText(`zone ${zoneIdx} wave ${waveIdx}/${zone.waves.length}  x ${Math.round(P.x)}  foes ${enemies.length}  state ${P.state}  seq ${P.seq}`, 6, VH - 6); }
+}
+function drawBackdrop2(cx) { g.save(); g.translate(Math.round(cx), 0); drawBackdrop(); g.restore(); }
+function drawProp(p) {
+  if (p.kind === 'pod') { if (p.broken) { if (p.t < .6) { g.globalAlpha = 1 - p.t / .6; Sprites.greybox(g, p.x, p.y, 14, 10, 'pod', 'broken', '#776'); g.globalAlpha = 1; } return; } drawShadow(p.x, p.y, 14); Sprites.greybox(g, p.x, p.y, 14, 30, 'pod', '', '#C9A86A'); }
+  else if (p.kind === 'shroom') { drawShadow(p.x, p.y, 14); Sprites.greybox(g, p.x, p.y, 12, p.puff > 0 ? 40 : 34, 'toadstool', p.looted ? '' : 'strike for shards', p.flash > 0 ? '#fff' : '#C890E0'); }
+}
+function refreshHud() {
+  $('#hp').style.width = Math.max(0, P.hp / MAX_HP * 100) + '%';
+  $('#shards').textContent = save.shards; $('#sigils').textContent = save.sigils;
+  $('#comboN').textContent = comboN; $('#combo').classList.toggle('on', comboN >= 2);
+  if (boss) $('#bosshp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
+}
+
+// ---------- boot ----------
+$('#startBtn').onclick = () => { startGame(); };
+$('#retryBtn').onclick = retry; $('#againBtn').onclick = () => { $('#win').hidden = true; startGame(); };
+$('#resumeBtn').onclick = togglePause; $('#pauseBtn').onclick = togglePause;
+layout();
+Sprites.loadAll().then(() => {
+  const ready = Object.keys(ART).filter((id) => Sprites.has(id)).map((id) => ART[id].name), waiting = Object.keys(ART).filter((id) => !Sprites.has(id)).map((id) => ART[id].name);
+  $('#artStatus').innerHTML = `<b>Art in:</b> ${ready.join(', ') || 'none'}<br><b>Waiting on art (shown as grey boxes):</b> ${waiting.join(', ') || 'nothing'}`;
+  $('#startBtn').disabled = false;
+  if (/[?&]autostart=1/.test(location.search)) startGame();
+});
+requestAnimationFrame(frame);
+window.SR2 = { get P() { return P; }, get enemies() { return enemies; }, get zone() { return zone; }, get mode() { return mode; }, get boss() { return boss; }, enterZone, startGame, spawnEnemy, get camX() { return camX; } };

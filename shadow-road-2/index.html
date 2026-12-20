@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Shadow Road 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@600;700&family=Spectral:wght@500;600&display=swap">
+<style>
+  /* the original's painted-dusk palette: deep plum panels, antique gold and rose accents */
+  :root { --ink:#15111F; --panel:#221B33; --line:#5A4A6E; --text:#F4EADB; --soft:#CBBFB2; --gold:#D8AA55; --petal:#C8607A; --mint:#7EC2B0; --hp:#C8485A;
+    --title:"Cinzel Decorative","Cinzel",Georgia,serif; --label:"Cinzel",Georgia,serif; --ui:"Spectral",Georgia,serif; color-scheme: dark; }
+  html, body { height:100%; margin:0; overflow:hidden; background:var(--ink); color:var(--text); font-family:var(--ui); -webkit-user-select:none; user-select:none; touch-action:none; }
+  [hidden] { display:none !important; }
+  #cv { position:absolute; display:block; background:#000; }
+  #hud { position:absolute; pointer-events:none; }
+  #hud .l { position:absolute; left:2%; top:3%; display:grid; gap:.012em; }
+  #hud .who { font:700 1.1em/1 var(--label); letter-spacing:.06em; text-shadow:0 2px 0 rgba(0,0,0,.5); }
+  .bar { width:19em; height:.95em; border-radius:.5em; background:rgba(12,8,10,.75); border:1.5px solid #C9A050; overflow:hidden; }
+  .bar i { display:block; height:100%; width:100%; background:linear-gradient(#E07A86,var(--hp)); transition:width .12s; }
+  .wname { font:700 .95em var(--label); color:var(--gold); text-shadow:0 2px 0 rgba(0,0,0,.5); }
+  #hud .r { position:absolute; right:2%; top:3%; display:flex; gap:1em; align-items:center; font:700 1.4em var(--ui); text-shadow:0 2px 0 rgba(0,0,0,.5); pointer-events:auto; }
+  #hud .s { color:var(--mint); } #hud .g { color:var(--petal); }
+  .pbtn { width:2.4em; height:2.4em; font:700 1.1em var(--label); color:#EBCB7C; background:rgba(30,22,16,.85); border:1.5px solid #B0812D; border-radius:.4em; cursor:pointer; }
+  #bossbar { position:absolute; bottom:3%; left:50%; transform:translateX(-50%); width:36%; display:grid; gap:.2em; justify-items:center; }
+  #bossbar span { font:700 1.5em var(--label); text-shadow:0 2px 0 rgba(0,0,0,.6), 0 0 12px rgba(255,111,181,.8); white-space:nowrap; }
+  #bossbar .bar { width:100%; height:1.4em; border-color:var(--gold); position:relative; }
+  #bossbar .bar::before, #bossbar .bar::after { content:""; position:absolute; top:0; bottom:0; width:2px; background:rgba(21,17,31,.85); z-index:1; }
+  #bossbar .bar::before { left:34%; } #bossbar .bar::after { left:67%; }
+  #bossbar i { background:linear-gradient(#E08AA0,var(--petal)); }
+  #combo { position:absolute; right:3%; top:26%; text-align:right; opacity:0; transition:opacity .25s; }
+  #combo.on { opacity:1; }
+  #combo b { display:block; font:700 3.6em/1 var(--label); color:var(--gold); text-shadow:0 2px 0 #3A2440, 0 0 14px rgba(216,170,85,.5); }
+  #combo span { font:700 1.2em var(--label); letter-spacing:.14em; text-shadow:0 2px 0 rgba(0,0,0,.6); }
+  #banner { position:absolute; left:0; right:0; top:26%; text-align:center; opacity:0; transition:opacity .3s; }
+  #banner.on { opacity:1; }
+  #banner .t { font:700 4.6em var(--title); text-shadow:0 2px 0 rgba(0,0,0,.5), 0 0 24px rgba(216,170,85,.55); }
+  #banner .s { font:700 1.2em var(--label); letter-spacing:.2em; color:var(--gold); text-shadow:0 2px 0 rgba(0,0,0,.5); margin-top:.4em; }
+  #go { position:absolute; right:16%; top:44%; font:700 2.4em var(--label); color:var(--gold); text-shadow:0 2px 0 #3A2440; animation:blink .7s steps(2) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  .ov { position:fixed; inset:0; display:grid; place-items:center; background:rgba(15,10,22,.86); z-index:5; text-align:center; }
+  .card { max-width:min(560px,92vw); padding:22px 26px; background:var(--panel); border:1.5px solid var(--line); border-radius:10px; }
+  h1 { font:700 clamp(26px,6vw,44px) var(--title); margin:.1em 0 .1em; text-shadow:0 0 24px rgba(216,170,85,.5); }
+  h2 { font:700 clamp(20px,4vw,30px) var(--title); margin:.2em 0 .4em; }
+  .sub { font:700 12px var(--label); letter-spacing:.2em; color:var(--gold); margin-bottom:14px; }
+  .keys { font-size:14px; line-height:1.9; color:var(--soft); text-align:left; display:inline-block; }
+  kbd { font:700 11px var(--label); padding:1px 6px; border:1px solid rgba(216,170,85,.6); border-bottom-width:2px; border-radius:4px; background:rgba(255,255,255,.06); color:var(--text); }
+  #artStatus { font-size:12px; color:var(--soft); margin:14px 0; line-height:1.6; }
+  button.big { font:700 15px var(--label); letter-spacing:.1em; padding:10px 28px; color:#1b1408; background:linear-gradient(#EBCB7C,#B0812D); border:0; border-radius:6px; cursor:pointer; }
+  button.big:disabled { opacity:.4; }
+  a.lnk { color:var(--gold); font-size:12px; margin-left:14px; }
+  /* touch controls: a stick on the left, four buttons on the right (shown on touch screens only) */
+  #controls { position:fixed; inset:auto 0 0 0; height:46vh; pointer-events:none; display:none; }
+  @media (pointer:coarse) { #controls { display:block; } }
+  #joy { position:absolute; left:4vw; bottom:5vh; width:110px; height:110px; border-radius:50%; border:2px solid rgba(216,170,85,.5); background:rgba(20,14,28,.4); pointer-events:auto; touch-action:none; }
+  #knob { position:absolute; left:34px; top:34px; width:42px; height:42px; border-radius:50%; background:rgba(216,170,85,.55); }
+  #controls [data-b] { position:absolute; width:62px; height:62px; border-radius:50%; border:2px solid rgba(216,170,85,.6); background:rgba(20,14,28,.5); color:var(--gold); font:700 11px var(--label); pointer-events:auto; touch-action:none; }
+  [data-b=light] { right:96px; bottom:34px; } [data-b=heavy] { right:22px; bottom:70px; } [data-b=jump] { right:96px; bottom:108px; } [data-b=dodge] { right:170px; bottom:64px; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">
+  <div class="l"><div class="who">CORWIN</div><div class="bar"><i id="hp"></i></div><div class="wname">RAPIER</div></div>
+  <div class="r"><span class="s">&#9670; <span id="shards">0</span></span><span class="g">&#10022; <span id="sigils">0</span></span><button class="pbtn" id="pauseBtn" type="button" aria-label="Pause">II</button></div>
+  <div id="bossbar" hidden><span id="bossname"></span><div class="bar"><i id="bosshp"></i></div></div>
+  <div id="combo"><b id="comboN">0</b><span>HITS</span></div>
+  <div id="go" hidden>GO &#9654;</div>
+  <div id="banner"><div class="t" id="bt"></div><div class="s" id="bs"></div></div>
+</div>
+<div id="controls"><div id="joy"><div id="knob"></div></div><button data-b="light">ATK</button><button data-b="heavy">HVY</button><button data-b="jump">JUMP</button><button data-b="dodge">DODGE</button></div>
+
+<div class="ov" id="title"><div class="card">
+  <h1>Shadow Road 2</h1><div class="sub">BLOOMWILD VALE &middot; THE FIRST SHADOW</div>
+  <div class="keys">
+    <kbd>&larr;&uarr;&darr;&rarr;</kbd> / <kbd>WASD</kbd> move &nbsp; double-tap or <kbd>Shift</kbd> run<br>
+    <kbd>J</kbd> Attack &nbsp; <kbd>K</kbd> Heavy &nbsp; <kbd>Space</kbd> Jump &nbsp; <kbd>L</kbd> Dodge<br>
+    hold <kbd>J</kbd> launcher &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>P</kbd> pause &nbsp; <kbd>F1</kbd> hitboxes
+  </div>
+  <div id="artStatus">loading art&hellip;</div>
+  <button class="big" id="startBtn" disabled>BEGIN</button><a class="lnk" href="keyframes.html">art checklist</a>
+</div></div>
+<div class="ov" id="over" hidden><div class="card"><h2>The road goes on without you</h2><button class="big" id="retryBtn">TRY AGAIN</button></div></div>
+<div class="ov" id="win" hidden><div class="card"><h2>Old Mossback is down</h2><div class="sub">THE FIRST SHADOW IS LIFTED</div><div id="winTxt" style="margin-bottom:14px"></div><button class="big" id="againBtn">WALK IT AGAIN</button></div></div>
+<div class="ov" id="pause" hidden><div class="card"><h2>Paused</h2><button class="big" id="resumeBtn">RESUME</button></div></div>
+
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

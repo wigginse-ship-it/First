@@ -1,0 +1,41 @@
+# Shadow Road 2
+
+A second Shadow Road where **every fighter is drawn from sprite frames** instead of code. One level for now
+(Bloomwild Vale: the road in, the Thornwood Hollow, and Old Mossback's grove). Combat, names, numbers and the flow of
+a level are carried over from `../shadow-road`; only the art pipeline is new.
+
+**Nothing in this folder paints a character, enemy, boss or world.** Art comes from you. A fighter whose art has not
+arrived is a labelled grey box (its hitbox plus the name of the animation it would be playing), so the whole level
+stays playable while art fills in.
+
+Open `index.html` from any static host. `keyframes.html` is the art checklist. `?debug=1` (or **F1**) shows hitboxes
+and the clip/frame playing; `?zone=1` / `?zone=2` starts in the Hollow / the boss's grove.
+
+## Adding art
+
+1. Put the sheet in `art/sheets/`.
+2. Add its row rectangles to `ROWS` in `tools/slice_sheet.py` (clip name, rectangle, frame count; optional x cuts for
+   rows where swooshes or dust bridge two frames) and run
+   `python3 -I tools/slice_sheet.py art/sheets/<sheet> <id>`. It writes `art/atlas/<id>.png/.json/.js` and
+   `art/debug/<id>_cuts.png` (every cut drawn on the sheet, to check). It only cuts: the paper colour becomes
+   transparent, nothing is drawn or repainted.
+3. Fill in that entry's `clips` in `js/art.js`: `src` (the atlas clip), `fps`/`loop` for free-running clips,
+   `active: [first, last]` for the frames of an attack that actually hit.
+
+Single frames can be dropped in the same way: a one-row sheet per clip works fine.
+
+## How animation drives the game
+
+- Free-running clips (idle, walk, run) play at their `fps`.
+- A blow's frames are stretched over its wind-up, its live window and its recovery: the clip's `active` frames play
+  exactly while the move can hit (`h` in `js/data.js`). Change the frames and the feel follows; change `h` and the
+  frames follow. Any number of frames works.
+- Jump picks frames by phase (takeoff, rising, falling, landing); hurt flickers its frames, `down` holds one, `ko`
+  plays across the fall.
+- Feet sit on each frame's pivot (bottom centre of the lowest pixels, editable per frame in the atlas JSON).
+
+## Not built yet
+
+Effects (slashes, dust, blood: hooks exist, `fxs` in `js/game.js`), backgrounds (`BG.layers`), music, the Rapier's
+held-Heavy charges, parry and learned moves, the zone passages and the Pearl's glide view. Say the word and I'll take
+them in whatever order the art arrives.

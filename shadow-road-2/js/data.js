@@ -1,0 +1,92 @@
+'use strict';
+// ---------- Shadow Road 2: level 1 data ----------
+// Names, numbers and flow are carried over from the original Shadow Road (../shadow-road/data.js, zones.js) so the
+// fights feel the same. What changes is the art: nothing here draws anything. Every fighter is a sprite entity (art.js).
+
+const VW = 640, VH = 360, FLOOR_TOP = 238, FLOOR_BOT = 346;
+const GRAV = 1000, SPX = 112, SPY = 72, RUN = 240, JUMP = 360, W_SPEED = 1.24; // (the rapier's pace)
+const P_ = Math.PI, TAU = Math.PI * 2;
+const MAX_HP = 100;
+
+// ---------- the rapier (Corwin's blade) ----------
+// Same combo tree and numbers as the original rapier. Keys: L = Attack, H = Heavy, X = hold Attack, A/AA/AAA = in the
+// air, D = Attack off the run, DX = Heavy off the run, R = Attack out of a dodge.
+// Left out of level 1 for now (they come with the weapon's levels): the held-Heavy charges, parry and riposte,
+// Advancing Cuts, Blade Dance, Falling Star, Shadow Flèche, Hellride, The Pattern Walked.
+//   h: [from, to] = the active window as a fraction of dur; x1 = reach; dmg; kb = knockback; launch = lift;
+//   lunge/hop = the body's own motion; multi = re-hit interval; around = hits both sides; power 0-2 = blow weight.
+//   clip: which of Corwin's animations plays (art.js says what each clip is, and which frames are the blow).
+const RAPIER = {
+  name: 'Rapier', reach: 44,
+  tree: {
+    L:    { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, clip: 'attack_light' },
+    LL:   { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, clip: 'attack_light' },
+    LLL:  { name: 'Flèche', dur: .34, h: [.3, .62], x1: 88, dmg: 10, kb: 165, lunge: 224, power: 1, clip: 'attack_light' },
+    LLLL: { name: 'Flourish', dur: .5, h: [.18, .82], x1: 66, dmg: 5, kb: 128, around: 1, multi: .1, lunge: 42, power: 1, clip: 'attack_light' },
+    H:    { name: 'Lunge', dur: .42, h: [.36, .62], x1: 100, dmg: 13, kb: 195, lunge: 301, power: 1, wall: 1, clip: 'attack_heavy' },
+    HH:   { name: 'Balestra', dur: .5, h: [.42, .66], x1: 96, dmg: 14, kb: 225, hop: 170, lunge: 182, power: 2, clip: 'attack_heavy' },
+    HHH:  { name: 'Starfall Flurry', dur: .72, h: [.14, .82], x1: 88, dmg: 4, kb: 60, multi: .055, lunge: 63, power: 1, flurry: 1, clip: 'attack_heavy' },
+    LH:   { name: 'Crescent Flick', dur: .42, h: [.25, .55], x1: 68, dmg: 10, kb: 45, launch: 430, hop: 120, power: 1, clip: 'attack_heavy' },
+    HL:   { name: 'Moulinet', dur: .56, h: [.14, .86], x1: 68, dmg: 4, kb: 68, around: 1, multi: .07, power: 1, clip: 'attack_light' },
+    LLH:  { name: 'Thousand Needles', dur: .6, h: [.12, .82], x1: 80, dmg: 3, kb: 30, multi: .045, lunge: 49, power: 1, flurry: 1, clip: 'attack_light' },
+    X:    { name: 'Rising Moon', dur: .5, h: [.34, .58], x1: 66, dmg: 9, kb: 30, launch: 580, hop: 0, launcher: 1, power: 1, clip: 'attack_heavy' },
+    A:    { dur: .26, h: [.2, .6],  x1: 62,  dmg: 6,  kb: 45,  noStun: 1, clip: 'attack_light' },
+    AA:   { dur: .28, h: [.2, .6],  x1: 70,  dmg: 7,  kb: 68,  noStun: 1, clip: 'attack_light' },
+    AAA:  { dur: .4,  h: [.2, .65], x1: 64,  dmg: 10, kb: 90,  spike: 1, power: 1, clip: 'attack_light' },
+    JH:   { name: 'Falling Petal', dur: .52, h: [.18, .8], x1: 68, dmg: 4, kb: 80, around: 1, multi: .07, power: 1, clip: 'attack_heavy' },
+    DA:   { name: 'Flying Flèche', dur: .44, h: [.22, .62], x1: 98, dmg: 12, kb: 260, fly: 1, power: 1, wall: 1, clip: 'attack_light' },
+    D:    { name: 'Backspin Flèche', dur: .55, h: [.42, .76], x1: 90, dmg: 11, kb: 285, lunge: 364, power: 1, wall: 1, clip: 'attack_light' },
+    DX:   { name: 'Rushing Cut', dur: .5, h: [.32, .6], x1: 90, dmg: 16, kb: 300, lunge: 430, power: 2, clip: 'attack_heavy' },
+    R:    { name: 'Low Lunge', dur: .32, h: [.22, .6], x1: 78, dmg: 13, kb: 200, lunge: 420, power: 1, clip: 'attack_light' },
+  },
+};
+for (const k in RAPIER.tree) RAPIER.tree[k].key = k;
+
+// ---------- level 1: Bloomwild Vale · THE FIRST SHADOW ----------
+// Three places, as in the original: the road in, the Thornwood Hollow (the spores shrink whatever they touch), and the
+// Sunken Grove where Old Mossback waits. Waves are indexes into LEVEL1.waves.
+const LEVEL1 = {
+  name: 'Bloomwild Vale', sub: 'THE FIRST SHADOW',
+  waves: [['bandit', 'boar', 'lantern'],
+          ['archer', 'slime', 'sentinel', 'bandit', 'wisp', 'lantern'],
+          ['golem', 'bandit', 'sentinel', 'archer', 'slime', 'lantern']],
+  zones: [
+    { id: 'bloom',     len: 2200, waves: [0, 1], pods: [880, 1650] },
+    { id: 'bloom2',    len: 1700, waves: [2], pods: [1180], mech: 'spores', title: 'The Thornwood Hollow', sub: 'THE SPORES SHRINK WHATEVER THEY TOUCH' },
+    { id: 'bloomBoss', len: 1000, waves: [], boss: 'mossback', title: 'The Sunken Grove', sub: 'SOMETHING VAST STIRS IN THE WATER' },
+  ],
+  shrooms: [560, 800, 1040, 1300, 1520], // the Hollow's toadstools
+};
+// the next wave starts once he has walked far enough on (the original's waveAt)
+const waveAt = (zone, i) => 520 + i * ((zone.len - 1300) / Math.max(1, zone.waves.length));
+
+// ---------- the foes of level 1 (stats as in the original) ----------
+// move: ground | hop | fly. plans: what it does when it attacks. wind = wind-up (s), cd = rest between attacks (s).
+// hw/hh = half-width and height of its body in world units (hitboxes only: its look comes from its sprites).
+const EDEF = {
+  bandit:   { name: 'Briar Bandit',   move: 'ground', hp: 40,  spd: 76, hw: 12, hh: 62, dmg: 9,  plans: ['swing', 'pounce'], wind: .45, cd: [1.0, 1.9], reach: 42, weight: 1,    shards: [4, 7] },
+  archer:   { name: 'Thorn Archer',   move: 'ground', hp: 30,  spd: 62, hw: 12, hh: 62, dmg: 9,  plans: ['shoot'],           wind: .7,  cd: [1.5, 2.5], ranged: 1, weight: 1, shards: [4, 7] },
+  boar:     { name: 'Thornboar',      move: 'ground', hp: 46,  spd: 70, hw: 20, hh: 26, dmg: 10, plans: ['charge', 'bite'],  wind: .6,  cd: [1.4, 2.4], reach: 34, weight: 1,    shards: [4, 7] },
+  slime:    { name: 'Jellybloom',     move: 'hop',    hp: 34,  spd: 60, hw: 14, hh: 22, dmg: 8,  plans: ['pounce'],          wind: .45, cd: [1.2, 2.2], reach: 70, weight: 1.15, shards: [3, 6] },
+  sentinel: { name: 'Moss Sentinel',  move: 'ground', hp: 60,  spd: 54, hw: 14, hh: 60, dmg: 11, plans: ['swing'],           wind: .5,  cd: [1.1, 2.0], reach: 46, weight: .9,   shards: [5, 8] },
+  lantern:  { name: 'Lantern Drone',  move: 'fly',    hp: 24,  spd: 70, hw: 14, hh: 18, dmg: 8,  plans: ['shoot'],           wind: .65, cd: [1.5, 2.5], ranged: 1, hover: 50, weight: 1.2, shards: [4, 7] },
+  wisp:     { name: 'Pollen Pixie',   move: 'fly',    hp: 24,  spd: 64, hw: 12, hh: 22, dmg: 8,  plans: ['shoot'],           wind: .7,  cd: [1.6, 2.6], ranged: 1, hover: 46, weight: 1.2, shards: [4, 7] },
+  golem:    { name: 'Mossling Golem', move: 'ground', hp: 130, spd: 36, hw: 24, hh: 58, dmg: 17, plans: ['swing', 'slam'],   wind: .75, cd: [1.6, 2.6], reach: 50, weight: .55, poise: 3, shards: [10, 14], sigil: .45 },
+  mossback: { name: 'Old Mossback',   title: 'THE WALKING GROVE', boss: 1, move: 'ground', hp: 680, spd: 46, hw: 60, hh: 96, dmg: 16, reach: 84, wind: .7, cd: [.9, 1.7],
+              ease: { wind: 1.15, hurt: .8 }, weight: .3, poise: 9,
+              p1: ['bite', 'sweep', 'roll'], p2: ['bite', 'sweep', 'roll', 'erupt'], p3: ['bite', 'sweep', 'roll', 'erupt', 'submerge'] },
+};
+
+// what each attack plan does: wind-up multiplier, how long the blow is live, its motion, and its reach/damage
+const PLANS = {
+  swing:    { wind: 1,   live: .18, lunge: 60,  reachMul: 1,   dmgMul: 1 },
+  bite:     { wind: .9,  live: .16, lunge: 90,  reachMul: 1,   dmgMul: 1 },
+  pounce:   { wind: 1,   live: .45, lunge: 240, hop: 260, reachMul: 1, dmgMul: 1 },
+  charge:   { wind: 1.2, live: .7,  lunge: 330, reachMul: .8,  dmgMul: 1.1, run: 1 },
+  slam:     { wind: 1.4, live: .2,  lunge: 0,   reachMul: 1.1, dmgMul: 1.4, shock: 84 },
+  shoot:    { wind: 1,   live: 0,   lunge: 0,   proj: 1 },
+  sweep:    { wind: 1.1, live: .3,  lunge: 40,  reachMul: 1.3, dmgMul: 1, around: 1 },
+  roll:     { wind: 1.3, live: .9,  lunge: 300, reachMul: .9,  dmgMul: 1.2, run: 1 },
+  erupt:    { wind: 1.6, live: .25, lunge: 0,   dmgMul: 1.3, burstAtPlayer: 70 },
+  submerge: { wind: .5,  live: .25, lunge: 0,   dmgMul: 1.5, burstAtPlayer: 80, hide: 1 },
+};
