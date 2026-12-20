@@ -62,3 +62,10 @@ Single frames can be dropped in the same way: a one-row sheet per clip works fin
 Effects (slashes, dust, blood: hooks exist, `fxs` in `js/game.js`), backgrounds (`BG.layers`), music, the Rapier's
 held-Heavy charges, parry and learned moves, the zone passages and the Pearl's glide view. Say the word and I'll take
 them in whatever order the art arrives.
+
+
+## Update: idle/walk kit, sword streak, SR1 chain rule, ChatGPT prompts
+- `idle.png`/`idle-unarmed.png` (16 frames, 180 ms) and `walk-sword.png`/`walk.png` (8 frames, 90 ms) are imported by `tools/import_corwin_kit.py`. The sword is drawn while a foe is about and for 3.5 s after a fight; otherwise he idles and walks sheathed (same stride clock, so toggling never restarts the walk).
+- `js/fx.js` (supplied) draws the sword streak over `attack_light` / `attack_heavy`, in the sprite's own pixel space, keyed to the move's elapsed time (it stands still in hit stop). Shown in F2 too.
+- Combo chaining follows SR1: from 30% of a move the next Attack/Heavy press is remembered and fires when the move ends; earlier presses are ignored; a dodge after 40% cancels the recovery.
+- `ART_PROMPTS_CHATGPT.md`: prompts for the missing unarmed, dodge-attack, air-attack and dash-attack sheets, written for ChatGPT's image generator.

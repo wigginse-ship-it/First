@@ -431,14 +431,14 @@
     ],
     "timings": [
       [
-        65,
-        48,
-        36,
-        32,
-        30,
-        77,
-        54,
-        68
+        35,
+        52,
+        56,
+        44,
+        76,
+        52,
+        64,
+        64
       ],
       [
         90,
@@ -461,5 +461,39 @@
         6
       ]
     ]
+  },
+  "idle": {
+    "file": "idle.png",
+    "cols": 4,
+    "cell": [
+      480,
+      288
+    ],
+    "pivot": [
+      240,
+      267
+    ],
+    "ms": 180,
+    "count": 16,
+    "loop": true,
+    "unarmed": "idle-unarmed.png",
+    "rows": 4
+  },
+  "effects": "fx.js",
+  "walk": {
+    "unarmed": "walk.png",
+    "armed": "walk-sword.png",
+    "cols": 4,
+    "count": 8,
+    "cell": [
+      640,
+      512
+    ],
+    "pivot": [
+      320,
+      466
+    ],
+    "ms": 90,
+    "loop": true
   }
 }

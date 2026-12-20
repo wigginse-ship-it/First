@@ -97,7 +97,7 @@ let hitstop = 0, shake = 0, comboN = 0, comboT = 0, fade = 0, fadeDir = 0, nextZ
 
 function newPlayer() {
   return { x: 80, y: 300, z: 0, vx: 0, vz: 0, facing: 1, state: 'free', t: 0, hp: MAX_HP, inv: 0, seq: '', seqT: 0, move: null, hits: null, q: null, animT: 0, flash: 0,
-    shrink: 1, shrinkT: 0, airN: 0, landT: 0, running: false, holdL: 0, holdUsed: false, hurtN: 0, knocked: false };
+    shrink: 1, shrinkT: 0, airN: 0, landT: 0, running: false, armT: 0, armed: false, holdL: 0, holdUsed: false, hurtN: 0, knocked: false };
 }
 const hwOf = (e) => e.hw * (e.shrink || 1), hhOf = (e) => e.hh * (e.shrink || 1);
 
@@ -116,7 +116,7 @@ function pickMove(key) {
 function begin(m) {
   if (!m) return;
   const air = P.z > 3;
-  P.state = 'atk'; P.move = m; P.t = 0; P.hits = new Map(); P.seq = air ? '' : m.key; P.seqT = 0;
+  P.state = 'atk'; P.move = m; P.t = 0; P.q = null; P.hits = new Map(); P.seq = air ? '' : m.key; P.seqT = 0;
   if (Math.abs(input.mx) > .3) P.facing = sgn(input.mx);
   P.vx = (m.lunge || 0) * P.facing * (P.shrink < 1 ? P.shrink : 1);
   if (m.hop) P.vz = m.hop; else if (air) P.vz = Math.max(P.vz, m.fly ? 70 : 110);
@@ -130,6 +130,8 @@ function startDodge() {
   P.state = 'dodge'; P.t = .28; P.seq = ''; P.dvx = dx * 330; P.dvy = dy * 150; if (Math.abs(dx) > 0) P.facing = sgn(dx); P.inv = Math.max(P.inv, .3); P.running = false;
 }
 function updatePlayer(dt) {
+  // the sword is drawn while a foe is about (or one is coming) and for a few seconds after a fight; otherwise he walks sheathed
+  P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.length || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.armT > 0;
   P.animT += dt; P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
   if (P.seqT > 0) { P.seqT -= dt; if (P.seqT <= 0) P.seq = ''; }
@@ -159,8 +161,13 @@ function updatePlayer(dt) {
       if (m.stepV && k >= m.h[0] && k <= m.h[1]) P.x += P.facing * m.stepV * dt;                 // a small step into the light thrust, spread over its extension
       if (m.launcher && k >= m.h[0] && P.z <= 0) P.vz = Math.max(P.vz, m.launchVz || 330);       // the Rising Moon lifts him (the art lifts him a little too, so less here)
       const air = P.z > 3 || P.vz > 0;
+      // SR1's chain rule: from 30% of a move on, the next Attack / Heavy press is remembered and runs the moment the move ends;
+      // an earlier press is ignored; a dodge pressed after 40% cancels the recovery
+      if (k <= .3 && buf && (buf.b === 'light' || buf.b === 'heavy')) buf = null;            // (too early: ignored, as in SR1)
+      if (k > .3 && !P.q) P.q = want('light') ? 'light' : want('heavy') ? 'heavy' : null;
+      if (k > .4 && !air && want('dodge')) { P.q = null; startDodge(); break; }
       if (P.t >= m.dur) {
-        const q = want('light') ? 'light' : want('heavy') ? 'heavy' : null; P.state = 'free'; P.move = null;
+        const q = P.q || (want('light') ? 'light' : want('heavy') ? 'heavy' : null); P.q = null; P.state = 'free'; P.move = null;
         if (!air) P.seqT = .38;
         if (q && (!air || P.airN < 4)) { if (q === 'light' && air && P.airN >= 3) break; begin(pickMove(q)); }
       }
@@ -498,9 +505,10 @@ function playerClip() {
     default:
       if (P.z > 0 || P.vz > 0) return ['jump', clamp(2 + Math.floor((JUMP - P.vz) / (2 * JUMP) * 5), 2, 6)];       // rise, apex, fall
       if (P.landT > 0) return ['jump', 7];
-      if (P.running && (input.mx || input.my)) return ['run', Sprites.frameAt('corwin', 'run', P.animT)];
-      if (input.mx || input.my) return ['walk', Sprites.frameAt('corwin', 'walk', P.animT)];
-      return ['idle', Sprites.frameAt('corwin', 'idle', P.animT)];
+      { const sfx = P.armed ? '' : '_sheathed';     // same animT either way, so the stride carries on when he draws or sheathes
+        if (P.running && (input.mx || input.my)) return ['run' + sfx, Sprites.frameAt('corwin', 'run' + sfx, P.animT)];
+        if (input.mx || input.my) return ['walk' + sfx, Sprites.frameAt('corwin', 'walk' + sfx, P.animT)];
+        return ['idle' + sfx, Sprites.frameAt('corwin', 'idle' + sfx, P.animT)]; }
   }
 }
 function enemyClip(e) {
@@ -514,6 +522,10 @@ function drawPlayer(sx, sy) {
   const blink = P.inv > 0 && P.state !== 'dead' && Math.floor(clock * 20) % 2 === 0;
   const ok = Sprites.draw(g, 'corwin', clip, fi, sx, sy - P.z, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1 });
   if (!ok) Sprites.greybox(g, sx, sy - P.z, 12 * P.shrink, 62 * P.shrink, 'Corwin', clip, '#E8D8A8');
+  // the supplied sword streak (js/fx.js) rides on the two ground sword clips, in the sprite's own pixel space; it keys off the move's elapsed time, which stands still in hit stop
+  if (ok && P.state === 'atk' && typeof swordFX === 'function' && (clip === 'attack_light' || clip === 'attack_heavy')) {
+    g.save(); g.translate(sx, sy - P.z); g.scale((P.facing < 0 ? -1 : 1) * ART.corwin.scale * P.shrink, ART.corwin.scale * P.shrink); swordFX(g, clip === 'attack_light' ? 'light' : 'heavy', P.t * 1000); g.restore();
+  }
   if (debug) { g.fillStyle = '#FFE08A'; g.font = '8px monospace'; g.textAlign = 'center'; g.fillText(`${clip}#${fi}`, sx, sy - P.z - 80); if (P.state === 'atk' && P.t / P.move.dur >= P.move.h[0] && P.t / P.move.dur <= P.move.h[1]) { g.strokeStyle = '#ff4466'; const x0 = P.move.around ? sx - P.move.x1 : sx; g.strokeRect(P.move.around ? x0 : (P.facing > 0 ? sx : sx - P.move.x1), sy - P.z - 40, P.move.around ? P.move.x1 * 2 : P.move.x1, 40); } }
 }
 function drawEnemy(e, sx, sy) {
@@ -599,6 +611,7 @@ function devDraw() {
   list.forEach((name, k) => { const bound = bindingsOf(name).length > 0; g.fillStyle = k === dev.i ? '#fff' : bound ? '#CBBFB2' : '#E0707F'; g.font = (k === dev.i ? '700 ' : '') + '10px sans-serif'; g.fillText((k < 9 ? (k + 1) + ' ' : '  ') + name + (bound ? '' : '  (unbound)'), 12, 34 + k * 14.5); });
   if (dev.grid) { g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(190, fy + .5); g.lineTo(VW - 10, fy + .5); g.moveTo(cx + .5, 40); g.lineTo(cx + .5, fy + 20); g.stroke(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillText('feet / pivot', 196, fy + 12); }
   const SC = 1.7; Sprites.draw(g, 'corwin', c, dev.f, cx, fy, { flip: dev.flip, scale: SC });
+  if ((c === 'attack_light' || c === 'attack_heavy') && typeof swordFX === 'function') { g.save(); g.translate(cx, fy); g.scale((dev.flip ? -1 : 1) * ART.corwin.scale * SC, ART.corwin.scale * SC); swordFX(g, c === 'attack_light' ? 'light' : 'heavy', dev.t); g.restore(); }
   // a 89-unit marker: his standing height, to judge a clip's scale by
   g.strokeStyle = 'rgba(216,170,85,.5)'; g.beginPath(); g.moveTo(cx + 150, fy); g.lineTo(cx + 150, fy - 89 * SC); g.stroke(); g.fillStyle = '#D8AA55'; g.fillText('standing', cx + 154, fy - 89 * SC + 8);
   g.fillStyle = '#F4EADB'; g.font = '700 11px sans-serif'; g.fillText(`${c}   frame ${dev.f + 1}/${n}   ${ms[dev.f]} ms   (${ms.reduce((a, b) => a + b, 0)} ms in all)`, 190, 20);

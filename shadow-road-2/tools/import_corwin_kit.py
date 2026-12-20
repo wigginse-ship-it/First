@@ -4,6 +4,8 @@
     python3 -I tools/import_corwin_kit.py
 
 light.png / heavy.png   4x2 cells of 480x288, pivot (240,267): written as art/grid/corwin/sword_light.webp and sword_heavy.webp
+idle.png / idle-unarmed.png   16 frames, 4x4 cells of 480x288, pivot (240,267): art/grid/corwin/idle_drawn.webp / idle_sheathed.webp (full size)
+walk-sword.png / walk.png     8 frames, 4x2 cells of 640x512, pivot (320,466): halved to 320x256 cells (pivot 160,233) as walk_drawn.webp / walk_sheathed.webp
 Corwin-alpha.png        the twelve extra moves, each frame a rectangle from Corwin.json (pivot local to the rectangle): cut out and
                         packed into art/grid/corwin/extra.webp
 art/grid/corwin/kit.js  every number the engine needs from Corwin.json (per-frame timings, rectangles, pivots, active frames),
@@ -25,6 +27,16 @@ for i, name in enumerate(['light', 'heavy']):
     a = np.asarray(im)[:, :, 3]; cw, ch = rep['cell']
     feet = [int(np.where((a[(k // 4) * ch:(k // 4 + 1) * ch, (k % 4) * cw:(k % 4 + 1) * cw] > 40).any(1))[0].max()) for k in range(8)]
     print(f'sword_{name}: feet rows {feet} (pivot y {rep["pivot"][1]})  timings {rep["timings"][i]}')
+
+# idle (armed / sheathed) and walk (sword drawn / sheathed): same scale as the sword attacks (idle) or half of it (walk, drawn twice as large)
+for src_name, dst, cells, cell, half in [('idle', 'idle_drawn', 16, J['idle']['cell'], False), ('idle-unarmed', 'idle_sheathed', 16, J['idle']['cell'], False),
+                                         ('walk-sword', 'walk_drawn', 8, J['walk']['cell'], True), ('walk', 'walk_sheathed', 8, J['walk']['cell'], True)]:
+    im = Image.open(f'{src}/{src_name}.png').convert('RGBA'); a = np.asarray(im)[:, :, 3]; cw, ch = cell; cols = 4
+    feet = [int(np.where((a[(k // cols) * ch:(k // cols + 1) * ch, (k % cols) * cw:(k % cols + 1) * cw] > 40).any(1))[0].max()) for k in range(cells)]
+    piv = (J['idle'] if 'idle' in src_name else J['walk'])['pivot'][1]
+    if half: im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+    im.save(f'{out}/{dst}.webp', quality=90, method=6)
+    print(f'{dst}: feet rows {feet} (pivot y {piv}){" - halved" if half else ""}')
 
 slug = {'air attack light': 'air_light', 'air attack combo finish': 'air_finish', 'diving thrust': 'dive', 'get up': 'getup', 'guard': 'guard', 'parry': 'parry',
         'riposte': 'riposte', 'charge': 'charge', 'lunge': 'lunge', 'spin flourish': 'flourish', 'rising moon': 'rising_moon', 'victory / level-clear pose': 'victory'}
