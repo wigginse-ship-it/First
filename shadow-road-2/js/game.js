@@ -255,8 +255,8 @@ function playerDamage(dmg, fromX, big) {
   P.hp -= dmg; P.inv = .8; P.flash = .15; shake = Math.max(shake, big ? 7 : 4); hitstop = .07; sfx('hurt');
   floatText(P.x, P.y, 70, '-' + dmg, '#D0566A', 13);
   const dir = Math.sign(P.x - fromX) || -P.facing; P.vx = dir * (big ? 240 : 130); P.facing = -dir; P.seq = ''; P.move = null; comboN = 0; P.running = false;
-  if (P.hp <= 0) { P.hp = 0; P.state = 'dead'; P.vz = 220; P.t = 1.6; return; }
-  P.state = 'hurt'; P.knocked = !!big; P.t = big ? .45 : .3; if (big) P.vz = 220;
+  if (P.hp <= 0) { P.hp = 0; P.state = 'dead'; P.vz = 120; P.t = 1.6; return; }
+  P.state = 'hurt'; P.knocked = !!big; P.t = P.hurtT0 = big ? .45 : .3; if (big) P.vz = 220;
 }
 
 // ---------- enemies ----------
@@ -474,17 +474,19 @@ function drawBackdrop() {
   g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, FLOOR_TOP, VW, 1);
   for (const L of BG.layers) { const w = L.img.width * L.s, off = -((camX * L.speed) % w); for (let x = off; x < VW; x += w) g.drawImage(L.img, x, L.y, w, L.img.height * L.s); }
 }
+// which of Corwin's frames is showing: every state maps its own progress onto the 8 frames of its action
+const pf = (p, n) => clamp(Math.floor(clamp(p, 0, 1) * n), 0, n - 1);
 function playerClip() {
   const m = P.move;
   switch (P.state) {
     case 'atk': { const n = Sprites.count('corwin', m.clip); return [m.clip, Sprites.strikeFrame('corwin', m.clip, P.t / m.dur, m.h), n]; }
-    case 'dodge': return ['dodge', clamp(Math.floor((1 - P.t / .28) * 3), 0, 2)];
-    case 'hurt': return ['hurt', Math.floor(P.animT * 14) % 2];
-    case 'down': return ['down', 0];
-    case 'dead': return ['ko', P.t < 1.1 ? 1 : 0];
+    case 'dodge': return ['dodge', pf(1 - P.t / .28, 8)];
+    case 'hurt': return ['hurt', pf(1 - P.t / (P.hurtT0 || .3), 8)];
+    case 'down': { const e = .7 - P.t; return e < .25 ? ['down', 7] : ['getup', 7 - pf((e - .25) / .45, 5)]; } // lies a moment, then the fall played backwards
+    case 'dead': return ['ko', pf((1.6 - P.t) / .88, 8)];                                                          // holds the last frame
     default:
-      if (P.z > 0 || P.vz > 0) return ['jump', P.vz > 140 ? 1 : P.vz < -140 ? 2 : 1];
-      if (P.landT > 0) return ['jump', 3];
+      if (P.z > 0 || P.vz > 0) return ['jump', clamp(2 + Math.floor((JUMP - P.vz) / (2 * JUMP) * 5), 2, 6)];       // rise, apex, fall
+      if (P.landT > 0) return ['jump', 7];
       if (P.running && (input.mx || input.my)) return ['run', Sprites.frameAt('corwin', 'run', P.animT)];
       if (input.mx || input.my) return ['walk', Sprites.frameAt('corwin', 'walk', P.animT)];
       return ['idle', Sprites.frameAt('corwin', 'idle', P.animT)];

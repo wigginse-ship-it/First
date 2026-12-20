@@ -39,8 +39,8 @@
 <script src="js/art.js"></script>
 <script>
   function thumb(id, clip, i, hi) {
-    const fr = Sprites.frames(id, clip)[i], sc = Math.min(1, 84 / fr.h), c = document.createElement('canvas'); c.width = Math.ceil(fr.w * sc); c.height = Math.ceil(fr.h * sc);
-    c.getContext('2d').drawImage(Sprites.loaded[id].img, fr.x, fr.y, fr.w, fr.h, 0, 0, c.width, c.height);
+    const fr = Sprites.frames(id, clip)[i], sc = Math.min(1, 96 / fr.h), c = document.createElement('canvas'); c.width = Math.ceil(fr.w * sc); c.height = Math.ceil(fr.h * sc);
+    c.getContext('2d').drawImage(fr.img || Sprites.loaded[id].img, fr.x, fr.y, fr.w, fr.h, 0, 0, c.width, c.height);
     const d = document.createElement('div'); d.className = 'fr' + (hi ? ' act' : ''); d.append(c, '#' + i); return d;
   }
   Sprites.loadAll().then(() => {
@@ -48,7 +48,7 @@
     const el = document.getElementById('corwin');
     for (const clip of ART.corwin.need) {
       const def = ART.corwin.clips[clip], n = Sprites.count('corwin', clip), row = document.createElement('div'); row.className = 'clip';
-      row.innerHTML = `<b>${clip}<small>${n ? n + ' frames' : 'missing'}${def.active ? ' · blow on ' + def.active.join('–') : ''}</small></b>`;
+      row.innerHTML = `<b>${clip}<small>${n ? n + ' frames' : 'missing'}${def.standIn ? ' · stand-in' : ''}${def.active ? ' · blow on ' + def.active.join('–') : ''}</small></b>`;
       total++; if (n) have++;
       for (let i = 0; i < n; i++) row.append(thumb('corwin', clip, i, def.active && i >= def.active[0] && i <= def.active[1]));
       if (!n) row.insertAdjacentHTML('beforeend', '<div class="slot">?</div>');

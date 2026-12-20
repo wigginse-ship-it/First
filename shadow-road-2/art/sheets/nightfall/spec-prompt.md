@@ -1,0 +1,14 @@
+Build and test a fully playable side-view sword duel using the attached eight PNG sheets and atlas.json. Implement it in the existing project if present. Otherwise deliver a self-contained offline HTML Canvas game with embedded art, no network dependencies, and a restartable match. Nightfall.html is the playable reference. Preserve the original artwork.
+
+## Import and timing
+Preload and decode all eight transparent PNGs before play. Each is 2560 × 1024, four columns by two rows, eight frames in reading order. Use zero-based indices. Source rectangle is ((i % 4)*640, floor(i/4)*512, 640, 512). Draw relative to pivot (320,466) at the actor's world foot position, scaled by 0.5 at 1080 × 540. Mirror around that pivot for left facing. Keep transparent padding. The embedded reference game uses half-resolution WebP copies, so use the above dimensions for the PNGs only.
+
+Use a fixed simulation step with elapsed-time animation. Reset animation time only on state changes or a new hit. Read ms per frame, loop and active indices from atlas.json. Idle and walk loop. All other states play once. Hold KO on frame 7 until restart. Keep collision geometry independent of cape, sword and VFX. Use a stable torso hurtbox. Never move the actor based on image bounds.
+
+## Controls and gameplay
+A/D or left/right move at 245 units/s. Space jumps for 800 ms with 160 ms anticipation, 480 ms parabolic flight reaching 180 units, then landing recovery. Allow horizontal air control. Shift dashes 235 units during frames 2–5 with immunity throughout the 392 ms action. J thrusts for 14 damage at 165 reach. K cleaves for 26 at 153 reach. Lock facing during committed actions. Only frames 5 and 6 deal damage, once per target per swing. Test in front of the attacker and miss when the target's feet are more than 97 units above ground. Apply 58 ms hit stop and brief knockback. Hurt interrupts attacks. KO overrides all states. Buffer one action for up to 150 ms. Clear inputs on blur and restart. Include touch controls.
+
+Give each fighter 100 HP. Start the opponent on first input. Tint the rival crimson, have it approach at 115 units/s and telegraph heavy swings at close range with 1550 ms between attack starts. Show health, win/loss and R to restart. Clamp fighters inside the arena. Include a separate 1–8 animation inspector, Esc to return. Pause the duel during inspection.
+
+## Acceptance
+Run the game and verify both facing directions, looping gait, grounded feet, responsive movement, jump clearance, dash immunity, single damage per swing, misses outside range, interrupted attacks, both KO outcomes and restart. Check every frame for clipping or pose jitter. Fix issues and report launch instructions, tested controls and remaining limitations. Deliver the working game and source, not just a plan.

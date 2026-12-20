@@ -44,6 +44,16 @@ CONSISTENCY
 
 ---
 
+## Delivery format that works best
+
+Corwin's current set shows it: one transparent PNG per action, 2560 x 1024, four columns by two rows of 640 x 512 cells,
+eight frames in reading order, the same pivot (320, 466) at the feet in every cell, plus an `atlas.json` with `ms` per
+frame, `loop` and `active` strike frames per action. Ask for that whenever the generator or pipeline can produce it
+(small foes and effects can use smaller cells, but keep one cell size and pivot per character). The loose-sheet rules
+above are the fallback.
+
+---
+
 ## Part 2: assets (one block per request)
 
 ### A. Corwin: the missing animations

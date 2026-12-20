@@ -1,0 +1,58 @@
+{
+  "width": 640,
+  "height": 512,
+  "columns": 4,
+  "count": 8,
+  "pivot": [
+    320,
+    466
+  ],
+  "actions": {
+    "idle": {
+      "ms": 170,
+      "loop": true,
+      "active": []
+    },
+    "walk": {
+      "ms": 90,
+      "loop": true,
+      "active": []
+    },
+    "light": {
+      "ms": 55,
+      "loop": false,
+      "active": [
+        5,
+        6
+      ]
+    },
+    "heavy": {
+      "ms": 100,
+      "loop": false,
+      "active": [
+        5,
+        6
+      ]
+    },
+    "jump": {
+      "ms": 100,
+      "loop": false,
+      "active": []
+    },
+    "dash": {
+      "ms": 49,
+      "loop": false,
+      "active": []
+    },
+    "hurt": {
+      "ms": 65,
+      "loop": false,
+      "active": []
+    },
+    "ko": {
+      "ms": 110,
+      "loop": false,
+      "active": []
+    }
+  }
+}

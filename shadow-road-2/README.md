@@ -13,6 +13,18 @@ and the clip/frame playing; `?zone=1` / `?zone=2` starts in the Hollow / the bos
 
 ## Adding art
 
+**Preferred delivery (what Corwin's current set uses):** one transparent PNG per action, 4 columns x 2 rows of equal
+cells (8 frames, reading order), every cell sharing one pivot at the fighter's feet, plus an `atlas.json` with each
+action's `ms` per frame, `loop`, and `active` strike frames. Then:
+
+1. `python3 -I tools/import_grid.py art/sheets/<set> <id>` keeps your PNGs untouched, writes half-size WebP copies to
+   `art/grid/<id>/`, and prints where each frame's feet land so jitter shows up before it is played.
+2. Give the fighter a `grid` entry and `clips` in `js/art.js` (see `corwin`): `src` is the action file, `ms`/`loop`/`active`
+   come from its `atlas.json`.
+
+**Loose sheets** (frames drawn on a paper background in rows, like Corwin's first sheet, kept in `art/sheets/`) can still
+be cut with `tools/slice_sheet.py`:
+
 1. Put the sheet in `art/sheets/`.
 2. Add its row rectangles to `ROWS` in `tools/slice_sheet.py` (clip name, rectangle, frame count; optional x cuts for
    rows where swooshes or dust bridge two frames) and run
