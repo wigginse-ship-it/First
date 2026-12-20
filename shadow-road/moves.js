@@ -258,7 +258,7 @@ const MOVE_POSE = {
     } else if (k < h1) { const q = span(k, h0, h1), s = ease(q);
       pose.spin = TAU * s; pose.sink = lerp(7, 3, s); pose.lean = lerp(.22, .08, s); pose.legs = { f: 9, b: -8, fk: 6, bk: 5 + 3 * Math.sin(q * Math.PI) };
       pose.arm = lerp(.35, -.05, s); pose.elbow = .2; pose.ext = .9; pose.backArm = 1.6; pose.backElbow = 2.4;
-      pose.trail = 70; pose.trailFrom = .9; pose.trailCol = 'rgba(255,236,190,.95)'; pose.trailW = 7; pose.flow = 9;
+      pose.trail = 26; pose.trailFrom = .5; pose.trailCol = 'rgba(255,236,190,.8)'; pose.trailW = 3.5; pose.flow = 3;
     } else { const q = ease(span(k, h1, 1));
       pose.sink = lerp(3, 2, q); pose.lean = lerp(.08, .06, q); pose.legs = { f: 9, b: -8, fk: lerp(6, 4, q), bk: lerp(5, 3, q) };
       pose.arm = lerp(-.05, 1, q); pose.elbow = lerp(.2, 1.9, q); pose.backArm = lerp(1.6, 1.3, q); pose.backElbow = lerp(2.4, 2, q);
@@ -272,7 +272,7 @@ const MOVE_POSE = {
       pose.yaw = lerp(-.3, .35, q); pose.shift = lerp(-.6, .8, q);
       pose.arm = lerp(.9, -.02, a); pose.elbow = lerp(2.3, .1, a); pose.ext = a; // the lead palm out, then hauled back
       pose.backArm = lerp(.9, .02, b); pose.backElbow = lerp(2.2, .1, b); // the rear palm out after it
-      pose.trail = 36; pose.trailFrom = .8; pose.trailCol = 'rgba(255,236,190,.9)'; pose.trailW = 5; pose.flow = 6; return; }
+      pose.trail = 12; pose.trailFrom = .3; pose.trailCol = 'rgba(255,236,190,.7)'; pose.trailW = 2.5; pose.flow = 2; return; }
     const q = ease(span(k, h1, 1)); pose.yaw = lerp(.35, 0, q); pose.shift = lerp(.8, 0, q); pose.sink = lerp(6, 2, q); pose.lean = lerp(.3, .06, q);
     pose.arm = lerp(.6, 1, q); pose.elbow = lerp(1.6, 1.9, q); pose.backArm = lerp(.02, 1.3, q); pose.backElbow = lerp(.1, 2, q);
   },
@@ -284,13 +284,13 @@ const MOVE_POSE = {
       pose.yaw = .12 * Math.sin(r * Math.PI); pose.shift = .4 * Math.sin(r * Math.PI);
       pose.arm = lerp(.9, -.05, a); pose.elbow = lerp(2.3, .12, a); pose.ext = a;
       pose.backArm = lerp(.9, .05, b); pose.backElbow = lerp(2.3, .12, b);
-      pose.flow = 8; if (k > h0) { pose.trail = 22; pose.trailFrom = .5; pose.trailCol = 'rgba(255,236,190,.85)'; pose.trailW = 4; }
+      pose.flow = 2; // (no trail on the flurry: the palms are seen, not smeared out past where they reach)
       return; }
     if (k < F) { const q = ease(span(k, F - .06, F)); pose.sink = lerp(7, 12, q); pose.yaw = -.5 * q; pose.lean = lerp(.34, .2, q); pose.arm = lerp(.4, 1.5, q); pose.elbow = lerp(1, 1.4, q); pose.backArm = lerp(.4, 1.45, q); pose.backElbow = lerp(1, 1.5, q); return; } // (gathered at the hips)
     if (k < F + .14) { const q = ease(span(k, F, F + .07));
       pose.sink = lerp(12, 4, q); pose.yaw = lerp(-.5, .15, q); pose.lean = lerp(.2, .48, q); pose.legs = { f: 15, b: -14, fk: 9, bk: 2 };
       pose.arm = lerp(1.5, 0, q); pose.elbow = lerp(1.4, 0, q); pose.ext = q; pose.backArm = lerp(1.45, .05, q); pose.backElbow = lerp(1.5, 0, q);
-      pose.glow = 'rgba(255,226,150,.8)'; ring(pose, m, 30 + 20 * q, 7); return; }
+      pose.glow = 'rgba(255,226,150,.6)'; ring(pose, m, 14 + 8 * q, 3); return; } // (a small burst at the palms, no wider than they reach)
     const q = ease(span(k, F + .14, 1)); pose.sink = lerp(4, 2, q); pose.lean = lerp(.48, .06, q); pose.yaw = lerp(.15, 0, q); pose.legs = { f: lerp(15, 9, q), b: lerp(-14, -8, q), fk: lerp(9, 4, q), bk: lerp(2, 3, q) };
     pose.arm = lerp(0, 1, q); pose.elbow = lerp(0, 1.9, q); pose.backArm = lerp(.05, 1.3, q); pose.backElbow = lerp(0, 2, q);
   },

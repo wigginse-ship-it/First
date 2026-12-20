@@ -77,7 +77,7 @@ function atkPose(pose, w, m, k) { // a move's pose at progress k (0..1)
     const tcol = brandT > 0 ? `rgba(${ELEMENTS[brandEl].rgb},.95)` : m.power === 2 ? 'rgba(216,170,85,.95)' : TRAIL[P.w];
     if (m.style === 'thrust') { // pull back, then drive straight out
       pose.arm = arc[0]; pose.ext = k < m.h[0] ? -.35 : Math.min(1, kk * 1.6);
-      if (k >= m.h[0] && k <= m.h[1] + .1) pose.streak = { len: w.reach + 26, a: .8 * (1 - Math.max(0, kk - .6)), col: tcol };
+      if (k >= m.h[0] && k <= m.h[1] + .1) pose.streak = { len: P.w === 'fists' ? 9 : w.reach + 26, a: .8 * (1 - Math.max(0, kk - .6)), col: tcol };
       pose.lean = .22 * Math.max(0, pose.ext);
     } else if (m.style === 'sweep' || m.style === 'sweepR') { // come around the body, side to side
       const rev = m.style === 'sweepR';
