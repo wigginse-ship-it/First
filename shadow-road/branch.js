@@ -53,6 +53,14 @@
   const view = () => ctx.fillRect(0, Y_OFF, VW, VIEW_H);
   const ease = (k) => { k = cl01(k); return 1 - Math.pow(1 - k, 3); };
   const FW = 62, FH = 100; // a Trump's face, in its own units (the frame is outside this)
+  // the family's Trumps as painted cards (trumps.webp: 30 cards, 10 across, 3 down, 180 x 408 each, gold frame and name
+  // plate on each): when the sheet has loaded the deck he riffles and thumbs through is these, at their own proportions
+  const ART = new Image(), ART_W = 180, ART_H = 408, ART_AR = ART_W / ART_H, ART_N = 30; let ART_OK = false;
+  ART.onload = () => { ART_OK = true; }; ART.src = 'trumps.webp';
+  // the order he thumbs through them (index into the sheet): Benedict on top, the family close behind, then the rest
+  const ART_ORDER = [2, 1, 7, 5, 6, 3, 8, 16, 4, 10, 15, 9, 11, 12, 13, 14, 17, 18, 19, 0, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29];
+  const ART_NAMES = ['CORWIN', 'RANDOM', 'BENEDICT', 'GERALD', 'JULIAN', 'BLEYS', 'BRAND', 'FIONA', 'DEIRDRE', 'CARY', 'FLORA', 'NIRTA', 'RINALDO', 'CLARISSA', 'MARTIN', 'LLEWELLA', 'CAINE', 'OBERON', 'DWORKIN', 'VIALLE', "TIR-NA NOG'TH", 'AMBERITE', 'MOIRE', 'JASPER', 'VORA', 'LUKE', 'BOREL', 'FINNDO', 'MERLIN', 'GHOSTWHEEL'];
+  function artFaces() { return ART_ORDER.map(i => { const c = document.createElement('canvas'); c.width = ART_W; c.height = ART_H; c.getContext('2d').drawImage(ART, (i % 10) * ART_W, Math.floor(i / 10) * ART_H, ART_W, ART_H, 0, 0, ART_W, ART_H); c.isArt = true; return { F: { name: ART_NAMES[i] }, c }; }); }
 
   // ---------------- the silver-leaf frame every Trump is set in ----------------
   function frame(x, y, w, h, label, o = {}) {
@@ -359,7 +367,7 @@
   const geo = () => { // where things are, for the view as it is now
     const H = Math.min(150, VIEW_H * .5), Hs = H * .8, gap = Math.min(VW * .27, H * 1.02), cy = Y_OFF + VIEW_H * .43;
     const dh = Math.min(128, VIEW_H * .44), dx = VW / 2, dy = Y_OFF + VIEW_H * .6;
-    return { H, Hs, gap, cy, dh, dw: dh * .62, dx, dy };
+    return { H, Hs, gap, cy, dh, dw: dh * (ART_OK ? ART_AR : .62), dx, dy }; // (the deck in his hands is the shape of its cards)
   };
   function slotOf(C, j) { const G = geo(), on = j === C.sel; return { x: G.dx + (j - 1) * G.gap, y: G.cy - (on ? 6 : 0), h: on ? G.H : G.Hs }; }
   function defaultSel(cards) {
@@ -370,6 +378,7 @@
   function makeMasks(hx) { const M = []; for (let i = 0; i < 7; i++) { const x = VW * (.06 + i * .145) + (hsh(i + 61) - .5) * 30; if (Math.abs(x - hx) < 44) continue; M.push({ x, y: FLOOR_TOP + 26 + hsh(i + 71) * 80, rot: (hsh(i + 81) - .5) * 1.6, s: .95 + hsh(i + 91) * .35 }); } return M; }
   function bakeAll(C) { // the family's cards and the back, painted once at the size they are seen at
     const s = K * 1.35, b = FW * .07;
+    if (ART_OK) { const bw = FH * ART_AR; C.K = K; C.back = bake(bw, FH, s, () => paintBack(bw, FH)); C.faces = artFaces(); C.b = b; return; } // (the painted cards, and a back cut to their shape)
     C.K = K; C.back = bake(FW, FH, s, () => paintBack(FW, FH));
     C.faces = FAMILY.map(F => { const face = bake(FW, FH, s, () => paintFace(F, FW, FH)); return { F, c: face }; });
     C.b = b;
@@ -449,6 +458,7 @@
     ctx.restore();
   }
   function cardImg(img, x, y, w, h, b, label) { // a baked card (face or back), framed
+    if (img && img.isArt) { ctx.drawImage(img, x - w / 2, y - h / 2, w, h); ctx.strokeStyle = 'rgba(8,6,14,.85)'; ctx.lineWidth = Math.max(.6, w * .012); ctx.strokeRect(x - w / 2, y - h / 2, w, h); return; } // (a painted card carries its own frame and name)
     ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
     frame(x - w / 2, y - h / 2, w, h, label);
   }
@@ -562,14 +572,14 @@
         sfxAt('turn', T_TURN, 'swing', .3); sfxAt('down', T_DOWN, 'swing', .3);
       } else { // face up, and he thumbs through them: the top card pushed off past the corner, the next face under it
         const k = FLICK_T.filter(x => T >= x).length, NF = C.faces.length, top = C.faces[k % NF];
-        stack(dx, dy, dw, dh, 18, 0, top.c, b); frame(dx - dw / 2, dy - dh / 2, dw, dh, top.F.name);
+        stack(dx, dy, dw, dh, 18, 0, top.c, b); if (!top.c.isArt) frame(dx - dw / 2, dy - dh / 2, dw, dh, top.F.name);
         if (k !== C.lastFlick) { C.lastFlick = k; if (k > 0) sfx('swing', .14); }
         C.flying = [];
         for (let i = Math.max(0, k - 4); i < k; i++) { const st = FLICK_T[i], d = FLICKS[i], dur = Math.min(.4, Math.max(.16, d * 1.7)), p = (T - st) / dur; if (p >= 1) continue;
           const F = C.faces[i % NF], q = ease(p), sd = i % 3 === 2 ? -1 : 1;
           C.flying.push(() => { ctx.save(); ctx.globalAlpha = 1 - sm((p - .55) / .45); ctx.translate(dx + sd * (dw * .2 + q * VW * .42), dy - q * dh * .55 + q * q * dh * .25); ctx.rotate(sd * q * .7); const s = 1 + q * .12; ctx.scale(s, s); cardImg(F.c, 0, 0, dw, dh, b, F.F.name); ctx.restore(); }); }
         const d = FLICKS[k] || .2; if (d >= .2 || k >= FLICKS.length - 1) C.nameA = 1; else C.nameA = Math.max(0, (C.nameA || 0) - rdt * 6); // (a name can be read only while he goes slowly)
-        C.topName = top.F.name;
+        C.topName = top.c.isArt ? null : top.F.name; // (a painted card shows its own name)
       }
       // the fingers and thumbs, over it
       const push = T >= T_THUMB && T < T_DOWN ? Math.max(0, Math.sin(((T - T_THUMB) % .1) / .1 * Math.PI)) * .25 : 0;
