@@ -652,14 +652,17 @@ function devDraw() {
 // ---------- boot ----------
 $('#startBtn').onclick = () => { startGame(); };
 $('#artNew').onclick = () => CLASSIC.set('new'); $('#artClassic').onclick = () => CLASSIC.set('classic');
-$(CLASSIC.active ? '#artClassic' : '#artNew').style.outline = '2px solid #E8D8A8';
+window.onArtMode = () => { $('#artNew').style.outline = CLASSIC.active ? '' : '2px solid #E8D8A8'; $('#artClassic').style.outline = CLASSIC.active ? '2px solid #E8D8A8' : ''; refreshArtStatus(); }; 
 $('#retryBtn').onclick = retry; $('#againBtn').onclick = () => { $('#win').hidden = true; startGame(); };
 $('#resumeBtn').onclick = togglePause; $('#pauseBtn').onclick = togglePause;
 layout();
-Sprites.loadAll().then(() => {
-  if (Sprites.has('corwin')) bindTimings();
+function refreshArtStatus() {
   const ready = Object.keys(ART).filter((id) => Sprites.has(id)).map((id) => ART[id].name), waiting = Object.keys(ART).filter((id) => !Sprites.has(id)).map((id) => ART[id].name);
   $('#artStatus').innerHTML = `<b>Art in:</b> ${ready.join(', ') || 'none'}<br><b>Waiting on art (shown as grey boxes):</b> ${waiting.join(', ') || 'nothing'}`;
+}
+Sprites.loadAll().then(() => {
+  if (Sprites.has('corwin')) bindTimings();
+  refreshArtStatus(); window.onArtMode(); if (CLASSIC.active) CLASSIC.setZone('bloom', true);
   $('#startBtn').disabled = false;
   if (/[?&]autostart=1/.test(location.search)) startGame();
 });
