@@ -28,6 +28,14 @@ for i, name in enumerate(['light', 'heavy']):
     feet = [int(np.where((a[(k // 4) * ch:(k // 4 + 1) * ch, (k % 4) * cw:(k % 4 + 1) * cw] > 40).any(1))[0].max()) for k in range(8)]
     print(f'sword_{name}: feet rows {feet} (pivot y {rep["pivot"][1]})  timings {rep["timings"][i]}')
 
+# the light combo (Corwin.json lightCombo): stage 1 is light.png itself, stages 2 and 3 are light-2.png and light-3.png, same 480x288 cells
+combo = J['lightCombo']; combo_files = {'sword_light': combo[0], 'sword_light2': combo[1], 'sword_light3': combo[2]}
+for dst, st in list(combo_files.items())[1:]:
+    im = Image.open(f'{src}/{st["file"]}').convert('RGBA'); im.save(f'{out}/{dst}.webp', quality=90, method=6)
+    a = np.asarray(im)[:, :, 3]; cw, ch = rep['cell']
+    feet = [int(np.where((a[(k // 4) * ch:(k // 4 + 1) * ch, (k % 4) * cw:(k % 4 + 1) * cw] > 40).any(1))[0].max()) for k in range(8)]
+    print(f'{dst}: feet rows {feet} (pivot y {rep["pivot"][1]})  timings {st["durationsMs"]}  active {st["activeZeroBased"]}  chainAt {st["chainAtMs"]}')
+
 # idle (armed / sheathed) and walk (sword drawn / sheathed): same scale as the sword attacks (idle) or half of it (walk, drawn twice as large)
 for src_name, dst, cells, cell, half in [('idle', 'idle_drawn', 16, J['idle']['cell'], False), ('idle-unarmed', 'idle_sheathed', 16, J['idle']['cell'], False),
                                          ('walk-sword', 'walk_drawn', 8, J['walk']['cell'], True), ('walk', 'walk_sheathed', 8, J['walk']['cell'], True)]:
@@ -63,7 +71,8 @@ pack = Image.new('RGBA', (cols * W, rows * H), (0, 0, 0, 0))
 for k, t in enumerate(tiles): pack.paste(t, ((k % cols) * W, (k // cols) * H))
 pack.save(f'{out}/extra.webp', quality=90, method=6)
 kit = {'extra': {'image': 'extra.webp', 'clips': clips},
-       'timings': {'sword_light': rep['timings'][0], 'sword_heavy': rep['timings'][1], 'overhead_smash': [100] * 8},
-       'active': {'sword_light': rep['activeZeroBased'][0], 'sword_heavy': rep['activeZeroBased'][1], 'overhead_smash': [5, 6]}}
+       'timings': {'sword_light': rep['timings'][0], 'sword_heavy': rep['timings'][1], 'overhead_smash': [100] * 8, 'sword_light2': combo[1]['durationsMs'], 'sword_light3': combo[2]['durationsMs']},
+       'active': {'sword_light': rep['activeZeroBased'][0], 'sword_heavy': rep['activeZeroBased'][1], 'overhead_smash': [5, 6], 'sword_light2': combo[1]['activeZeroBased'], 'sword_light3': combo[2]['activeZeroBased']},
+       'chain': {k: v['chainAtMs'] for k, v in combo_files.items() if v['chainAtMs']}}
 open(f'{out}/kit.js', 'w').write('window.KIT = ' + json.dumps(kit) + ';\n')
 print('extra clips:', {k: len(v) for k, v in clips.items()}, f'-> extra.webp {pack.size}')

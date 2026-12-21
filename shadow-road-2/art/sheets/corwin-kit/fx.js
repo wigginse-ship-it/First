@@ -1,12 +1,13 @@
 function swordFX(c,s,t){
- const light=s==='light'
+ const back=s==='return cut',spin=s==='spin finish'
+ const light=s==='light'||back||spin
  if(!light&&s!=='heavy')return
- const u=(t-(light?147:427))/(light?177:290)
+ const u=spin?(t-123)/206:back?(t-68)/166:(t-(light?147:427))/(light?177:290)
  if(u<0||u>1)return
  c.save()
- const a=light?1.32:-2.08,b=light?-1.95:0.59
+ const a=spin?-3.12:back?-1.92:light?1.32:-2.08,b=spin?1.34:back?1.11:light?-1.95:0.59
  const head=Math.min(1,u*1.62),tail=Math.max(0,(u-.34)/.66)**1.4
- const point=(v,r)=>{let ang=a+(b-a)*v;return [(light?14:0)+(light?147:167)*r*Math.cos(ang),(light?-108:-79)+(light?107:174)*r*Math.sin(ang)]}
+ const point=(v,r)=>{let ang=a+(b-a)*v;if(spin)return [16+166*r*Math.cos(ang),-85+36*r*Math.sin(ang)+v*22];return [(light?14:0)+(light?147:167)*r*Math.cos(ang),(light?-108:-79)+(light?107:174)*r*Math.sin(ang)]}
  c.globalCompositeOperation='lighter'
  function band(radius,width,color,alpha,offset=0){
  c.globalAlpha=alpha*Math.min(1,(1-u)*5)

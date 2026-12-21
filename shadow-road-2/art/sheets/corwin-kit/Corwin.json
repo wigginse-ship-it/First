@@ -561,5 +561,67 @@
         "angleDegrees": 48
       }
     ]
-  }
+  },
+  "lightCombo": [
+    {
+      "name": "light",
+      "file": "light.png",
+      "durationsMs": [
+        35,
+        52,
+        56,
+        44,
+        76,
+        52,
+        64,
+        64
+      ],
+      "activeZeroBased": [
+        4,
+        5
+      ],
+      "chainAtMs": 315,
+      "damage": 14
+    },
+    {
+      "name": "return cut",
+      "file": "light-2.png",
+      "durationsMs": [
+        34,
+        42,
+        39,
+        58,
+        49,
+        51,
+        64,
+        68
+      ],
+      "activeZeroBased": [
+        3,
+        4
+      ],
+      "chainAtMs": 273,
+      "damage": 12
+    },
+    {
+      "name": "spin finish",
+      "file": "light-3.png",
+      "durationsMs": [
+        42,
+        44,
+        47,
+        40,
+        72,
+        72,
+        83,
+        90
+      ],
+      "activeZeroBased": [
+        4,
+        5
+      ],
+      "chainAtMs": null,
+      "damage": 20
+    }
+  ]
 }
