@@ -396,18 +396,22 @@ const MAT_SFX = { goo: 'hit-goo', fur: 'hit-flesh', spark: 'hit-crystal', rock: 
 // it; cd, longer rests; c0, only on the first walk of the road)
 // on the first walk of the road every lord is a little gentler again, on top of its own easing
 const BOSS_EASE_C0 = { wind: 1.12, hurt: .85, taken: 1.12, cd: 1.15 }, BEZ = new Map();
-// The first walk of the road: each lord fights with a plainer hand. Every phase and form is still there, but the hardest
-// moves each one learned are kept back until New Game+ (they come back from the second walk on).
-const BOSS_NG_MOVES = {
-  mossback: ['submerge'], colossus: ['mines', 'magnet'], wyrm: ['prismwall'],
-  tyiga: ['w4gust', 'w4sweep', 'w4split', 'w4ring', 'w4faces'],
-  w5benedict: ['w5standard', 'w5meteor', 'w5rose'],
-  w8goat: ['w8close', 'w8bind2'],
+// The first walk of the road: each lord fights with a plainer hand. Every phase and form is still there, but its hardest
+// moves (ng) are kept back until New Game+, and its plain, readable moves (basic) come up twice as often, late phases included.
+// The first three lords carry their first-phase moves into every phase; the lords who change shape lean on each shape's plainest.
+const BOSS_C0 = {
+  mossback: { ng: ['submerge'], basic: ['bite', 'sweep', 'roll'] },
+  colossus: { ng: ['mines', 'magnet'], basic: ['swing', 'volley', 'groundwave'] },
+  wyrm: { ng: ['prismwall'], basic: ['dive', 'breath', 'rain'] },
+  tyiga: { ng: ['w4gust', 'w4sweep', 'w4split', 'w4ring', 'w4faces', 'w4slash'], basic: ['w4rake', 'w4leap', 'w4swoop', 'w4embers', 'w4rakes', 'w4bite', 'w4spit'] },
+  w5benedict: { ng: ['w5standard', 'w5meteor', 'w5rose'], basic: ['w5lunge', 'w5feint', 'w5phalanx', 'w5volley', 'w5cleave', 'w5vault'] },
+  w8goat: { ng: ['w8close', 'w8bind2'], basic: ['w8crook', 'w8bind', 'w8gore', 'w8curse'] },
 };
 const bossFirstWalk = () => !(save.cycle | 0);
-const bossMoves = (e, list) => { // (the list a lord picks from, less its New Game+ moves on the first walk; never fewer than two)
-  if (!list || !bossFirstWalk() || !e || !e.def) return list; const ng = BOSS_NG_MOVES[e.def.draw]; if (!ng) return list;
-  const out = list.filter(m => !ng.includes(m)); return new Set(out).size >= 2 ? out : list; };
+const bossMoves = (e, list) => { // (the list a lord picks from on the first walk: less its New Game+ moves, never fewer than two, the plain ones doubled)
+  if (!list || !bossFirstWalk() || !e || !e.def) return list; const c = BOSS_C0[e.def.draw]; if (!c) return list;
+  let out = list.filter(m => !c.ng.includes(m)); if (new Set(out).size < 2) out = list.slice();
+  return out.concat(out.filter(m => c.basic.includes(m))); };
 const bossEase = (e) => { if (!e || !e.boss || !e.def) return null; const z0 = e.def.ease, z = z0 && (!z0.c0 || !(save.cycle | 0)) ? z0 : null;
   if (save.cycle | 0) return z; if (!z) return BOSS_EASE_C0;
   let c = BEZ.get(z); if (!c) { c = { wind: (z.wind || 1) * BOSS_EASE_C0.wind, hurt: (z.hurt || 1) * BOSS_EASE_C0.hurt, taken: (z.taken || 1) * BOSS_EASE_C0.taken, cd: (z.cd || 1) * BOSS_EASE_C0.cd }; BEZ.set(z, c); } return c; };
