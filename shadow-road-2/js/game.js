@@ -277,7 +277,7 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   e.vx = dir * (m.kb || 0) / Math.max(.3, e.def.weight); e.plan = null; e.hidden = false;
   if (m.launch || m.launcher) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; }
   else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, 140); e.state = 'air'; }
-  else if (m.power === 2 || (m.spike && false)) { e.state = 'down'; e.t = 0; e.vz = 120; }
+  else if (m.power === 2 && !m.noDown) { e.state = 'down'; e.t = 0; e.vz = 120; }
   else { e.state = 'hurt'; e.t = 0; }
 }
 function killEnemy(e, dir) {
