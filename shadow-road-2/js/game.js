@@ -103,8 +103,10 @@ function newPlayer() {
 const hwOf = (e) => e.hw * (e.shrink || 1), hhOf = (e) => e.hh * (e.shrink || 1);
 
 // ---------- the player ----------
+// airborne for the purpose of choosing the next blow: the small hop of a ground blow (the Balestra) is still the ground chain, not a jump
+function airborne() { return P.z > 3 && !(P.hopFlag && P.z < 40); }
 function pickMove(key) {
-  const T = RAPIER.tree, air = P.z > 3;
+  const T = RAPIER.tree, air = airborne();
   if (air) {
     if (key === 'light') { if (P.running && P.airN === 0) return T.DA; const k = 'A'.repeat(Math.min(3, P.airN + 1)); return T[k]; }
     return T.JH;
@@ -116,7 +118,8 @@ function pickMove(key) {
 }
 function begin(m) {
   if (!m) return;
-  const air = P.z > 3;
+  const air = airborne();
+  if (!air && m.hop && !m.launcher) P.hopFlag = true; else if (air) P.hopFlag = false;
   P.state = 'atk'; P.move = m; P.t = m.skipMs && m.timedBy ? m.skipMs / 1000 / (m.rate || 1) : 0;   // skipMs: the first, slowest poses of the art are left out (the second Heavy comes straight off the first)
    P.q = null; P.hits = new Map(); P.winI = -1; P.seq = air ? '' : m.key; P.seqT = 0;
   if (Math.abs(input.mx) > .3) P.facing = sgn(input.mx);
@@ -145,6 +148,7 @@ function updatePlayer(dt) {
   // the sword is drawn while a foe is about (or one is coming) and for a few seconds after a fight; otherwise he walks sheathed
   P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.length || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.armT > 0;
   P.animT += dt; P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
+  if (P.z <= 0 && P.vz <= 0) P.hopFlag = false;
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
   if (P.seqT > 0) { P.seqT -= dt; if (P.seqT <= 0) P.seq = ''; }
   const sp = SPX * W_SPEED * P.shrink, grounded = P.z <= 0 && P.vz <= 0;
@@ -180,7 +184,7 @@ function updatePlayer(dt) {
       if (m.stepV && k >= m.h[0] && k <= m.h[1]) P.x += P.facing * m.stepV * dt;                 // a small step into the light thrust, spread over its extension
       if (P.z <= 3 && !m.fly && (P.vx || m.stepV)) stopAtFoe(px0);   // a lunge or step ends in front of the foe it is aimed at, never through it (the longer, art-timed swings arrive later than they used to)
       if (m.launcher && k >= m.h[0] && P.z <= 0) P.vz = Math.max(P.vz, m.launchVz || 330);       // the Rising Moon lifts him (the art lifts him a little too, so less here)
-      const air = P.z > 3 || P.vz > 0;
+      const air = (P.z > 3 || P.vz > 0) && !(P.hopFlag && P.z < 40);
       // SR1's chain rule: from 30% of a move on, the next Attack / Heavy press is remembered and runs the moment the move ends;
       // an earlier press is ignored; a dodge pressed after 40% cancels the recovery
       if (k <= .3 && buf && (buf.b === 'light' || buf.b === 'heavy')) buf = null;            // (too early: ignored, as in SR1)
