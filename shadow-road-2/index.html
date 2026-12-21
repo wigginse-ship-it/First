@@ -14,6 +14,7 @@
   html, body { height:100%; margin:0; overflow:hidden; background:var(--ink); color:var(--text); font-family:var(--ui); -webkit-user-select:none; user-select:none; touch-action:none; }
   [hidden] { display:none !important; }
   #cv { position:absolute; display:block; background:#000; }
+  #artToggle { position:fixed; left:50%; top:6px; transform:translateX(-50%); z-index:9; font:700 12px var(--label); letter-spacing:.08em; padding:6px 14px; color:#1b1408; background:linear-gradient(#EBCB7C,#B0812D); border:0; border-radius:6px; cursor:pointer; opacity:.92; }
   #hud { position:absolute; pointer-events:none; }
   #hud .l { position:absolute; left:2%; top:3%; display:grid; gap:.012em; }
   #hud .who { font:700 1.1em/1 var(--label); letter-spacing:.06em; text-shadow:0 2px 0 rgba(0,0,0,.5); }
@@ -61,6 +62,7 @@
 </head>
 <body>
 <canvas id="cv"></canvas>
+<button type="button" id="artToggle" title="Switch between Classic art and No assets (G)">Art: &hellip;</button>
 <div id="hud">
   <div class="l"><div class="who">CORWIN</div><div class="bar"><i id="hp"></i></div><div class="wname">RAPIER</div></div>
   <div class="r"><span class="s">&#9670; <span id="shards">0</span></span><span class="g">&#10022; <span id="sigils">0</span></span><button class="pbtn" id="pauseBtn" type="button" aria-label="Pause">II</button></div>
@@ -78,7 +80,6 @@
     <kbd>J</kbd> Attack &nbsp; <kbd>K</kbd> Heavy &nbsp; <kbd>Space</kbd> Jump &nbsp; <kbd>L</kbd> Dodge<br>
     hold <kbd>J</kbd> launcher &nbsp; hold <kbd>K</kbd> in the air: dive &nbsp; <kbd>L</kbd> then <kbd>K</kbd> overhead smash &nbsp; <kbd>L</kbd> then <kbd>J</kbd> low lunge &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>P</kbd> pause &nbsp; <kbd>F1</kbd> hitboxes &nbsp; <kbd>F2</kbd> animation preview
   </div>
-  <div id="artMode" style="margin:6px 0"><button type="button" id="artNew">New art</button> <button type="button" id="artClassic">Classic art (Shadow Road 1)</button></div>
   <div id="artStatus">loading art&hellip;</div>
   <button class="big" id="startBtn" disabled>BEGIN</button><a class="lnk" href="keyframes.html">art checklist</a>
 </div></div>

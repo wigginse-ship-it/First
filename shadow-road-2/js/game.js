@@ -51,6 +51,7 @@ addEventListener('keydown', (e) => {
   if (dev.on) { devKey(e); e.preventDefault(); return; }
   if (e.repeat) return;
   if (e.code === 'F1') { debug = !debug; e.preventDefault(); return; }
+  if (e.code === 'KeyG') { CLASSIC.set(CLASSIC.active ? 'new' : 'classic'); return; }
   if (e.code === 'KeyM') { muted = !muted; return; }
   if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); return; }
   if (KEYMAP[e.code]) { setBtn(KEYMAP[e.code], true); e.preventDefault(); return; }
@@ -651,8 +652,8 @@ function devDraw() {
 
 // ---------- boot ----------
 $('#startBtn').onclick = () => { startGame(); };
-$('#artNew').onclick = () => CLASSIC.set('new'); $('#artClassic').onclick = () => CLASSIC.set('classic');
-window.onArtMode = () => { $('#artNew').style.outline = CLASSIC.active ? '' : '2px solid #E8D8A8'; $('#artClassic').style.outline = CLASSIC.active ? '2px solid #E8D8A8' : ''; refreshArtStatus(); }; 
+$('#artToggle').onclick = (e) => { CLASSIC.set(CLASSIC.active ? 'new' : 'classic'); e.target.blur(); };
+window.onArtMode = () => { $('#artToggle').innerHTML = CLASSIC.active ? 'Art: Classic &middot; switch to No assets' : 'Art: No assets &middot; switch to Classic'; refreshArtStatus(); }; 
 $('#retryBtn').onclick = retry; $('#againBtn').onclick = () => { $('#win').hidden = true; startGame(); };
 $('#resumeBtn').onclick = togglePause; $('#pauseBtn').onclick = togglePause;
 layout();
