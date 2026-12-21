@@ -46,7 +46,7 @@ const ART = {
       overhead_smash: { src: 'overhead_smash', timed: 1 },       // live frames 6-7 (kit.js); its slash is drawn into the frames, so no sword streak on top
       air_light:    { src: 'air_light',   timed: 1, active: [2, 2] },   // contact on pose 3
       air_finish:   { src: 'air_finish',  timed: 1, active: [2, 3] },   // downward stab, poses 3-4
-      dive:         { src: 'dive',        timed: 1, hold: 3 },          // hold pose 4 until landing
+      dive:         { src: 'dive',        timed: 1, hold: 3, active: [2, 3], bound: 'Falling Star (hold Heavy in the air)' },   // poses 1-2 hang, 3 thrusts down, pose 4 held until landing
       getup:        { src: 'getup',       timed: 1, bound: 'getting up after a knockdown' },
       down:         { src: 'getup', frames: [0], ms: 100, bound: 'lying after a knockdown' },
       guard:        { src: 'guard',       timed: 1 },                   // hold 1, flash 2 on block

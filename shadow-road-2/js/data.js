@@ -33,6 +33,7 @@ const RAPIER = {
     A:    { dur: .26, h: [.2, .6],  x1: 62,  dmg: 6,  kb: 45,  noStun: 1, clip: 'air_light' },
     AA:   { dur: .28, h: [.2, .6],  x1: 70,  dmg: 7,  kb: 68,  noStun: 1, clip: 'air_light' },
     AAA:  { dur: .4,  h: [.2, .65], x1: 64,  dmg: 10, kb: 90,  spike: 1, power: 1, clip: 'air_finish' },
+    AH:   { name: 'Falling Star', dur: .5, h: [.1, .97], x1: 62, dmg: 16, kb: 150, dive: 1, shock: 72, power: 2, clip: 'dive' },   // hold Heavy in the air: a point-first dive, the landing bursts round him (SR1's rapier AH, level 4 there)
     JH:   { name: 'Falling Petal', dur: .52, h: [.18, .8], x1: 68, dmg: 4, kb: 80, around: 1, multi: .07, power: 1, clip: 'flourish' },
     DA:   { name: 'Flying Flèche', dur: .44, h: [.22, .62], x1: 98, dmg: 12, kb: 260, fly: 1, power: 1, wall: 1, clip: 'air_light' },
     D:    { name: 'Backspin Flèche', dur: .55, h: [.42, .76], x1: 90, dmg: 11, kb: 285, lunge: 364, power: 1, wall: 1, clip: 'attack_light' },

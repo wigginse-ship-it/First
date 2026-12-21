@@ -97,7 +97,7 @@ let hitstop = 0, shake = 0, comboN = 0, comboT = 0, fade = 0, fadeDir = 0, nextZ
 
 function newPlayer() {
   return { x: 80, y: 300, z: 0, vx: 0, vz: 0, facing: 1, state: 'free', t: 0, hp: MAX_HP, inv: 0, seq: '', seqT: 0, move: null, hits: null, q: null, animT: 0, flash: 0,
-    shrink: 1, shrinkT: 0, airN: 0, landT: 0, running: false, armT: 0, armed: false, holdL: 0, holdUsed: false, hurtN: 0, knocked: false };
+    shrink: 1, shrinkT: 0, airN: 0, landT: 0, running: false, armT: 0, armed: false, holdL: 0, holdH: 0, diveGo: false, diveZ: 0, holdUsed: false, hurtN: 0, knocked: false };
 }
 const hwOf = (e) => e.hw * (e.shrink || 1), hhOf = (e) => e.hh * (e.shrink || 1);
 
@@ -119,7 +119,8 @@ function begin(m) {
   P.state = 'atk'; P.move = m; P.t = 0; P.q = null; P.hits = new Map(); P.seq = air ? '' : m.key; P.seqT = 0;
   if (Math.abs(input.mx) > .3) P.facing = sgn(input.mx);
   P.vx = (m.lunge || 0) * P.facing * (P.shrink < 1 ? P.shrink : 1);
-  if (m.hop) P.vz = m.hop; else if (air) P.vz = Math.max(P.vz, m.fly ? 70 : 110);
+  if (m.dive) { P.vz = 0; P.diveGo = false; P.diveZ = P.z; P.jvx = P.jvx || 0; }
+  else if (m.hop) P.vz = m.hop; else if (air) P.vz = Math.max(P.vz, m.fly ? 70 : 110);
   if (m.fly) P.vx = P.facing * Math.max(Math.abs(P.vx), 270);
   if (air) P.airN++;
   if (m.launcher) P.holdUsed = true;
@@ -145,6 +146,7 @@ function updatePlayer(dt) {
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
   if (P.seqT > 0) { P.seqT -= dt; if (P.seqT <= 0) P.seq = ''; }
   const sp = SPX * W_SPEED * P.shrink, grounded = P.z <= 0 && P.vz <= 0;
+  if (held.heavy) P.holdH += dt; else P.holdH = 0;                                    // how long Heavy has been held (held in the air it becomes the dive)
   if (held.light) P.holdL += dt; else { P.holdL = 0; P.holdUsed = false; }   // how long Attack has been held, from the press (a held Attack becomes Rising Moon)
   switch (P.state) {
     case 'free': {
@@ -166,7 +168,12 @@ function updatePlayer(dt) {
     case 'atk': {
       const m = P.move; P.t += dt; const k = P.t / m.dur; const px0 = P.x;
       P.x += P.vx * dt; P.vx *= Math.pow(.02, dt);
-      if (k >= m.h[0] && k <= m.h[1]) doHits(m);
+      // air attacks keep the jump's own momentum (they used to stop dead)
+      if (P.z > 3 && !m.fly && !m.dive) { if (P.jvx) P.x += P.jvx * dt * .85; if (input.mx) P.x += input.mx * Math.max(Math.abs(P.jvx), SPX * W_SPEED * P.shrink) * dt * .8; }   // the jump's carry, and the same steering as in the air without a blow
+      // hold Heavy through a Falling Petal and it becomes the dive; the dive hangs through its wind-up poses, then is thrown down by the art's thrust frame
+      if (m.key === 'JH' && P.z > 3 && held.heavy && P.holdH >= .25) { begin(RAPIER.tree.AH); break; }
+      if (m.dive && !P.diveGo) { P.z = P.diveZ; P.vz = 0; if (k >= m.h[0]) { P.diveGo = true; P.vz = -560; P.vx = P.facing * 230; } }
+      if (k >= m.h[0] && k <= m.h[1] && (!m.dive || P.diveGo)) doHits(m);
       if (m.stepV && k >= m.h[0] && k <= m.h[1]) P.x += P.facing * m.stepV * dt;                 // a small step into the light thrust, spread over its extension
       if (P.z <= 3 && !m.fly && (P.vx || m.stepV)) stopAtFoe(px0);   // a lunge or step ends in front of the foe it is aimed at, never through it (the longer, art-timed swings arrive later than they used to)
       if (m.launcher && k >= m.h[0] && P.z <= 0) P.vz = Math.max(P.vz, m.launchVz || 330);       // the Rising Moon lifts him (the art lifts him a little too, so less here)
@@ -177,7 +184,7 @@ function updatePlayer(dt) {
       if (k > .3 && !P.q) P.q = want('light') ? 'light' : want('heavy') ? 'heavy' : null;
       if (k > .4 && !air && want('dodge')) { P.q = null; startDodge(); break; }
       if (P.q && m.chainAt && P.t >= m.chainAt && !air && P.t < m.dur) { const q = P.q; P.q = null; P.state = 'free'; P.move = null; begin(pickMove(q)); break; }   // the art's branch point: a queued press goes straight on, the recovery frames are left out
-      if (P.t >= m.dur) {
+      if (P.t >= m.dur && !(m.dive && P.z > 0)) {
         const q = P.q || (want('light') ? 'light' : want('heavy') ? 'heavy' : null); P.q = null; P.state = 'free'; P.move = null;
         if (!air) P.seqT = .38;
         if (q && (!air || P.airN < 4)) { if (q === 'light' && air && P.airN >= 3) break; begin(pickMove(q)); }
@@ -206,12 +213,20 @@ function updatePlayer(dt) {
   // gravity
   if (P.z > 0 || P.vz > 0) {
     P.vz -= GRAV * dt; P.z += P.vz * dt;
-    if (P.z <= 0) { P.z = 0; P.vz = 0; P.airN = 0; P.landT = .1; P.jvx = 0; if (P.state === 'atk' && P.move && /^(A|JH|DA)/.test(P.move.key)) { P.state = 'free'; P.move = null; } }
+    if (P.z <= 0) { if (P.state === 'atk' && P.move && P.move.dive && P.diveGo) diveLand(P.move); P.z = 0; P.vz = 0; P.airN = 0; P.landT = .1; P.jvx = 0; if (P.state === 'atk' && P.move && /^(A|JH|DA)/.test(P.move.key)) { P.state = 'free'; P.move = null; } }
   }
   P.y = clamp(P.y, FLOOR_TOP + 6, FLOOR_BOT); P.x = clamp(P.x, camX + 14, lockX !== null ? lockX + VW - 14 : zone.len - 14);
 }
 
 // ---------- hits ----------
+// the Falling Star lands: the street bursts round him and everything near the spot that the dive did not already strike is hit
+function diveLand(m) {
+  shake = Math.max(shake, 8); hitstop = Math.max(hitstop, .08); sfx('break');
+  for (const e of enemies) {
+    if (e.dead || e.hidden || P.hits.has(e) || e.z > 24) continue;
+    if (Math.abs(e.x - P.x) < m.shock + hwOf(e) && Math.abs(e.y - P.y) < 32) { P.hits.set(e, P.t); strike(e, Object.assign({}, m, { around: 1, dmg: Math.round(m.dmg * .7) })); }
+  }
+}
 function inReach(m, e) {
   const dx = (e.x - P.x) * P.facing, hw = hwOf(e), hh = hhOf(e);
   const fwd = m.around ? Math.abs(e.x - P.x) - hw < m.x1 : (dx + hw > -4 && dx - hw < m.x1);
