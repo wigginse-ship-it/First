@@ -480,12 +480,23 @@ function victory() { mode = 'win'; save.clears++; persist(); $('#winTxt').textCo
 function togglePause() { if (mode !== 'play') return; paused = !paused; $('#pause').hidden = !paused; }
 
 let last = performance.now();
+// a game error no longer freezes the page: it is shown (so it can be reported) and the frame carries on
+let crashN = 0;
+function crashed(err, where) {
+  console.error(where, err); if (crashN++ > 40) return;
+  let d = document.getElementById('crashBox');
+  if (!d) { d = document.createElement('pre'); d.id = 'crashBox'; d.style.cssText = 'position:fixed;left:6px;bottom:6px;max-width:92vw;max-height:40vh;overflow:auto;margin:0;padding:8px 10px;z-index:20;background:rgba(40,0,10,.92);color:#ffd6dc;font:11px/1.35 monospace;white-space:pre-wrap;user-select:text;pointer-events:auto'; d.title = 'click to dismiss'; d.onclick = () => d.remove(); document.body.appendChild(d); }
+  d.textContent = `Error in ${where} (click to dismiss; please send me this):\n${err && err.stack ? err.stack : err}\nmove: ${P && P.move ? P.move.name || P.move.clip : '-'}  state: ${P && P.state}  art: ${CLASSIC.active ? 'classic' : 'no assets'}`;
+}
+addEventListener('error', (e) => crashed(e.error || e.message, 'script'));
+addEventListener('unhandledrejection', (e) => crashed(e.reason, 'promise'));
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
   if (dev.on) devTick(dt);
-  if (mode === 'play' && !paused && !dev.on) { if (hitstop > 0) { hitstop -= dt; dt = 0; } update(dt); }
-  render(); pressed.light = pressed.heavy = pressed.jump = pressed.dodge = false;
+  if (mode === 'play' && !paused && !dev.on) { if (hitstop > 0) { hitstop -= dt; dt = 0; } try { update(dt); } catch (err) { crashed(err, 'update'); P.state = 'free'; P.move = null; P.q = null; P.t = 0; } }
+  try { render(); } catch (err) { crashed(err, 'render'); }
+   pressed.light = pressed.heavy = pressed.jump = pressed.dodge = false;
   if (mode === 'play' || mode === 'win') refreshHud();
 }
 function update(dt) {
