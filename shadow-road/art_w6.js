@@ -1937,7 +1937,7 @@
   });
   function wakeAttack(e, kind) {
     const dmg = edmg(e), Bd = BOARD();
-    if (kind === 'rem') { const r0 = Bd.row(P.y), late2 = B.cast >= 5;
+    if (kind === 'rem') { const r0 = Bd.row(P.y), late2 = B.cast >= 5 && !bossFirstWalk();
       for (const r of [r0, (r0 + 2) % 4]) hazards.push({ kind: 'w6rem', row: r, wait: 1.1, el: 0, t: 9, max: 9, dmg: Math.round(dmg * 1.05) });
       if (late2) for (const r of [(r0 + 1) % 4, (r0 + 3) % 4]) hazards.push({ kind: 'w6rem', row: r, wait: 2.05, el: 0, t: 9, max: 9, dmg: Math.round(dmg * 1.05) });
       B.rem = late2 ? 2.4 : 1.4; floatText(e.x, e.y - e.z, 150, 'R · E · M', '#D8D0FF', 15); sfx('charge', 2); W6.mouth = .3; }
@@ -1998,7 +1998,7 @@
             const pc = Bd.col(P.x), opts = []; for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) { const c = B.kc + dc, r = B.kr + dr; if ((dc || dr) && c >= 1 && c < Bd.nc - 1 && r >= 0 && r < 2) opts.push([c, r, -Math.abs(Math.abs(c - pc) - 3) + Math.random() * 1.5]); }
             if (opts.length) { opts.sort((a, b) => b[2] - a[2]); [B.kc, B.kr] = opts[0]; sfx('whoosh'); } }
           B.kc = clamp(B.kc ?? 2, 0, Bd.nc - 1); B.gx = Bd.cx(B.kc); B.gy = Bd.cy(B.kr ?? 0); B.gz = 30 + Math.sin(t * 2) * 4;
-          B.castT -= dt; if (B.castT <= 0) { const late2 = e.hp < e.maxHp * .45, seq = late2 ? ['rook', 'knight', 'bishop', 'queen'] : ['rook', 'bishop', 'knight']; playPiece(e, seq[B.cast++ % seq.length]); B.castT = late2 ? 2.7 : 3.1; }
+          B.castT -= dt; if (B.castT <= 0) { const late2 = e.hp < e.maxHp * .45 && !bossFirstWalk(), seq = late2 ? ['rook', 'knight', 'bishop', 'queen'] : ['rook', 'bishop', 'knight']; playPiece(e, seq[B.cast++ % seq.length]); B.castT = late2 ? 2.7 : 3.1; }
           if (e.hp <= e.maxHp * .34) toPhase(e, 3);
         }
       } else {
@@ -2012,7 +2012,7 @@
           if (I.r <= 118) { I.minT = (I.minT || 0) + dt; if (I.minT > 1.2) { I.minT = 0; I.r = 340; wakeAttack(e, 'alarm'); floatText(e.x, e.y - e.z, 140, 'IT STIRS', '#FFE6B0', 16); } } else I.minT = 0;
           B.moveT -= dt; if (B.moveT <= 0) { B.moveT = 2.4; const cx = homeX(); B.gx = clamp(cx + rand(-80, 80), leftWall() + 90, rightWall() - 90); B.gy = FLOOR_TOP + rand(16, 46); }
           B.gz = 26 + Math.sin(t * 1.6) * 5;
-          B.castT -= dt; if (B.castT <= 0) { B.cast++; const seq = e.hp < e.maxHp * .2 ? ['rem', 'jolt', 'teeth', 'snooze', 'jolt', 'alarm'] : ['rem', 'teeth', 'snooze', 'alarm'], k = seq[B.cast % seq.length]; wakeAttack(e, k); B.castT = WAKE_T[k]; }
+          B.castT -= dt; if (B.castT <= 0) { B.cast++; const seq = e.hp < e.maxHp * .2 && !bossFirstWalk() ? ['rem', 'jolt', 'teeth', 'snooze', 'jolt', 'alarm'] : ['rem', 'teeth', 'snooze', 'alarm'], k = seq[B.cast % seq.length]; wakeAttack(e, k); B.castT = WAKE_T[k]; }
         }
       }
       // it drifts to where it means to be

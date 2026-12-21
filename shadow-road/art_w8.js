@@ -2330,7 +2330,7 @@
   // what he does next, when he is free to choose: true if he has set off on something
   function startMove(e) {
     if (e.w8mv > 0 || P.state === 'dead' || e.rageQ || e.plan === 'roar' || stillT > 0) return false;
-    if (!e.plan) e.plan = pick(e.def.p1);
+    if (!e.plan) e.plan = pick(bossMoves(e, e.def.p1));
     const f = formOf(e), dx = P.x - e.x, adx = Math.abs(dx), ady = Math.abs(P.y - e.y), sk = f === 3 ? .8 : 1;
     const mv = (a, b) => { e.w8mv = rand(a, b) * sk; return true; };
     const want = Math.max(150, e.def.reach * .75 + e.hw * .5), back = Math.sign(e.x - P.x) || 1;

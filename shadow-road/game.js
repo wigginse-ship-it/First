@@ -396,6 +396,18 @@ const MAT_SFX = { goo: 'hit-goo', fur: 'hit-flesh', spark: 'hit-crystal', rock: 
 // it; cd, longer rests; c0, only on the first walk of the road)
 // on the first walk of the road every lord is a little gentler again, on top of its own easing
 const BOSS_EASE_C0 = { wind: 1.12, hurt: .85, taken: 1.12, cd: 1.15 }, BEZ = new Map();
+// The first walk of the road: each lord fights with a plainer hand. Every phase and form is still there, but the hardest
+// moves each one learned are kept back until New Game+ (they come back from the second walk on).
+const BOSS_NG_MOVES = {
+  mossback: ['submerge'], colossus: ['mines', 'magnet'], wyrm: ['prismwall'],
+  tyiga: ['w4gust', 'w4sweep', 'w4split', 'w4ring', 'w4faces'],
+  w5benedict: ['w5standard', 'w5meteor', 'w5rose'],
+  w8goat: ['w8close', 'w8bind2'],
+};
+const bossFirstWalk = () => !(save.cycle | 0);
+const bossMoves = (e, list) => { // (the list a lord picks from, less its New Game+ moves on the first walk; never fewer than two)
+  if (!list || !bossFirstWalk() || !e || !e.def) return list; const ng = BOSS_NG_MOVES[e.def.draw]; if (!ng) return list;
+  const out = list.filter(m => !ng.includes(m)); return new Set(out).size >= 2 ? out : list; };
 const bossEase = (e) => { if (!e || !e.boss || !e.def) return null; const z0 = e.def.ease, z = z0 && (!z0.c0 || !(save.cycle | 0)) ? z0 : null;
   if (save.cycle | 0) return z; if (!z) return BOSS_EASE_C0;
   let c = BEZ.get(z); if (!c) { c = { wind: (z.wind || 1) * BOSS_EASE_C0.wind, hurt: (z.hurt || 1) * BOSS_EASE_C0.hurt, taken: (z.taken || 1) * BOSS_EASE_C0.taken, cd: (z.cd || 1) * BOSS_EASE_C0.cd }; BEZ.set(z, c); } return c; };

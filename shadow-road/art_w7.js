@@ -2274,7 +2274,7 @@
         if (G.swapT <= 0) { G.swapT = rand(7, 9); G.swapping = 0; if (Math.random() < .55) { const ox = e.x; e.x = R.x; G.gx = 2 * A.cx - G.gx; R.x = ox; } bubbles(e.x, e.y, 60, 20, 90); bubbles(R.x, R.y, 60, 20, 90); sfx('hit-goo'); }
         if (!G.cur) { G.atkT -= dt;
           if (G.sweepCd <= 0 && Math.hypot(P.x - e.x, (P.y - e.y) * 2.4) < 110) { G.sweepCd = 5; startAtk(e, 'sweep'); }
-          else if (G.atkT <= 0) { const late2 = e.hp < e.maxHp * .15, S = late2 ? ['tines', 'breaker', 'shards', 'unwind', 'breaker'] : ['tines', 'shards', 'unwind']; const nm = S[G.seq++ % S.length]; if (nm === 'tines') startAtk(e, 'tines', true); else startAtk(e, nm); } }
+          else if (G.atkT <= 0) { const late2 = e.hp < e.maxHp * .15 && !bossFirstWalk(), S = late2 ? ['tines', 'breaker', 'shards', 'unwind', 'breaker'] : ['tines', 'shards', 'unwind']; const nm = S[G.seq++ % S.length]; if (nm === 'tines') startAtk(e, 'tines', true); else startAtk(e, nm); } }
       }
       G.patRot += (G.spin || 0) * dt;
       e.w7sub = G.sub || 0;

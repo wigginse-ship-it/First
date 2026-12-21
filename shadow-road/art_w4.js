@@ -2038,7 +2038,7 @@
       let F = e.w4fl && e.w4fl.mode ? e.w4fl : flightNext(e); F.t += dt; if (F.t >= F.dur) F = flightNext(e);
       const [gx, gy, gz, k, top] = flightGoal(e, F), v = steer(e, gx, gy, gz, k, top, dt); e.w4dip = F.mode === 'dip' && e.z < TY_HIGH;
       e.w4pose = { fold: clamp((v - 220) / 700, 0, .55), pitch: F.mode === 'feint' && F.t < .62 ? .22 : 0, beat: F.mode === 'dip' && F.t < F.dur - .5 ? .5 + .55 * Math.sin(e.w4clk * 8) : undefined, streak: v > 420 ? 1 : 0 };
-      if (e.cd <= 0 && P.state !== 'dead' && F.mode !== 'dip' && F.t > .3) { if (!e.plan) e.plan = pick(e.def.p2); F.mode = null; e.w4pose = null; e.w4T = null; wind(e, e.def.wind); }
+      if (e.cd <= 0 && P.state !== 'dead' && F.mode !== 'dip' && F.t > .3) { if (!e.plan) e.plan = pick(bossMoves(e, e.def.p2)); F.mode = null; e.w4pose = null; e.w4T = null; wind(e, e.def.wind); }
       return;
     }
     e.w4pose = e.w4daze > 0 ? null : e.w4pose && e.state === 'wind' ? e.w4pose : null;
@@ -2149,7 +2149,7 @@
     }
     mSteer(e, maskGoal(e, F), dt); e.facing = Math.sign(P.x - e.x) || e.facing;
     if (e.state === 'idle' && e.cd <= 0 && e.w4roam > (e.w4need || 2) && F.mode !== 'blink' && F.t > .25) {
-      if (!e.plan) e.plan = pick(e.def.p3);
+      if (!e.plan) e.plan = pick(bossMoves(e, e.def.p3));
       if (Math.abs(P.x - e.x) < e.hw + 70 && Math.random() < .4) e.plan = 'w4bite';
       e.w4need = rand(1.8, 2.8); F.mode = null; e.w4T = null; e.w4vis = 1; wind(e, e.def.wind);
     }

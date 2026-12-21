@@ -281,7 +281,7 @@ function updateEnemy(e, dt) {
       if (e.t <= 0) { e.state = 'idle'; e.rotA = 0; e.cd = Math.max(e.cd, .6); e.jug = 0; e.walls = 0; }
       return;
     case 'idle': {
-      if (!e.plan) e.plan = pick(e.boss ? [e.def.p1, e.def.p2, e.def.p3][e.phase - 1] : e.def.plans);
+      if (!e.plan) e.plan = pick(e.boss ? bossMoves(e, [e.def.p1, e.def.p2, e.def.p3][e.phase - 1]) : e.def.plans);
       const p = e.plan, side = Math.sign(e.x - P.x) || 1;
       e.facing = -side;
       // anyone outside the view walks straight in before doing anything else
