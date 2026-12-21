@@ -117,7 +117,8 @@ function pickMove(key) {
 function begin(m) {
   if (!m) return;
   const air = P.z > 3;
-  P.state = 'atk'; P.move = m; P.t = 0; P.q = null; P.hits = new Map(); P.winI = -1; P.seq = air ? '' : m.key; P.seqT = 0;
+  P.state = 'atk'; P.move = m; P.t = m.skipMs && m.timedBy ? m.skipMs / 1000 / (m.rate || 1) : 0;   // skipMs: the first, slowest poses of the art are left out (the second Heavy comes straight off the first)
+   P.q = null; P.hits = new Map(); P.winI = -1; P.seq = air ? '' : m.key; P.seqT = 0;
   if (Math.abs(input.mx) > .3) P.facing = sgn(input.mx);
   P.vx = (m.lunge || 0) * P.facing * (P.shrink < 1 ? P.shrink : 1);
   if (m.dive) { P.vz = 0; P.diveGo = false; P.diveZ = P.z; P.jvx = P.jvx || 0; }
