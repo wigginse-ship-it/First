@@ -87,8 +87,9 @@ const Sprites = (() => {
       const a = ART[id];
       if (a.sets) { await loadSets(id, a); continue; }
       if (!a.atlas) continue;
-      if (!(await loadJs(`art/atlas/${a.atlas}.js`)) || !window.ATLAS || !ATLAS[a.atlas]) continue;
-      const img = await loadImg(`art/atlas/${ATLAS[a.atlas].image}`);
+      const dir = a.dir || 'art/atlas/';
+      if (!(await loadJs(`${dir}${a.atlas.replace(/^classic_/, '')}.js`)) || !window.ATLAS || !ATLAS[a.atlas]) continue;
+      const img = await loadImg(`${dir}${ATLAS[a.atlas].image}`);
       if (img) loaded[id] = { img, meta: ATLAS[a.atlas] };
     }
   }

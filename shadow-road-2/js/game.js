@@ -432,7 +432,7 @@ function floatText(x, y, z, text, col, size) { floats.push({ x, y, z, text, col,
 let bannerT = 0;
 function banner(t, s, dur) { $('#bt').textContent = t; $('#bs').textContent = s || ''; $('#banner').classList.add('on'); bannerT = dur || 2.4; }
 function enterZone(i) {
-  zoneIdx = i; zone = LEVEL1.zones[i]; if (i > 0) retryZone = i;
+  zoneIdx = i; zone = LEVEL1.zones[i]; if (i > 0) retryZone = i; CLASSIC.setZone(zone.id);
   enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = [];
   props = (zone.pods || []).map((x) => ({ kind: 'pod', x, y: FLOOR_TOP + 46 + (x % 3) * 18, broken: false, t: 0 }));
   if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: FLOOR_TOP + 22 + (k % 3) * 34, cd: 2 + k * .8, looted: false }));
@@ -516,7 +516,7 @@ function drawBackdrop() {
   g.fillStyle = '#1a1526'; g.fillRect(0, 0, VW, FLOOR_TOP);
   g.fillStyle = '#241c33'; g.fillRect(0, FLOOR_TOP, VW, VH - FLOOR_TOP);
   g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, FLOOR_TOP, VW, 1);
-  for (const L of BG.layers) { const w = L.img.width * L.s, off = -((camX * L.speed) % w); for (let x = off; x < VW; x += w) g.drawImage(L.img, x, L.y, w, L.img.height * L.s); }
+  for (const L of BG.layers) { const w = L.img.width * L.s, off = -((camX * L.speed) % w); for (let x = off; x < VW; x += w) { if (L.once && x > off) break; g.drawImage(L.img, x, L.y, w, L.img.height * L.s); } }
 }
 // which of Corwin's frames is showing: every state maps its own progress onto the 8 frames of its action
 const pf = (p, n) => clamp(Math.floor(clamp(p, 0, 1) * n), 0, n - 1);
@@ -651,6 +651,8 @@ function devDraw() {
 
 // ---------- boot ----------
 $('#startBtn').onclick = () => { startGame(); };
+$('#artNew').onclick = () => CLASSIC.set('new'); $('#artClassic').onclick = () => CLASSIC.set('classic');
+$(CLASSIC.active ? '#artClassic' : '#artNew').style.outline = '2px solid #E8D8A8';
 $('#retryBtn').onclick = retry; $('#againBtn').onclick = () => { $('#win').hidden = true; startGame(); };
 $('#resumeBtn').onclick = togglePause; $('#pauseBtn').onclick = togglePause;
 layout();
