@@ -88,3 +88,11 @@ Two looks, switchable on the title screen or with `?art=classic` / `?art=new` (r
 - **Classic art**: Shadow Road 1's own art for Bloomwild Vale, baked frame by frame from the original: the eight foes (Jellybloom, Thornboar, Pollen Pixie, Lantern Drone, Briar Bandit, Thorn Archer, Moss Sentinel, Mossling Golem) and Old Mossback, each with idle / walk / wind-up / hurt / down / KO and one clip per attack plan (boss: roar, emerge, phase too), and the three places (the golden-hour road, the Thornwood Hollow, the Sunken Grove) as parallax layers. Corwin stays the new sprites. Files: `art/classic/`, how it was made: `tools/classic/README.md`. Nothing in `art/atlas` or the new-art path was touched, so supplied art simply replaces it later.
 
 The state before classic art is commit `4a1b9a5` on this branch (also tagged `pre-classic-art` locally): `git checkout 4a1b9a5` gets it back.
+
+## Update: kit 3 (spin finish, spin flourish, fx.js)
+
+- `light-3.png` is now the 16-pose spin finish (4x4 cells of 480x288) and `Spin-flourish.png` is the 16-pose spin flourish. Both are grid sets (`sword_light3`, `flourish`), timed from `kit.js` (live poses 3 and 11).
+- **The spin finish (L, L, L) cuts twice:** art poses 3 and 11, each its own hit (40% and 60% of the move's damage, the second with extra knockback), as Nightfall.html does. SR1's damage numbers are kept, not the kit's (14/12/20).
+- **Spin flourish** replaces the old six-pose row everywhere it was used (L,L,L,L Flourish; Heavy then Light Moulinet; Heavy in the air Falling Petal). `js/fx.js` is the updated streak file and draws a 'spin flourish' streak on it.
+- Chain branch points, step-in on follow-ups and the sword streaks follow the reference; dash/hurt/jump/KO, idle, walks and the other extra moves were unchanged in this kit.
+- Prompt for a dedicated Balestra (the second Heavy, which is currently the heavy cut): `ART_PROMPTS_CHATGPT.md` section H4. Put the sheet at the top of your next kit zip as `balestra.png`.

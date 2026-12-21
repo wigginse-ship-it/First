@@ -989,6 +989,77 @@ size, weight and the wide stance, and keep frames 1 and 12 as the standing guard
 
 ---
 
+### H4. HH, the Balestra (12 frames), paste this
+Heavy, Heavy currently plays the Lunge sheet again with a hop, which reads as the same move twice. This is a dedicated
+second blow: **airborne and coming down**, where the first Heavy (the Lunge) is a grounded, chest-high thrust.
+
+- **Image 1:** `idle.png`. **Image 2:** `heavy.png` (the weight and style to match).
+- **Image 3:** the **Lunge** row cropped out of `Corwin-alpha.png` (the first Heavy, already approved). Add the line:
+  *"Image 3 is the previous blow, already approved. Frame 1 of this sheet continues directly from its last frame."*
+
+```
+You are drawing one animation sprite sheet for a 2D dark-fantasy beat-'em-up. Image 1 is the hero, Corwin. Image 2 is a
+finished sheet of his heavy attack, showing the exact drawing style, size and weight I want. Image 3 is the blow that
+comes just before this one. Match all three.
+
+THE CHARACTER (identical in every frame)
+Corwin: a lean young swordsman seen in strict side profile, facing RIGHT. Wavy dark-brown hair to the nape, short
+stubble, white lace cravat. Dark quilted leather jerkin with a scale-like pattern, brown belt, dark trousers, silver
+segmented plate guard on the arm and shoulder, silver knee guards, brown boots. A long, ragged, charcoal-grey cloak with
+feathered torn edges streams behind him and follows his motion with a little delay. His thin rapier is DRAWN in his right hand.
+
+THE STYLE
+Painterly dark-fantasy pixel-art: chunky hand-pixelled shapes with dry-brush texture, muted pewter / charcoal / leather
+palette, soft light from the upper left, forms separated by value instead of black outlines. Same body size, same
+proportions and same colours in every frame.
+
+THE SHEET
+A landscape canvas, 1536 x 1024, divided into an invisible grid of 4 columns x 3 rows of equal cells (12 frames, read
+left to right, top row then bottom row). One figure per cell, centred horizontally, and the soles of his feet on one
+shared line near the bottom of every cell (about 7% above the cell's bottom edge) in every frame where he is standing.
+The figure is the same size in every cell. Nothing (blade, cloak) may cross into a neighbouring cell. Plain, flat,
+single-colour background (#C8B8A0), no ground line, no shadow, no text, no frame numbers, no grid lines.
+In the frames where he is in the air the body rises above the shared line (frames 4 to 7), but he must still fit inside
+his own cell. The other frames sit on the line.
+
+THE ANIMATION
+The frames are consecutive moments of one move, played at about 12 frames per second: a clear wind-up (anticipation),
+fast frames of extension, one frame of contact where the blow lands, then follow-through and a return toward the ready
+stance. Motion is drawn in the limbs and cloak, never as speed lines or trails (effects are drawn separately).
+
+ACTION: the SECOND heavy blow, the Balestra: a leaping, DESCENDING strike. It must look clearly different from image 3
+(the Lunge, a flat thrust from a low crouch with the blade at chest height). Here he springs forward off both feet,
+rises with the blade cocked HIGH behind his head, and drives it DOWN and forward as he comes down, landing in a deep
+lunge on the strike. The off-hand and the cloak trail up behind him while he is airborne.
+Twelve frames. The frames marked KEY are the main poses; the others are in-betweens that smooth the motion, so
+consecutive frames differ only a little. Frame 1 is the same pose as the last frame of image 3 and frame 12 returns to
+the standing guard with the blade low on his right, so the blows join with no jump.
+1 KEY: the pose image 3 ends in.
+2 in-between: halfway from frame 1 to frame 3.
+3 KEY: crouch: knees deeply bent, weight on the back leg, the blade hand drawing back and UP beside his head.
+4 KEY: the spring: both feet leaving the ground, the body stretching forward and up, the blade cocked behind his head, the cloak snapping back.
+5 in-between: halfway from frame 4 to frame 6, at the top of the jump, knees tucked, the blade high.
+6 in-between: three quarters of the way from frame 5 to frame 7, descending, the front foot reaching down, the blade beginning to fall.
+7 KEY: the dive: still in the air, body tilted forward and down, the arm swinging the blade down and forward in a fast arc, the cloak streaming up behind him.
+8 KEY: contact: both feet landing, front knee deeply bent, back leg straight, the arm fully extended with the blade driven DOWN and forward at about waist height, the body low and long, the cloak whipping forward over his shoulder.
+9 in-between: halfway from frame 8 to frame 10, the lunge held, the weight settling.
+10 KEY: the blade pulled free, rising back toward the guard, the body beginning to straighten.
+11 in-between: halfway from frame 10 to frame 12.
+12 KEY: back to the standing guard, the blade low on his right.
+```
+Timing (keep it for me, do not paste): 80 · 70 · 90 · 40 · 35 · 35 · 40 · 110 (HIT) · 45 · 60 · 60 · 80 (about 745 ms in all). Live frame: 8 (zero-based 7).
+
+**Where to put it:** name the finished sheet **`balestra.png`** and put it at the top level of your next kit zip, next to
+`light.png` and `heavy.png`. It should be 4 columns x 3 rows of 480 x 288 cells (1920 x 864), pivot (240,267), the same as
+the other sword sheets. If you want your own timings used, add an entry to `Corwin.json` under `actions`, like this, and I
+will read it instead of the numbers above:
+
+    "balestra": { "file": "balestra.png", "pivot": [240, 267], "durationsMs": [ ...12 numbers... ], "activeZeroBased": [7, 7] }
+
+(If you keep the repo, you can also drop it straight into `shadow-road-2/art/sheets/corwin-kit/balestra.png`.) Any frame
+count from 8 to 16 works, as long as the grid is 4 columns and the cells are 480 x 288. Tell me when it is in and I will wire
+it into Heavy, Heavy (the Balestra keeps its hop and forward travel) and send the spin and light-combo checks again.
+
 ## 8. Correction prompts (paste the one that matches the problem, with the image attached)
 
 **Drifting size or feet:**

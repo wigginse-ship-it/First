@@ -21,7 +21,7 @@ const RAPIER = {
   tree: {
     L:    { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light' },
     LL:   { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light2' },
-    LLL:  { name: 'Flèche', dur: .34, h: [.3, .62], x1: 88, dmg: 10, kb: 165, lunge: 224, power: 1, clip: 'attack_light3' },
+    LLL:  { name: 'Flèche', dur: .34, h: [.3, .62], x1: 88, dmg: 10, kb: 165, lunge: 224, power: 1, clip: 'attack_light3', twin: [[2, .4, 0], [10, .6, 60]] },   // the spin finish cuts twice: art frames 3 and 11, 40% and 60% of the damage, the second knocks back harder
     LLLL: { name: 'Flourish', dur: .5, h: [.18, .82], x1: 66, dmg: 5, kb: 128, around: 1, multi: .1, lunge: 42, power: 1, clip: 'flourish' },
     H:    { name: 'Lunge', dur: .42, h: [.36, .62], x1: 100, dmg: 13, kb: 195, lunge: 301, power: 1, wall: 1, clip: 'lunge' },
     HH:   { name: 'Balestra', dur: .5, h: [.42, .66], x1: 96, dmg: 14, kb: 225, hop: 170, lunge: 182, power: 2, clip: 'attack_heavy' },
@@ -55,6 +55,7 @@ function bindTimings() {
     const tot = Sprites.totalMs('corwin', m.clip), [t0, t1] = Sprites.spanMs('corwin', m.clip, c.active[0], c.active[1]);
     m.dur = tot / 1000; m.h = [t0 / tot, t1 / tot]; m.timedBy = m.clip;
     m.chainAt = (window.KIT && KIT.chain && KIT.chain[c.src]) ? KIT.chain[c.src] / 1000 : 0;   // the art's own branch point: a queued press leaves the recovery frames out from here
+    if (m.twin) m.winK = m.twin.map(([f, frac, kb]) => { const [a, b] = Sprites.spanMs('corwin', m.clip, f, f); return [a / tot, b / tot, frac, kb]; }); else m.winK = null;   // separate live windows, each its own hit
     if (m.step) m.stepV = m.step / ((t1 - t0) / 1000);     // the small forward step across the extension, as a speed
   }
 }

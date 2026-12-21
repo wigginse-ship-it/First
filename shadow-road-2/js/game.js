@@ -117,7 +117,7 @@ function pickMove(key) {
 function begin(m) {
   if (!m) return;
   const air = P.z > 3;
-  P.state = 'atk'; P.move = m; P.t = 0; P.q = null; P.hits = new Map(); P.seq = air ? '' : m.key; P.seqT = 0;
+  P.state = 'atk'; P.move = m; P.t = 0; P.q = null; P.hits = new Map(); P.winI = -1; P.seq = air ? '' : m.key; P.seqT = 0;
   if (Math.abs(input.mx) > .3) P.facing = sgn(input.mx);
   P.vx = (m.lunge || 0) * P.facing * (P.shrink < 1 ? P.shrink : 1);
   if (m.dive) { P.vz = 0; P.diveGo = false; P.diveZ = P.z; P.jvx = P.jvx || 0; }
@@ -174,7 +174,8 @@ function updatePlayer(dt) {
       // hold Heavy through a Falling Petal and it becomes the dive; the dive hangs through its wind-up poses, then is thrown down by the art's thrust frame
       if (m.key === 'JH' && P.z > 3 && held.heavy && P.holdH >= .25) { begin(RAPIER.tree.AH); break; }
       if (m.dive && !P.diveGo) { P.z = P.diveZ; P.vz = 0; if (k >= m.h[0]) { P.diveGo = true; P.vz = -560; P.vx = P.facing * 230; } }
-      if (k >= m.h[0] && k <= m.h[1] && (!m.dive || P.diveGo)) doHits(m);
+      if (m.winK) { for (let i = 0; i < m.winK.length; i++) { const w = m.winK[i]; if (k >= w[0] && k <= w[1]) { if (P.winI !== i) { P.winI = i; P.hits = new Map(); } doHits(Object.assign({}, m, { dmg: Math.round(m.dmg * w[2]), kb: m.kb + w[3] })); } } }
+      else if (k >= m.h[0] && k <= m.h[1] && (!m.dive || P.diveGo)) doHits(m);
       if (m.stepV && k >= m.h[0] && k <= m.h[1]) P.x += P.facing * m.stepV * dt;                 // a small step into the light thrust, spread over its extension
       if (P.z <= 3 && !m.fly && (P.vx || m.stepV)) stopAtFoe(px0);   // a lunge or step ends in front of the foe it is aimed at, never through it (the longer, art-timed swings arrive later than they used to)
       if (m.launcher && k >= m.h[0] && P.z <= 0) P.vz = Math.max(P.vz, m.launchVz || 330);       // the Rising Moon lifts him (the art lifts him a little too, so less here)
@@ -551,8 +552,8 @@ function drawPlayer(sx, sy) {
   const ok = Sprites.draw(g, 'corwin', clip, fi, sx, sy - P.z, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1 });
   if (!ok) Sprites.greybox(g, sx, sy - P.z, 12 * P.shrink, 62 * P.shrink, 'Corwin', clip, '#E8D8A8');
   // the supplied sword streak (js/fx.js) rides on the two ground sword clips, in the sprite's own pixel space; it keys off the move's elapsed time, which stands still in hit stop
-  if (ok && P.state === 'atk' && typeof swordFX === 'function' && /^attack_(light[23]?|heavy)$/.test(clip)) {
-    g.save(); g.translate(sx, sy - P.z); g.scale((P.facing < 0 ? -1 : 1) * ART.corwin.scale * P.shrink, ART.corwin.scale * P.shrink); swordFX(g, (clip === 'attack_light' ? 'light' : clip === 'attack_light2' ? 'return cut' : clip === 'attack_light3' ? 'spin finish' : 'heavy'), P.t * 1000); g.restore();
+  if (ok && P.state === 'atk' && typeof swordFX === 'function' && /^(attack_(light[23]?|heavy)|flourish)$/.test(clip)) {
+    g.save(); g.translate(sx, sy - P.z); g.scale((P.facing < 0 ? -1 : 1) * ART.corwin.scale * P.shrink, ART.corwin.scale * P.shrink); swordFX(g, (clip === 'attack_light' ? 'light' : clip === 'attack_light2' ? 'return cut' : clip === 'attack_light3' ? 'spin finish' : clip === 'flourish' ? 'spin flourish' : 'heavy'), P.t * 1000); g.restore();
   }
   if (debug) { g.fillStyle = '#FFE08A'; g.font = '8px monospace'; g.textAlign = 'center'; g.fillText(`${clip}#${fi}`, sx, sy - P.z - 80); if (P.state === 'atk' && P.t / P.move.dur >= P.move.h[0] && P.t / P.move.dur <= P.move.h[1]) { g.strokeStyle = '#ff4466'; const x0 = P.move.around ? sx - P.move.x1 : sx; g.strokeRect(P.move.around ? x0 : (P.facing > 0 ? sx : sx - P.move.x1), sy - P.z - 40, P.move.around ? P.move.x1 * 2 : P.move.x1, 40); } }
 }
@@ -639,7 +640,7 @@ function devDraw() {
   list.forEach((name, k) => { const bound = bindingsOf(name).length > 0; g.fillStyle = k === dev.i ? '#fff' : bound ? '#CBBFB2' : '#E0707F'; g.font = (k === dev.i ? '700 ' : '') + '10px sans-serif'; g.fillText((k < 9 ? (k + 1) + ' ' : '  ') + name + (bound ? '' : '  (unbound)'), 12, 34 + k * 14.5); });
   if (dev.grid) { g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(190, fy + .5); g.lineTo(VW - 10, fy + .5); g.moveTo(cx + .5, 40); g.lineTo(cx + .5, fy + 20); g.stroke(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillText('feet / pivot', 196, fy + 12); }
   const SC = 1.7; Sprites.draw(g, 'corwin', c, dev.f, cx, fy, { flip: dev.flip, scale: SC });
-  if (/^attack_(light[23]?|heavy)$/.test(c) && typeof swordFX === 'function') { g.save(); g.translate(cx, fy); g.scale((dev.flip ? -1 : 1) * ART.corwin.scale * SC, ART.corwin.scale * SC); swordFX(g, (c === 'attack_light' ? 'light' : c === 'attack_light2' ? 'return cut' : c === 'attack_light3' ? 'spin finish' : 'heavy'), dev.t); g.restore(); }
+  if (/^(attack_(light[23]?|heavy)|flourish)$/.test(c) && typeof swordFX === 'function') { g.save(); g.translate(cx, fy); g.scale((dev.flip ? -1 : 1) * ART.corwin.scale * SC, ART.corwin.scale * SC); swordFX(g, (c === 'attack_light' ? 'light' : c === 'attack_light2' ? 'return cut' : c === 'attack_light3' ? 'spin finish' : c === 'flourish' ? 'spin flourish' : 'heavy'), dev.t); g.restore(); }
   // a 89-unit marker: his standing height, to judge a clip's scale by
   g.strokeStyle = 'rgba(216,170,85,.5)'; g.beginPath(); g.moveTo(cx + 150, fy); g.lineTo(cx + 150, fy - 89 * SC); g.stroke(); g.fillStyle = '#D8AA55'; g.fillText('standing', cx + 154, fy - 89 * SC + 8);
   g.fillStyle = '#F4EADB'; g.font = '700 11px sans-serif'; g.fillText(`${c}   frame ${dev.f + 1}/${n}   ${ms[dev.f]} ms   (${ms.reduce((a, b) => a + b, 0)} ms in all)`, 190, 20);

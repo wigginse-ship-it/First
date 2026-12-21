@@ -25,7 +25,8 @@ const ART = {
       { dir: 'art/grid/corwin/', cell: [480, 288], cols: 4, count: 16, pivot: [240, 267], k: 1, files: ['idle_drawn', 'idle_sheathed'] },                // idle, sword drawn / sheathed (16 frames, 180 ms each)
       { dir: 'art/grid/corwin/', cell: [320, 256], cols: 4, count: 8, pivot: [160, 233], k: 1, files: ['walk_drawn', 'walk_sheathed'] },                 // walk, sword drawn / sheathed (halved from 640x512; 90 ms a frame)
       { dir: 'art/grid/corwin/', cell: [320, 256], cols: 4, count: 8, pivot: [160, 233], k: 1, files: ['overhead_smash'] },                              // Nightfall's overhead smash, kept as its own move (effects baked into the frames)
-      { dir: 'art/grid/corwin/', cell: [480, 288], cols: 4, count: 8, pivot: [240, 267], k: 1, files: ['sword_light', 'sword_light2', 'sword_light3', 'sword_heavy'] },                 // the two ground sword attacks
+      { dir: 'art/grid/corwin/', cell: [480, 288], cols: 4, count: 8, pivot: [240, 267], k: 1, files: ['sword_light', 'sword_light2', 'sword_heavy'] },                 // the two ground sword attacks
+      { dir: 'art/grid/corwin/', cell: [480, 288], cols: 4, count: 16, pivot: [240, 267], k: 1, files: ['sword_light3', 'flourish'] },      // the spin finish and the spin flourish: 16 poses each (4x4 cells)
     ],
     pack: { kit: 'art/grid/corwin/kit.js', image: 'art/grid/corwin/extra.webp', k: 1.39 },                                                                // the twelve extra moves
     clips: {
@@ -54,7 +55,7 @@ const ART = {
       riposte:      { src: 'riposte',     timed: 1, active: [3, 3] },   // contact on pose 4, after a successful parry
       charge:       { src: 'charge',      timed: 1, hold: [1, 2] },     // held by alternating poses 2-3
       lunge:        { src: 'lunge',       timed: 1, active: [2, 2] },   // contact on pose 3
-      flourish:     { src: 'flourish',    timed: 1, active: [1, 4] },   // active poses 2-5
+      flourish:     { src: 'flourish',    timed: 1 },                   // 16 poses; live poses 3-11 come from kit.js
       rising_moon:  { src: 'rising_moon', timed: 1, active: [2, 3] },   // launch on pose 3, rising strike 3-4
       victory:      { src: 'victory',     timed: 1, hold: 2, bound: 'level clear' },
     },
