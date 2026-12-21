@@ -536,7 +536,7 @@ const pf = (p, n) => clamp(Math.floor(clamp(p, 0, 1) * n), 0, n - 1);
 function playerClip() {
   const m = P.move;
   switch (P.state) {
-    case 'atk': return [m.clip, m.timedBy ? Sprites.frameAtMs('corwin', m.clip, P.t * 1000) : Sprites.strikeFrame('corwin', m.clip, P.t / m.dur, m.h)];   // timed: the art's own frame times; otherwise stretched
+    case 'atk': return [m.clip, m.timedBy ? Sprites.frameAtMs('corwin', m.clip, P.t * 1000 * (m.rate || 1)) : Sprites.strikeFrame('corwin', m.clip, P.t / m.dur, m.h)];   // timed: the art's own frame times; otherwise stretched
     case 'dodge': return ['dodge', pf(1 - P.t / .28, 8)];
     case 'hurt': return ['hurt', pf(1 - P.t / (P.hurtT0 || .3), 8)];
     case 'down': { const e = .7 - P.t; return e < .26 ? ['down', 0] : ['getup', Sprites.frameAtMs('corwin', 'getup', (e - .26) * 1000)]; }   // lies a moment, then gets up on the art's own timing
@@ -564,7 +564,7 @@ function drawPlayer(sx, sy) {
   if (!ok) Sprites.greybox(g, sx, sy - P.z, 12 * P.shrink, 62 * P.shrink, 'Corwin', clip, '#E8D8A8');
   // the supplied sword streak (js/fx.js) rides on the two ground sword clips, in the sprite's own pixel space; it keys off the move's elapsed time, which stands still in hit stop
   if (ok && P.state === 'atk' && typeof swordFX === 'function' && /^(attack_(light[23]?|heavy)|flourish)$/.test(clip)) {
-    g.save(); g.translate(sx, sy - P.z); g.scale((P.facing < 0 ? -1 : 1) * ART.corwin.scale * P.shrink, ART.corwin.scale * P.shrink); swordFX(g, (clip === 'attack_light' ? 'light' : clip === 'attack_light2' ? 'return cut' : clip === 'attack_light3' ? 'spin finish' : clip === 'flourish' ? 'spin flourish' : 'heavy'), P.t * 1000); g.restore();
+    g.save(); g.translate(sx, sy - P.z); g.scale((P.facing < 0 ? -1 : 1) * ART.corwin.scale * P.shrink, ART.corwin.scale * P.shrink); swordFX(g, (clip === 'attack_light' ? 'light' : clip === 'attack_light2' ? 'return cut' : clip === 'attack_light3' ? 'spin finish' : clip === 'flourish' ? 'spin flourish' : 'heavy'), P.t * 1000 * (P.move.rate || 1)); g.restore();
   }
   if (debug) { g.fillStyle = '#FFE08A'; g.font = '8px monospace'; g.textAlign = 'center'; g.fillText(`${clip}#${fi}`, sx, sy - P.z - 80); if (P.state === 'atk' && P.t / P.move.dur >= P.move.h[0] && P.t / P.move.dur <= P.move.h[1]) { g.strokeStyle = '#ff4466'; const x0 = P.move.around ? sx - P.move.x1 : sx; g.strokeRect(P.move.around ? x0 : (P.facing > 0 ? sx : sx - P.move.x1), sy - P.z - 40, P.move.around ? P.move.x1 * 2 : P.move.x1, 40); } }
 }
