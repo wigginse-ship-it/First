@@ -97,3 +97,7 @@ the places, scenery, props, pickups, effects and air from `tools/import_environm
 ## Old Mossback (art/boss)
 
 His animation package (18 sheets of 640 x 512 cells at 18 fps, plus the effect sheets) is imported by `tools/import_mossback.py` into `art/boss/` and read by the sprite engine (`bosssets` in `js/art.js`); `js/boss.js` draws his effects. Moves: bite, sweep, roll, erupt, submerge/emerge, stomp (x3), charge, tail spin, and the air-sac pair Gale (inflate, blow) and Seed Volley (spit). Phase 2 adds the sac moves; phase 3 chains Volley into Gale. Not built yet from the package: tired, stagger, enrage, trip, turn, the part-break swaps and the part icons.
+
+
+## Parry (Rapier only)
+Dodge with **no direction held** raises a parry instead (the `parry` clip; deflect on pose 2, window about 0.05-0.27 s). A blow that lands inside it is turned aside: freeze-frame, flash, the attacker is thrown open (a boss loses its armor and is staggered), Corwin flash-steps to it and answers with the **Riposte** (guaranteed crit, ignores boss armor) straight into the **Parry Flourish** (whirling multi-hit, ends in a knockdown). He is untouchable throughout. A miss costs about 0.4 s plus a 0.25 s lockout. Hold a direction and the dodge works as before. `RAPIER.parry` switches it on, so other weapons get none until it is set for them.

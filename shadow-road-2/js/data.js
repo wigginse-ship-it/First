@@ -18,7 +18,7 @@ const MAX_HP = 100;
 //   lunge/hop = the body's own motion; multi = re-hit interval; around = hits both sides; power 0-2 = blow weight.
 //   clip: which of Corwin's animations plays (art.js says what each clip is, and which frames are the blow).
 const RAPIER = {
-  name: 'Rapier', reach: 44,
+  name: 'Rapier', reach: 44, parry: 1,   // parry: dodge in place (no direction held) raises a parry; only this weapon has one for now
   tree: {
     L:    { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light' },
     LL:   { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light2' },
@@ -40,6 +40,9 @@ const RAPIER = {
     D:    { name: 'Backspin Flèche', dur: .55, h: [.42, .76], x1: 90, dmg: 11, kb: 285, lunge: 364, power: 1, wall: 1, clip: 'attack_light' },
     DX:   { name: 'Rushing Cut', dur: .5, h: [.32, .6], x1: 90, dmg: 16, kb: 300, lunge: 430, power: 2, clip: 'attack_heavy' },
     RH:   { name: 'Overhead Smash', dur: .8, h: [.625, .875], x1: 96, dmg: 16, kb: 300, lunge: 290, power: 2, wall: 1, rate: 1.3, clip: 'overhead_smash' },   // Heavy out of a dodge: Nightfall's overhead smash, added alongside everything else
+    // the counter after a successful parry (never reached from the keys): a thrust that cannot be shrugged off, straight into a whirling Flourish
+    RIP:  { name: 'Riposte', dur: .5, h: [.5, .8], x1: 120, dmg: 22, kb: 15, power: 2, noDown: 1, counter: 1, crit: 1, next: 'RIPF', clip: 'riposte' },
+    RIPF: { name: 'Parry Flourish', dur: .6, h: [.18, .85], x1: 84, dmg: 7, kb: 40, around: 1, multi: .07, lunge: 0, power: 1, counter: 1, finalDownP: 1, clip: 'flourish' },
     R:    { name: 'Low Lunge', dur: .32, h: [.22, .6], x1: 78, dmg: 13, kb: 200, lunge: 420, power: 1, clip: 'lunge' },
   },
 };

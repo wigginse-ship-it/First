@@ -192,8 +192,41 @@ function begin(m) {
   sfx('swing'); P.running = false;
 }
 function startDodge() {
+  if (RAPIER.parry && !input.mx && !input.my && (P.parryCd || 0) <= 0) { startParry(); return; }   // no direction held: a parry, not a dodge
   const dx = input.mx || P.facing, dy = input.my;
   P.state = 'dodge'; sfx('dodge'); P.t = .28; P.seq = ''; P.dvx = dx * 330; P.dvy = dy * 150; if (Math.abs(dx) > 0) P.facing = sgn(dx); P.inv = Math.max(P.inv, .3); P.running = false;
+}
+// ----- the parry: raise the blade in place; a blow landing inside the window is turned aside and answered with the Riposte -> Parry Flourish
+function startParry() {
+  P.state = 'parry'; P.t = 0; P.seq = ''; P.q = null; P.vx = 0; P.running = false; P.move = null; sfx('swing');
+}
+function parrySuccess(fromX) {
+  let tgt = null, bd = 520;
+  for (const e of enemies) { if (e.dead || e.hidden || e.state === 'enter') continue; const dd = Math.abs(e.x - fromX) + Math.abs(e.y - P.y) * 1.5; if (dd < bd) { bd = dd; tgt = e; } }
+  P.inv = Math.max(P.inv, .9); P.state = 'pwait'; P.t = 0; P.ptgt = tgt; P.vx = 0; P.hits = new Map();
+  if (tgt) P.facing = sgn(tgt.x - P.x) || P.facing;
+  hitstop = Math.max(hitstop, .2); flashT = Math.max(flashT, .1); flashCol = '255,244,200'; zoomP = Math.max(zoomP, .07); shake = Math.max(shake, 7); sfx('crit', 'bandit', 2);
+  impact('ring', P.x + P.facing * 30, P.y, P.z + 52, { life: .35, size: 64, col: '255,244,200' });
+  burst(P.x + P.facing * 30, P.y, P.z + 52, ['#FFFFFF', '#FFE9A8', '#BFE6FF'], 16, 'glint', P.facing, 1.2);
+  floatText(P.x, P.y, 96, 'PARRY!', '#FFE9A8', 17);
+  if (tgt) {   // the attacker is thrown open
+    const heavyBoss = tgt.boss; tgt.armorT = 0; tgt.cd = Math.max(tgt.cd, .6);
+    if (tgt.state === 'wind' || tgt.state === 'atk' || tgt.state === 'hunt') { tgt.state = 'hurt'; tgt.t = 0; tgt.plan = null; tgt.hidden = false; tgt.vx = 0; tgt.hit = true; tgt.flash = .15; tgt.vx = -sgn(P.x - tgt.x) * 60; if (heavyBoss) tgt.poiseL = Math.min(tgt.poiseL, 1); }
+  }
+}
+function updateParry(dt) {
+  P.t += dt; P.vx = 0;
+  if (P.t >= .4) { P.state = 'free'; P.parryCd = .25; }
+}
+function updatePwait(dt) {   // the beat after the deflect: held on the parry pose, then he is gone from here and into the Riposte
+  P.t += dt;
+  if (P.t < .12) return;
+  const e = P.ptgt; P.ptgt = null;
+  if (e && !e.dead) {
+    const ox = P.x; P.x = clamp(e.x - P.facing * (hwOf(e) * .55 + 30), camX + 24, camX + VWZ - 24); P.y = clamp(e.y + 2, FLOOR_TOP + 4, FLOOR_BOT);   // a flash step to the attacker
+    burst((ox + P.x) / 2, P.y, 40, ['#FFFFFF', '#BFE6FF'], 10, 'glint', P.facing, 1); impact('ring', P.x, P.y, 40, { life: .25, size: 40, col: '200,230,255' });
+  }
+  P.state = 'free'; P.move = null; begin(RAPIER.tree.RIP); P.facing = e ? (sgn(e.x - P.x) || P.facing) : P.facing; P.inv = Math.max(P.inv, .8);
 }
 // keep an attack's forward motion from carrying him through a foe straight ahead in his lane (it stops a body's width short)
 function stopAtFoe(prevX) {
@@ -212,6 +245,7 @@ function updatePlayer(dt) {
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
   if (P.seqT > 0) { P.seqT -= dt; if (P.seqT <= 0) P.seq = ''; }
   const sp = SPX * W_SPEED * P.shrink, grounded = P.z <= 0 && P.vz <= 0;
+  if (P.parryCd > 0) P.parryCd -= dt;
   if (held.heavy) P.holdH += dt; else P.holdH = 0;                                    // how long Heavy has been held (held in the air it becomes the dive)
   if (held.light) P.holdL += dt; else { P.holdL = 0; P.holdUsed = false; }   // how long Attack has been held, from the press (a held Attack becomes Rising Moon)
   switch (P.state) {
@@ -249,8 +283,9 @@ function updatePlayer(dt) {
       // an earlier press is ignored; a dodge pressed after 40% cancels the recovery
       if (k <= .3 && buf && (buf.b === 'light' || buf.b === 'heavy')) buf = null;            // (too early: ignored, as in SR1)
       if (k > .3 && !P.q) P.q = want('light') ? 'light' : want('heavy') ? 'heavy' : null;
-      if (k > .4 && !air && want('dodge')) { P.q = null; startDodge(); break; }
+      if (k > .4 && !air && !m.counter && want('dodge')) { P.q = null; startDodge(); break; }
       if (P.q && m.chainAt && P.t >= m.chainAt && !air && P.t < m.dur) { const q = P.q; P.q = null; P.state = 'free'; P.move = null; begin(pickMove(q)); break; }   // the art's branch point: a queued press goes straight on, the recovery frames are left out
+      if (P.t >= m.dur && m.next) { P.state = 'free'; P.move = null; P.q = null; begin(RAPIER.tree[m.next]); P.inv = Math.max(P.inv, .7); break; }
       if (P.t >= m.dur && !(m.dive && P.z > 0)) {
         const q = P.q || (want('light') ? 'light' : want('heavy') ? 'heavy' : null); P.q = null; P.state = 'free'; P.move = null;
         if (!air) P.seqT = .38;
@@ -258,6 +293,8 @@ function updatePlayer(dt) {
       }
       break;
     }
+    case 'parry': updateParry(dt); break;
+    case 'pwait': updatePwait(dt); break;
     case 'dodge':
       P.t -= dt; P.x += P.dvx * dt; P.y += P.dvy * dt; P.dvx *= Math.pow(.15, dt);
       if (P.t < .2 && want('light')) { begin(RAPIER.tree.R); break; }
@@ -302,7 +339,7 @@ function inReach(m, e) {
 function doHits(m) {
   const now = P.t;
   for (const e of enemies) {
-    if (e.dead || e.hidden || e.state === 'enter' || (e.state === 'down' && !e.boss && !m.launcher)) continue;
+    if (e.dead || e.hidden || e.state === 'enter' || (e.state === 'down' && !e.boss && !m.launcher && !m.counter)) continue;
     const last = P.hits.get(e); if (last !== undefined && !(m.multi && now - last >= m.multi)) continue;
     if (!inReach(m, e)) continue;
     P.hits.set(e, now); strike(e, m);
@@ -317,7 +354,7 @@ function critChance(e) {
   return Math.min(.35 * 2.05, c * 2.05);
 }
 function strike(e, m) {
-  const dir = m.around ? (Math.sign(e.x - P.x) || P.facing) : P.facing, crit = Math.random() < critChance(e);
+  const dir = m.around ? (Math.sign(e.x - P.x) || P.facing) : P.facing, crit = !!m.crit || Math.random() < critChance(e);
   let dmg = Math.round(m.dmg * rand(.9, 1.1) * (crit ? 2.8 : .78));
   if (P.z > 15 && e.z > 6) dmg = Math.round(dmg * 1.25);
   if (e.shrink < .8) dmg = Math.round(dmg * 1.4);
@@ -345,7 +382,7 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   if (e.hp <= 0) { killEnemy(e, dir, m); return; }
   const heavy = m.power === 2 || m.launch || m.launcher;
   e.facing = -dir;
-  if (e.boss && ((e.state === 'wind' || e.state === 'atk' || e.state === 'hunt') || e.armorT > 0)) { e.vx += dir * (m.kb || 0) * e.def.weight * .1; e.poiseL -= heavy ? 1 : .5; if (e.state === 'idle' || e.state === 'recover' || e.poiseL > 0 || e.armorT > 0) return; }   // armoured: mid-attack, or just after a stagger, blows do not interrupt him: you have to dodge, not mash
+  if (e.boss && !m.counter && ((e.state === 'wind' || e.state === 'atk' || e.state === 'hunt') || e.armorT > 0)) { e.vx += dir * (m.kb || 0) * e.def.weight * .1; e.poiseL -= heavy ? 1 : .5; if (e.state === 'idle' || e.state === 'recover' || e.poiseL > 0 || e.armorT > 0) return; }   // armoured: mid-attack, or just after a stagger, blows do not interrupt him: you have to dodge, not mash
   if (e.def.poise || e.boss) { e.poiseL -= heavy ? 2 : 1; if (e.poiseL > 0 && !m.launch) { e.vx += dir * (m.kb || 0) * e.def.weight * .35; return; } e.poiseL = e.def.poise; }
   if (m.noStun && !e.boss && e.state !== 'wind') { e.vx += dir * (m.kb || 0) * .5 / e.def.weight; return; }
   if (e.state === 'wind' && !heavy && !m.launch && !e.boss && Math.random() < .4) { e.vx += dir * 20; return; } // some foes shrug a light blow off mid wind-up
@@ -381,6 +418,8 @@ function hitProp(p) {
   if (Math.random() < .25) loot.push({ kind: 'heal', x: p.x, y: p.y, z: 20, vz: 200, vx: 0, val: 20, t: 0 });
 }
 function playerDamage(dmg, fromX, big) {
+  if (P.state === 'parry' && P.t >= .05 && P.t <= .27 && P.hp > 0) { parrySuccess(fromX); return; }
+  if (P.state === 'pwait' || (P.move && P.move.counter && P.state === 'atk')) return;
   if (P.inv > 0 || P.state === 'dead' || P.state === 'dodge' || P.state === 'down' || (P.state === 'hurt' && P.knocked)) return;
   if (boss && !boss.dead && boss.def.ease) dmg = Math.max(1, Math.round(dmg * boss.def.ease.hurt));
   if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * 1)); // (a shrunken prince is hit as hard, but hits softer himself)
@@ -825,6 +864,8 @@ function playerClip() {
   flurryT = -1;
   switch (P.state) {
     case 'atk': { const f = flurryPose(); if (f) { flurryT = f[2]; return [f[0], f[1]]; } } return [m.clip, m.timedBy ? Sprites.frameAtMs('corwin', m.clip, P.t * 1000 * (m.rate || 1)) : Sprites.strikeFrame('corwin', m.clip, P.t / m.dur, m.h)];   // timed: the art's own frame times; otherwise stretched
+    case 'parry': return ['parry', Sprites.frameAtMs('corwin', 'parry', P.t * 1000)];
+    case 'pwait': return ['parry', 1];
     case 'dodge': return ['dodge', pf(1 - P.t / .28, 8)];
     case 'hurt': return ['hurt', pf(1 - P.t / (P.hurtT0 || .3), 8)];
     case 'down': { const e = .7 - P.t; return e < .26 ? ['down', 0] : ['getup', Sprites.frameAtMs('corwin', 'getup', (e - .26) * 1000)]; }   // lies a moment, then gets up on the art's own timing
