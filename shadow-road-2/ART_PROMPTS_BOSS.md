@@ -312,8 +312,8 @@ frames to look right, keep its position and tell me the new count.
 
 ## 7. What I will build in the game (so you know what each clip is for)
 - **Bite, sweep, roll, erupt, submerge/emerge, roar and the three phases** behave as in SR1 (same damage windows by contact frame).
-- **Gale** (new): wind-up (`inflate` 4 frames, with the sac glow growing and the telegraph on the ground), then `blow` shoves Corwin back and deals a little damage in a long wave in front of him. Corwin can jump or dodge through it.
-- **Seed Volley** (new): `spit` fires three seeds on frames 2 to 4; each is a travelling projectile with its own burst.
+- **Gale** (new): wind-up (`inflate` 6 frames, with the sac glow growing and the telegraph on the ground), then `blow` shoves Corwin back and deals a little damage in a long wave in front of him. Corwin can jump or dodge through it.
+- **Seed Volley** (new): `spit` fires three seeds on frames 2, 4 and 6; each is a travelling projectile with its own burst.
 - From phase 2 he mixes Gale and Seed Volley into his sequences; in phase 3 he chains Seed Volley into Gale.
 
 ---
