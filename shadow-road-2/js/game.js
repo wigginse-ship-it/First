@@ -262,6 +262,13 @@ function strike(e, m) {
   if (P.z > 15 && e.z > 6) dmg = Math.round(dmg * 1.25);
   if (e.shrink < .8) dmg = Math.round(dmg * 1.4);
   if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * .75));
+  // chances: the Flourish's last cut may knock down; the Heavies sometimes knock down or knock far, but not every time
+  if (m.downP || m.farP || m.finalDownP) {
+    const lastTick = m.finalDownP && P.t >= m.dur * m.h[1] - m.multi * 2.2, r = Math.random();
+    const down = lastTick ? r < m.finalDownP : (m.downP && r < m.downP);
+    const far = !down && m.farP && Math.random() < m.farP;
+    if (down || far) m = Object.assign({}, m, { knockDown: down, kb: far ? m.kb * 2.4 : m.kb, vzBoost: far });
+  }
   hurtEnemy(e, Math.max(1, dmg), dir, m, crit);
 }
 function hurtEnemy(e, dmg, dir, m, crit) {
@@ -277,7 +284,7 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   e.vx = dir * (m.kb || 0) / Math.max(.3, e.def.weight); e.plan = null; e.hidden = false;
   if (m.launch || m.launcher) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; }
   else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, 140); e.state = 'air'; }
-  else if (m.power === 2 && !m.noDown) { e.state = 'down'; e.t = 0; e.vz = 120; }
+  else if (m.knockDown || (m.power === 2 && !m.noDown)) { e.state = 'down'; e.t = 0; e.vz = 120; }
   else { e.state = 'hurt'; e.t = 0; }
 }
 function killEnemy(e, dir) {
