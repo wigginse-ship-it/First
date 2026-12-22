@@ -422,3 +422,25 @@ Leave any remaining cells empty. Every frame is the same creature at exactly the
 Name each one `<foe>_<sheet>.png` (for example `bandit_1.png`, `mossback_4.png`) and give them to me in a zip. I cut the clips by
 the frame counts above, pack them into the game's foe atlas, and switch each foe over from the classic art. Foes you have not
 sent yet keep the classic art, so you can replace them one at a time.
+
+## 9. Optional: knockdown fall poses (only if the current `down` clip does not read well when a foe is thrown)
+
+The game now uses each ground foe's `down` clip as the whole fall: **frame 1 while flying up, frame 2 on the way down and at touchdown, the last frame lying still.** If that looks off, replace or add these. One extra sheet per ground foe (bandit, archer, boar, slime, sentinel, golem, mossback), **4 columns, 384 x 384 cells (boss 640 x 640)**, same design reference as before (attach the foe's existing sheet as image 1 so the design matches exactly), same painted style, same lighting, transparent background, character facing right, feet/body baseline on the same line as the idle frames, nothing cropped.
+
+Paste this, once per foe:
+
+> Image 1 is the design reference for **[FOE NAME]**. Draw a 4 x 2 sprite sheet, 8 frames, each in its own 384 x 384 cell (transparent background, no text, no grid lines, character facing right). The frames are one continuous **knockdown** sequence of the same character, with identical proportions, colours and painted style as image 1:
+> 1. **Launch**: struck from the left, body just leaving the ground, torso arching back, arms and weapon flung out and forward, face grimacing. Feet still low in the cell.
+> 2. **Rising**: body leaning back about 20 degrees, legs kicked up behind, limbs loose.
+> 3. **Apex**: body horizontal-ish at the top of the arc, limbs splayed, the most dramatic pose. Floats in the upper half of the cell.
+> 4. **Falling**: tipping so the back faces the ground, about 45 degrees below horizontal, limbs trailing upward.
+> 5. **Touchdown**: back and shoulders hitting the ground, legs still up in the air, a little bounce of cloth, dust implied by posture only (no dust drawn).
+> 6. **Bounce**: torso rebounding a few pixels off the ground, legs coming down, head lifting slightly.
+> 7. **Settle**: lying flat on its back, legs just landing, arms thrown out.
+> 8. **Lying still**: the final resting pose, flat on its back, **this frame's silhouette must match the last frame of the existing `down` clip as closely as possible** so there is no jump. Body low and wide, resting on the baseline.
+>
+> Keep the character's feet/body anchored consistently: frames 1 and 5 to 8 sit on the baseline; frames 2 to 4 float above it by roughly the same amount the character is tall at the apex. Rich, painterly, beautiful, same as the rest of the set. Do not redraw the design, only the pose.
+
+For the **slime**, ask instead for a squash-and-stretch fall: stretched tall and thin as launched, a round ball at the apex, flattened and splatted on touchdown, a slow reform into a low puddle-blob at rest. For the **flyers** (lantern, wisp) nothing is needed; the game just tumbles them.
+
+Tell me the sheet names and I will wire them in as a new `fall` clip with the frame timing above.

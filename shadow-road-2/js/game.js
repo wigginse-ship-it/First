@@ -431,8 +431,10 @@ function updateEnemy(e, dt) {
   e.sqx += (1 - e.sqx) * Math.min(1, dt * 12); e.sqy += (1 - e.sqy) * Math.min(1, dt * 12); e.jit = Math.max(0, e.jit - dt);   // the squash from a blow springs back
   const flying = e.state === 'air' || (e.dead && (e.z > 0 || e.vz > 0));
   if (def.move !== 'fly' || e.state === 'air' || e.dead || e.state === 'down') {
-    if (e.z > 0 || e.vz > 0) { e.vz -= GRAV * dt; e.z += e.vz * dt; if (flying) e.rotA += e.spin * dt; if (e.z <= 0) { e.z = 0; landEnemy(e); } }
+    if (e.z > 0 || e.vz > 0) { e.vz -= GRAV * dt; e.z += e.vz * dt; if (e.z <= 0) { e.z = 0; landEnemy(e); } }
   }
+  { const hasD = Sprites.count(e.type, 'down') > 0;   // bodies with a fall pose only lean a little (the art does the falling); flyers still tumble
+    if (flying && !hasD) e.rotA += e.spin * dt; else e.rotA += ((flying ? clamp(e.vx * .0011, -.28, .28) : 0) - e.rotA) * Math.min(1, dt * 18); }
   e.x += e.vx * dt * sk;
   if (!flying) { if (e.state !== 'atk') e.vx *= Math.pow(.02, dt); else e.vx *= Math.pow(.1, dt); }   // in the air nothing slows it: it flies the whole way
   // thrown hard enough, it bounces off the edges of the screen (twice at most)
@@ -508,10 +510,11 @@ function landEnemy(e) {
     e.vz = -e.vz * .38; e.bounces++; e.spin *= .5; dustAt(e.x, e.y, 7, 1.3); impact('ring', e.x, e.y, 3, { life: .28, size: 30, flat: 1, col: '255,236,200' });
     shake = Math.max(shake, 3 + (e.boss ? 4 : 0)); sfx('land', e.type, 1); return;
   }
-  const hard = e.vz < -200; e.vz = 0; e.rotA = 0; e.spin = 0; e.bounces = 0; e.bounce = false;
+  const hard = e.vz < -200; e.vz = 0; if (Sprites.count(e.type, 'down') <= 0) e.rotA = 0; e.spin = 0; e.bounces = 0; e.bounce = false;
   if (hard || e.dead) { dustAt(e.x, e.y, 5, 1); impact('ring', e.x, e.y, 3, { life: .22, size: 22, flat: 1, col: '255,236,200' }); sfx('land', e.type, .6); }
   if (e.state === 'air') { e.state = 'down'; e.t = 0; e.vx *= .5; }
   if (e.dead) e.vx *= .5;
+  e.landAt = e.t;
 }
 
 // ---------- loot, props, hazards ----------
@@ -693,6 +696,7 @@ function playerClip() {
 function enemyClip(e) {
   const A = ART[e.type].clips;
   const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 || e.walkT > 0 ? 'walk' : 'idle'), wind: 'wind', atk: A[e.planName] ? e.planName : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
+  if ((e.state === 'air' || (e.dead && (e.z > 0 || e.vz > 0))) && Sprites.count(e.type, 'down') > 0) return 'down';   // thrown: the fall art, not the hurt flinch
   if (!ART[e.type].classic && e.plan && e.plan.hide) { if (e.state === 'wind') return 'submerge'; if (e.state === 'atk') return 'emerge'; }   // new art: sinks in, comes up under the player
   return want;
 }
@@ -715,7 +719,7 @@ function drawEnemy(e, sx, sy) {
   g.save(); g.translate(sx + (e.jit > 0 ? rand(-3, 3) : 0), sy - e.z);   // jitters while the hit stop holds; thrown bodies tumble about their middle, squashed by a blow
   { const cy = -hhOf(e) * .5; g.translate(0, cy); g.rotate(e.rotA || 0); g.translate(0, -cy); g.scale(e.sqx || 1, e.sqy || 1); }
   let drew = false;
-  if (has) { const n = Sprites.count(e.type, clip), fi = e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
+  if (has) { const n = Sprites.count(e.type, clip), fi = clip === 'down' ? (e.state === 'air' || e.dead || e.z > 0 ? (e.z > 0 && e.vz < 0 ? Math.min(1, n - 1) : 0) : (e.t - (e.landAt || 0) < .1 ? Math.min(1, n - 1) : n - 1)) : e.dead ? Math.min(n - 1, Math.floor((e.t - (e.landAt || 0)) / .35 * n)) : e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
     drew = Sprites.draw(g, e.type, clip, fi, 0, 0, { flip: e.facing < 0, scale: e.shrink, flash: e.flash > 0 ? .8 : 0, alpha: e.state === 'dead' ? clamp(1.9 - e.t, 0, 1) : 1 }); }
   if (!drew) {
     const col = { wind: '#F0B050', atk: '#E8546A', hurt: '#fff', air: '#fff', down: '#88a', dead: '#666', roar: '#F0B050', phase: '#F0B050' }[e.state] || '#9fc4d8';
