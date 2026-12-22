@@ -39,7 +39,7 @@ const RAPIER = {
     DA:   { name: 'Flying Flèche', dur: .44, h: [.22, .62], x1: 98, dmg: 12, kb: 260, fly: 1, power: 1, wall: 1, clip: 'air_light' },
     D:    { name: 'Backspin Flèche', dur: .55, h: [.42, .76], x1: 90, dmg: 11, kb: 285, lunge: 364, power: 1, wall: 1, clip: 'attack_light' },
     DX:   { name: 'Rushing Cut', dur: .5, h: [.32, .6], x1: 90, dmg: 16, kb: 300, lunge: 430, power: 2, clip: 'attack_heavy' },
-    RH:   { name: 'Overhead Smash', dur: .8, h: [.625, .875], x1: 90, dmg: 16, kb: 300, lunge: 150, power: 2, wall: 1, clip: 'overhead_smash' },   // Heavy out of a dodge: Nightfall's overhead smash, added alongside everything else
+    RH:   { name: 'Overhead Smash', dur: .8, h: [.625, .875], x1: 96, dmg: 16, kb: 300, lunge: 290, power: 2, wall: 1, rate: 1.3, clip: 'overhead_smash' },   // Heavy out of a dodge: Nightfall's overhead smash, added alongside everything else
     R:    { name: 'Low Lunge', dur: .32, h: [.22, .6], x1: 78, dmg: 13, kb: 200, lunge: 420, power: 1, clip: 'lunge' },
   },
 };

@@ -28,7 +28,7 @@ That means every move below fills one slot of the sword's tree, and the **frame 
 | UD1 | `unarmed_ud1.png` | Slide Kick | Attack off a run | 12 | 4 x 3 | 7, 8 | 505 |
 | UD2 | `unarmed_ud2.png` | Shoulder Ram | Heavy off a run | 12 | 4 x 3 | 7, 8 | 500 |
 | UR1 | `unarmed_ur1.png` | Slip Counter | Attack out of a dodge | 12 | 4 x 3 | 8 | 425 |
-| UR2 | `unarmed_ur2.png` | Hammer Smash | Heavy out of a dodge | 12 | 4 x 3 | 8, 9 | 820 |
+| UR2 | `unarmed_ur2.png` | Hammer Smash | Heavy out of a dodge | 12 | 4 x 3 | 8, 9 | 595 |
 
 **21 sheets, 260 frames.** Everything is one sheet per move.
 
@@ -623,13 +623,13 @@ Attach: image 1 (Corwin, sheathed), image 2 (style), and, once UL1 is approved, 
 ```
 SHEET LAYOUT FOR THIS MOVE: 4 columns x 3 rows = 12 frames (canvas 1536 x 1024). Fill the lock block with this layout.
 
-ACTION: a huge overhead smash with both fists clasped together, a slow, heavy, committed blow that wins by weight: a long wind-up, a pause at the top, a crashing hammer-blow straight down. The wind-up must be easy to read: the game gives the player a long beat before the hit.
+ACTION: a huge overhead smash with both fists clasped together, a heavy, committed blow that wins by weight and by momentum: a short, snappy wind-up (it is quick, he is already surging forward as he raises the fists), a brief pause at the top, then a crashing hammer-blow straight down while his whole body travels forward. The wind-up must still be readable, but the move is fast.
 12 frames. The frames marked KEY are the main poses; the others are in-betweens that smooth the motion, so consecutive frames differ only a little. Frame 1 and frame 12 are both close to the start and end pose described, so the moves chain together.
 1 KEY: a low dodge crouch, the body ducked, the weight on the rear leg (the pose where a dodge ends)
 2 KEY: he rises, the arms starting to swing up in front of him, the fists clasping.
 3 in-between: the arms rising higher over his head.
 4 KEY: the clasped fists above his head, the knees bending, the torso arching back.
-5 in-between: the body stretching up on tiptoe, the fists at the very top.
+5 in-between: the body stretching up on tiptoe and already travelling forward, the fists at the very top.
 6 KEY: the top of the wind-up: on the toes, the clasped fists high above the head, the back arched, the cloak hanging straight, the held pose.
 7 in-between: the held pose, tiny tremor in the arms, the cloak lifting.
 8 KEY (CONTACT): the strike: the whole body whipped forward and down, the clasped fists driven down in a hammer-blow to waist height in front of him, the knees bent hard, the torso folded over the fists.
@@ -639,7 +639,7 @@ ACTION: a huge overhead smash with both fists clasped together, a slow, heavy, c
 12 KEY: the ready stance: a boxer's guard, knees slightly bent, weight on the back foot, lead (left) fist at chin height, rear fist near the cheek, elbows in, chin tucked, cloak hanging behind, rapier sheathed at his left hip (frame 12 is the ready stance)
 ```
 
-Timing (keep for me, do not paste): 60 · 60 · 60 · 70 · 70 · 90 · 70 · 60 (HIT) · 90 (HIT) · 70 · 60 · 60 (820 ms). Live frames: 8, 9. Slow: total about 800 ms. Live frames 8 to 9, a long visible wind-up (frames 2 to 7).
+Timing (keep for me, do not paste): 45 · 40 · 40 · 45 · 40 · 55 · 40 · 50 (HIT) · 80 (HIT) · 60 · 50 · 50 (595 ms). Live frames: 8, 9. Quicker: total about 600 ms, with a strong forward surge. Live frames 8 to 9; the wind-up (frames 2 to 7) is short.
 
 ---
 
