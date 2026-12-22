@@ -206,7 +206,7 @@ function stopAtFoe(prevX) {
 }
 function updatePlayer(dt) {
   // the sword is drawn while a foe is about (or one is coming) and for a few seconds after a fight; otherwise he walks sheathed
-  P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.length || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.armT > 0;
+  P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.some((e) => !e.dead) || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.armT > 0;
   P.animT += dt; P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
   if (P.z <= 0 && P.vz <= 0) P.hopFlag = false;
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
@@ -494,7 +494,7 @@ function updateEnemy(e, dt) {
     case 'hurt': if (e.t > .28 * (e.boss ? .8 : 1)) { e.state = 'idle'; e.t = 0; } break;
     case 'air': e.hitAir = e.hitAir || 0; break;
     case 'down': if (e.t > (e.boss ? 1.3 : .8) && e.z <= 0) { e.state = 'idle'; e.t = 0; e.poiseL = def.poise || 0; e.cd = .6; e.jug = 0; e.walls = 0; } break;
-    case 'dead': if (e.t > 1.9) e.remove = true; break;
+    case 'dead': break;   // the body stays where it fell until the zone ends
   }
   // boss phases (the notches on its bar: 67% and 34%)
   if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.state = 'phase'; e.t = 0; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; } }
@@ -715,11 +715,10 @@ function drawEnemy(e, sx, sy) {
   { const cy = -hhOf(e) * .5; g.translate(0, cy); g.rotate(e.rotA || 0); g.translate(0, -cy); g.scale(e.sqx || 1, e.sqy || 1); }
   let drew = false;
   if (has) { const n = Sprites.count(e.type, clip), fi = clip === 'down' ? (e.z > 0 || e.vz > 0 ? (e.vz < 0 ? Math.min(1, n - 1) : 0) : (e.t - (e.landAt || 0) < .1 ? Math.min(1, n - 1) : n - 1)) : e.dead ? Math.min(n - 1, Math.floor((e.t - (e.landAt || 0)) / .35 * n)) : e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
-    drew = Sprites.draw(g, e.type, clip, fi, 0, 0, { flip: e.facing < 0, scale: e.shrink, flash: e.flash > 0 ? .8 : 0, alpha: e.state === 'dead' ? clamp(1.9 - e.t, 0, 1) : 1 }); }
+    drew = Sprites.draw(g, e.type, clip, fi, 0, 0, { flip: e.facing < 0, scale: e.shrink, flash: e.flash > 0 ? .8 : 0, alpha: 1 }); }
   if (!drew) {
     const col = { wind: '#F0B050', atk: '#E8546A', hurt: '#fff', air: '#fff', down: '#88a', dead: '#666', roar: '#F0B050', phase: '#F0B050' }[e.state] || '#9fc4d8';
-    if (e.state === 'dead') g.globalAlpha = clamp(1.9 - e.t, 0, 1);
-    Sprites.greybox(g, 0, 0, hwOf(e), hhOf(e) * (e.state === 'down' || e.state === 'dead' ? .4 : 1), e.def.name, e.state + (e.planName && (e.state === 'wind' || e.state === 'atk') ? ':' + e.planName : ''), e.flash > 0 ? '#fff' : col);
+        Sprites.greybox(g, 0, 0, hwOf(e), hhOf(e) * (e.state === 'down' || e.state === 'dead' ? .4 : 1), e.def.name, e.state + (e.planName && (e.state === 'wind' || e.state === 'atk') ? ':' + e.planName : ''), e.flash > 0 ? '#fff' : col);
     if (e.facing) { g.fillStyle = col; g.fillRect(e.facing * hwOf(e) - 1, -hhOf(e) * .7, 2, 8); }
   }
   g.restore();
@@ -743,7 +742,7 @@ function render() {
   for (const p of props) list.push({ y: p.y, f: () => drawProp(p) });
   for (const l of loot) list.push({ y: l.y, f: () => Env.pickup(g, l, l.t) });
   for (const h of scenery.hide) if (h.x > camX - 200 && h.x < camX + VWZ + 200) list.push({ y: h.y, f: () => Env.hideDraw(g, h, zone) });
-  for (const e of enemies) list.push({ y: e.y, f: () => drawEnemy(e, e.x, e.y) });
+  for (const e of enemies) list.push({ y: e.dead && e.z <= 0 ? e.y - 40 : e.y, f: () => drawEnemy(e, e.x, e.y) });
   list.push({ y: P.y, f: () => drawPlayer(P.x, P.y) });
   list.sort((a, b) => a.y - b.y); for (const it of list) it.f();
   drawParts(); drawImpacts(); Env.draw(g);
