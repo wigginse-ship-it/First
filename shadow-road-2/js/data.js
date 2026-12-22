@@ -23,9 +23,9 @@ const RAPIER = {
     L:    { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light' },
     LL:   { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light2' },
     LLL:  { name: 'Flèche', dur: .34, h: [.3, .62], x1: 88, dmg: 10, kb: 165, lunge: 224, power: 1, clip: 'attack_light3', twin: [[2, .4, 0], [10, .6, 60]] },   // the spin finish cuts twice: art frames 3 and 11, 40% and 60% of the damage, the second knocks back harder
-    LLLL: { name: 'Flourish', dur: .5, h: [.18, .82], x1: 66, dmg: 5, kb: 30, around: 1, multi: .1, lunge: 42, power: 1, finalDownP: .45, clip: 'flourish' },
-    H:    { name: 'Lunge', dur: .42, h: [.36, .62], x1: 100, dmg: 13, kb: 90, lunge: 301, power: 1, wall: 1, downP: .15, farP: .2, chainEarly: 1, clip: 'lunge' },
-    HH:   { name: 'Balestra', dur: .5, h: [.42, .66], x1: 96, dmg: 14, kb: 110, hop: 85, lunge: 300, power: 2, noDown: 1, downP: .2, farP: .2, rate: 2.1, skipMs: 190, clip: 'attack_heavy' },   // rate: the heavy cut's art played 2.1x faster, so the second Heavy is quick (0.38 s)
+    LLLL: { name: 'Flourish', dur: .5, h: [.18, .82], x1: 66, dmg: 5, kb: 128, around: 1, multi: .1, lunge: 42, power: 1, finalDownP: .45, clip: 'flourish' },
+    H:    { name: 'Lunge', dur: .42, h: [.36, .62], x1: 100, dmg: 13, kb: 195, lunge: 301, power: 1, wall: 1, downP: .15, farP: .2, chainEarly: 1, clip: 'lunge' },
+    HH:   { name: 'Balestra', dur: .5, h: [.42, .66], x1: 96, dmg: 14, kb: 225, hop: 85, lunge: 300, power: 2, noDown: 1, downP: .2, farP: .2, rate: 2.1, skipMs: 190, clip: 'attack_heavy' },   // rate: the heavy cut's art played 2.1x faster, so the second Heavy is quick (0.38 s)
     HHH:  { name: 'Starfall Flurry', dur: .72, h: [.14, .82], x1: 88, dmg: 4, kb: 60, multi: .055, lunge: 63, power: 1, flurry: 1, cycle: .17, untimed: 1, clip: 'attack_light' },
     LH:   { name: 'Crescent Flick', dur: .42, h: [.25, .55], x1: 68, dmg: 10, kb: 45, launch: 430, hop: 120, power: 1, clip: 'attack_heavy' },
     HL:   { name: 'Moulinet', dur: .56, h: [.14, .86], x1: 68, dmg: 4, kb: 68, around: 1, multi: .07, power: 1, clip: 'flourish' },

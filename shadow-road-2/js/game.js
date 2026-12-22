@@ -371,11 +371,11 @@ function strike(e, m) {
 function hurtEnemy(e, dmg, dir, m, crit) {
   // impact: how hard the blow is (0 light, 1 heavy, 2 big) sets the hit stop, the shake, the squash and the burst
   const pw = m.power === 2 || m.launch || m.launcher || m.knockDown ? 2 : m.power ? 1 : 0;
-  e.hp -= dmg; e.flash = .1; e.barT = 3; if (e.boss) BossFX.shed(e.x + rand(-40, 40), e.y, e.hh * 1.05, 2, 50); comboN++; comboT = 2.2;
+  e.hp -= dmg; e.barT = 3; if (e.boss) BossFX.shed(e.x + rand(-40, 40), e.y, e.hh * 1.05, 2, 50); comboN++; comboT = 2.2;
   hitstop = Math.max(hitstop, [.045, .075, .12][pw], crit ? .14 : 0); e.jit = hitstop + .04;
-  e.sqx = 1.16 + .1 * pw; e.sqy = .86 - .06 * pw;                    // squashed flat by the blow, springs back
-  shake = Math.max(shake, crit ? 5 : [1.2, 2.6, 5][pw]); shakeDir = dir;
-  if (pw === 2) zoomP = Math.max(zoomP, .035); if (crit) { zoomP = Math.max(zoomP, .04); flashT = Math.max(flashT, .05); flashCol = '255,225,170'; }
+  e.sqx = 1.18 + .1 * pw; e.sqy = .84 - .06 * pw;                    // squashed flat by the blow, springs back
+  shake = Math.max(shake, crit ? 7 : [2, 4, 7.5][pw]); shakeDir = dir;
+  if (pw === 2) zoomP = Math.max(zoomP, .045); if (crit) { zoomP = Math.max(zoomP, .04); }
   floatText(e.x, e.y, e.z + hhOf(e) + 8, crit ? dmg + '!' : dmg, crit ? '#FF6A4A' : pw === 2 ? '#F0C46A' : '#F4EADB', crit ? 16 + pw * 3 : 11 + pw * 3);
   hitFX(e, dir, pw, crit, m);
   sfx(crit ? 'crit' : 'hit', e.type, pw);
@@ -386,8 +386,8 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   if (e.def.poise || e.boss) { e.poiseL -= heavy ? 2 : 1; if (e.poiseL > 0 && !m.launch) { e.vx += dir * (m.kb || 0) * e.def.weight * .35; return; } e.poiseL = e.def.poise; }
   if (m.noStun && !e.boss && e.state !== 'wind') { e.vx += dir * (m.kb || 0) * .5 / e.def.weight; return; }
   if (e.state === 'wind' && !heavy && !m.launch && !e.boss && Math.random() < .4) { e.vx += dir * 20; return; } // some foes shrug a light blow off mid wind-up
-  e.vx = dir * (m.kb || 0) / Math.max(.3, e.def.weight); e.plan = null; e.hidden = false;
-  e.wallOK = !!(m.wall || m.far || m.launch || m.launcher || (m.kb || 0) >= 320); e.walls = e.walls || 0; e.spin = 0;
+  e.vx = dir * (m.kb || 0) * (e.boss ? .35 : e.def.weight); e.plan = null; e.hidden = false;   // (as in the first game: a heavy foe goes less far, a light one further)
+  e.wallOK = !!(m.wall || m.far || m.launch || m.launcher || (m.kb || 0) >= 260); e.walls = e.walls || 0; e.spin = 0; if (m.bounce) { e.bounce = true; e.slam = true; }
   e.jug = (e.jug || 0) + 1;
   if (m.launch || m.launcher) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1) * (e.jug > 10 ? .4 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; e.spin = dir * (2 + pw * 1.5) * (e.boss ? .2 : 1); }
   else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, e.jug > 10 ? -100 : 140); e.state = 'air'; e.spin = dir * (2 + pw) * (e.boss ? .2 : 1); }   // juggled: held up by every hit
@@ -399,9 +399,9 @@ function killEnemy(e, dir, m) {
   const wasLying = e.state === 'down' && e.z <= 0 && e.vz <= 0;
   e.dead = true; e.state = 'dead'; e.t = 0; e.hidden = false;
   if (e.boss) { BossFX.spawn('death', e.x, e.y, e.hh * .55, { anchor: 'mid', scale: 1.1, hold: .8, alpha: .75 }); BossFX.shed(e.x, e.y, e.hh, 24, 130); }
-  e.vx = dir * Math.max(170, ((m && m.kb) || 0) * 1.0) * (e.boss ? .3 : 1); e.vz = Math.max(e.vz, e.boss ? 160 : 210); e.spin = dir * 6 * (e.boss ? .15 : 1);   // a finishing blow throws it: up, over, off the walls
+  e.vx = dir * Math.max(260, ((m && m.kb) || 0) * 1.2) * (e.boss ? .3 : 1); e.vz = Math.max(e.vz, e.boss ? 200 : 300); e.spin = dir * 12 * (e.boss ? .15 : 1);   // a finishing blow throws it: up, over, off the walls
   if (wasLying) { e.vz = 0; e.vx = dir * 90; e.spin = 0; e.landAt = -1; }   // already lying: it stays lying, no second pop
-  e.wallOK = false; e.walls = 0; e.bounce = false; e.bounces = 0; hitstop = Math.max(hitstop, .13); zoomP = Math.max(zoomP, .05); flashT = Math.max(flashT, .06); flashCol = '255,240,210';
+  e.wallOK = !e.boss && !wasLying; e.walls = 0; e.bounce = !e.boss && !wasLying; e.bounces = 0; hitstop = Math.max(hitstop, .13); zoomP = Math.max(zoomP, .05);
   { foeBurst(e, e.x, e.y, e.z + hhOf(e) * .5, e.boss ? 26 : 11, dir, 2); impact('ring', e.x, e.y, e.z + hhOf(e) * .5, { life: .3, size: 30 + e.hw, col: '255,224,160' }); }
   if (!enemies.some((o) => !o.dead && o !== e) && !spawnQ.length || e.boss) slowmo = e.boss ? 1.4 : .45;
   const [a, b] = e.def.shards || [4, 7], n = e.boss ? 14 : 3 + Math.floor(Math.random() * 2), tot = Math.round(rand(a, b) * (e.boss ? 6 : 1));
@@ -423,7 +423,7 @@ function playerDamage(dmg, fromX, big) {
   if (P.inv > 0 || P.state === 'dead' || P.state === 'dodge' || P.state === 'down' || (P.state === 'hurt' && P.knocked)) return;
   if (boss && !boss.dead && boss.def.ease) dmg = Math.max(1, Math.round(dmg * boss.def.ease.hurt));
   if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * 1)); // (a shrunken prince is hit as hard, but hits softer himself)
-  buf = null; P.hp -= dmg; P.inv = .8; P.flash = .15; shake = Math.max(shake, big ? 7 : 4); hitstop = Math.max(hitstop, big ? .1 : .07); sfx('hurt', big ? 1 : 0); hurtFlash = big ? .3 : .22; shakeDir = Math.sign(P.x - fromX) || 1;
+  buf = null; P.hp -= dmg; P.inv = .8; shake = Math.max(shake, big ? 7 : 4); hitstop = Math.max(hitstop, big ? .1 : .07); sfx('hurt', big ? 1 : 0); hurtFlash = big ? .3 : .22; shakeDir = Math.sign(P.x - fromX) || 1;
   burst(P.x, P.y, P.z + 40, PLAYER_SHED.cols, big ? 6 : 3, 'grit', Math.sign(P.x - fromX) || 1, 1);
   floatText(P.x, P.y, 70, '-' + dmg, '#D0566A', 13);
   const dir = Math.sign(P.x - fromX) || -P.facing; P.vx = dir * (big ? 240 : 130); P.facing = -dir; P.seq = ''; P.move = null; comboN = 0; P.running = false;
@@ -593,10 +593,10 @@ function updateEnemy(e, dt) {
   e.x += e.vx * dt * sk;
   if (!flying) { if (e.state !== 'atk') e.vx *= Math.pow(.02, dt); else if (!(e.plan && e.plan.far && e.boss)) e.vx *= Math.pow(.1, dt); }   // in the air nothing slows it: it flies the whole way
   // thrown hard enough, it bounces off the edges of the screen (twice at most)
-  if (e.wallOK && e.walls < 1 && (flying || e.state === 'down' || e.dead)) {
+  if (e.wallOK && e.walls < 2 && (flying || e.state === 'down' || e.dead)) {
     const L = camX + 16, R = camX + VWZ - 16;
     if ((e.x < L && e.vx < -150) || (e.x > R && e.vx > 150)) {
-      e.vx = -e.vx * .4; e.vz = Math.max(e.vz, 120); e.walls++; e.wallOK = e.walls < 2; e.spin = -e.spin; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, .06);
+      e.vx = -e.vx * .55; e.vz = Math.max(e.vz, 200); e.walls++; e.wallOK = e.walls < 2; e.spin = -e.spin; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, .06);
       burst(e.x, e.y, e.z + 20, ['#fff4d6'], 4, 'glint', Math.sign(e.vx), 1); impact('ring', e.x, e.y, e.z + 20, { life: .25, size: 30, col: '255,240,200' }); sfx('wall', e.type, 1);
     }
   }
@@ -703,8 +703,8 @@ function updateEnemy(e, dt) {
 }
 // a body coming down: a hard fall bounces once, then it lies where it landed (the dust of it)
 function landEnemy(e) {
-  if (e.bounce && e.bounces < 1 && e.vz < -140) {
-    e.vz = -e.vz * .38; e.bounces++; e.spin *= .5; dustAt(e.x, e.y, 7, 1.3); impact('ring', e.x, e.y, 3, { life: .28, size: 30, flat: 1, col: '255,236,200' });
+  if (e.bounce && e.bounces < (e.dead ? 2 : 1) && e.vz < -140) {
+    e.vz = e.slam ? 300 * (e.boss ? .4 : e.def.weight) : -e.vz * (e.dead ? .5 : .38); e.slam = false; e.bounces++; e.spin *= .5; dustAt(e.x, e.y, 7, 1.3); impact('ring', e.x, e.y, 3, { life: .28, size: 30, flat: 1, col: '255,236,200' });
     shake = Math.max(shake, 3 + (e.boss ? 4 : 0)); sfx('land', e.type, 1); return;
   }
   const hard = e.vz < -200; e.vz = 0; if (Sprites.count(e.type, 'down') <= 0) e.rotA = 0; e.spin = 0; e.bounces = 0; e.bounce = false;
