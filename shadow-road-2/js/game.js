@@ -394,7 +394,7 @@ function playerDamage(dmg, fromX, big) {
 // ---------- enemies ----------
 function spawnEnemy(type, side, isBoss) {
   const def = EDEF[type];
-  const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VWZ - 150 : camX + (side > 0 ? VWZ + 30 : -30), y: isBoss ? 296 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
+  const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VWZ - 150 : camX + (side > 0 ? VWZ + 30 : -30), y: isBoss ? 318 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
     hp: def.hp, max: def.hp, hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false, sqx: 1, sqy: 1, jit: 0, rotA: 0, spin: 0, walls: 0, jug: 0, bounces: 0 };
   if (isBoss) { e.cd = 1.6; e.state = 'roar'; e.t = 0; setTimeout(() => sfx('roar'), 150); setTimeout(() => BossFX.shed(e.x, e.y, 150, 14, 120), 500); }
   enemies.push(e); return e;
