@@ -83,7 +83,7 @@ const Env = (() => {
     let x = 230 + r() * 80;
     while (x < z.len - 120) {
       const t = Math.floor(r() * 4), [a, b] = HIDE_Y[z.id][t];
-      if (!clear(x)) { const c = M()[`${z.id}_hide`]; const bb = c && c.cells[t]; if (bb) hide.push({ t, x, y: a + r() * (b - a), s: HIDE_H[z.id][t] / (bb[3] - bb[1]), flip: r() < .5 }); }
+      if (!clear(x)) { const c = M()[`${z.id}_hide`]; const bb = c && c.cells[t]; if (bb) { const s = HIDE_H[z.id][t] / (bb[3] - bb[1]); hide.push({ t, x, y: a + r() * (b - a), s, flip: r() < .5, w: (bb[2] - bb[0]) * s, hgt: HIDE_H[z.id][t] }); } }
       x += 250 + r() * 170;
     }
     const n = Math.round(z.len / 55);

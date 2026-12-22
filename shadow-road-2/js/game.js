@@ -193,7 +193,7 @@ function begin(m) {
 }
 function startDodge() {
   const dx = input.mx || P.facing, dy = input.my;
-  P.state = 'dodge'; sfx('dodge'); P.t = .28; P.seq = ''; P.dvx = dx * 420; P.dvy = dy * 170; if (Math.abs(dx) > 0) P.facing = sgn(dx); P.inv = Math.max(P.inv, .3); P.running = false;
+  P.state = 'dodge'; sfx('dodge'); P.t = .28; P.seq = ''; P.dvx = dx * 330; P.dvy = dy * 150; if (Math.abs(dx) > 0) P.facing = sgn(dx); P.inv = Math.max(P.inv, .3); P.running = false;
 }
 // keep an attack's forward motion from carrying him through a foe straight ahead in his lane (it stops a body's width short)
 function stopAtFoe(prevX) {
@@ -290,7 +290,7 @@ function updatePlayer(dt) {
 function diveLand(m) {
   shake = Math.max(shake, 8); hitstop = Math.max(hitstop, .08); sfx('break');
   for (const e of enemies) {
-    if (e.dead || e.hidden || P.hits.has(e) || e.z > 24) continue;
+    if (e.dead || e.hidden || e.state === 'enter' || P.hits.has(e) || e.z > 24) continue;
     if (Math.abs(e.x - P.x) < m.shock + hwOf(e) && Math.abs(e.y - P.y) < 32) { P.hits.set(e, P.t); strike(e, Object.assign({}, m, { around: 1, dmg: Math.round(m.dmg * .7) })); }
   }
 }
@@ -302,7 +302,7 @@ function inReach(m, e) {
 function doHits(m) {
   const now = P.t;
   for (const e of enemies) {
-    if (e.dead || e.hidden || (e.state === 'down' && !e.boss && !m.launcher)) continue;
+    if (e.dead || e.hidden || e.state === 'enter' || (e.state === 'down' && !e.boss && !m.launcher)) continue;
     const last = P.hits.get(e); if (last !== undefined && !(m.multi && now - last >= m.multi)) continue;
     if (!inReach(m, e)) continue;
     P.hits.set(e, now); strike(e, m);
@@ -349,12 +349,12 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   if (m.noStun && !e.boss && e.state !== 'wind') { e.vx += dir * (m.kb || 0) * .5 / e.def.weight; return; }
   if (e.state === 'wind' && !heavy && !m.launch && !e.boss && Math.random() < .4) { e.vx += dir * 20; return; } // some foes shrug a light blow off mid wind-up
   e.vx = dir * (m.kb || 0) / Math.max(.3, e.def.weight); e.plan = null; e.hidden = false;
-  e.wallOK = !!(m.wall || m.far || m.launch || m.launcher || (m.kb || 0) >= 320); e.walls = e.walls || 0; e.spin = 0;
+  e.wallOK = !!(m.wall || m.far || m.launch || m.launcher || (m.kb || 0) >= 240); if (m.launch || m.launcher || m.far) e.bounce = !e.boss; e.walls = e.walls || 0; e.spin = 0;
   e.jug = (e.jug || 0) + 1;
   if (m.launch || m.launcher) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1) * (e.jug > 10 ? .4 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; e.spin = dir * (2 + pw * 1.5) * (e.boss ? .2 : 1); }
   else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, e.jug > 10 ? -100 : 140); e.state = 'air'; e.spin = dir * (2 + pw) * (e.boss ? .2 : 1); }   // juggled: held up by every hit
-  else if (m.far && !e.boss) { e.vz = 170 * clamp(e.def.weight, .75, 1.2); e.state = 'air'; e.t = 0; e.spin = dir * 4; e.bounce = false; }   // sent flying: round the screen, off the walls
-  else if (m.knockDown || (m.power === 2 && !m.noDown)) { e.state = 'down'; e.t = 0; e.vz = 150; e.vx = dir * Math.max(Math.abs(e.vx), 150); }   // thrown down: a short skid
+  else if (m.far && !e.boss) { e.vz = 170 * clamp(e.def.weight, .75, 1.2); e.state = 'air'; e.t = 0; e.spin = dir * 4; e.bounce = true; }   // sent flying: round the screen, off the walls
+  else if (m.knockDown || (m.power === 2 && !m.noDown)) { e.state = 'down'; e.t = 0; e.vz = 170; e.bounce = !e.boss; e.vx = dir * Math.max(Math.abs(e.vx), 170); }   // thrown down: a short skid
   else { e.state = 'hurt'; e.t = 0; }
 }
 function killEnemy(e, dir, m) {
@@ -392,10 +392,54 @@ function playerDamage(dmg, fromX, big) {
 }
 
 // ---------- enemies ----------
+// how each foe makes its entrance (they used to all walk in from the sides): dropping in from above, walking out of the background,
+// swooping in from a top corner, fading in, or the old way (boars still charge in from an edge)
+const ENTER = { bandit: ['drop', 'back', 'hide', 'hide'], archer: ['hide', 'hide', 'back'], boar: ['side', 'side', 'back'], slime: ['drop', 'hide', 'side'], sentinel: ['slam', 'back'],
+                lantern: ['swoop', 'swoop', 'fade'], wisp: ['fade', 'swoop'], golem: ['back', 'slam'] };
+function startEntrance(e, side) {
+  const def = e.def, L = camX + 70, R = camX + VWZ - 70;
+  let kind = pick(ENTER[e.type] || ['side']); let tx = rand(L, R); if (Math.abs(tx - P.x) < 70) tx = clamp(tx + (tx < P.x ? -90 : 90), L, R);
+  e.enterKind = kind; e.enterT = 0; e.enterA = 1;
+  if (kind === 'side') { e.enterKind = null; return; }
+  let hd = null;
+  if (kind === 'hide') {   // step out from behind a tree trunk, bush or ruin that is on screen
+    const c = scenery.hide.filter((h) => h.hgt >= 40 && h.w >= 30 && h.x > camX + 70 && h.x < camX + VWZ - 70 && Math.abs(h.x - P.x) > 80 && h.y > FLOOR_TOP + 20 && h.y < FLOOR_BOT - 30);
+    if (c.length) hd = pick(c); else e.enterKind = 'back';
+  }
+  const ty = e.y; e.ty = ty; e.tx = tx; e.state = 'enter'; e.t = 0;
+  if (hd) { e.hd = hd; e.enterKind = 'hide'; e.x = hd.x + rand(-.15, .15) * hd.w; e.y = hd.y - 3; e.x0 = e.x; e.tx = hd.x + sgn(P.x - hd.x || 1) * (hd.w * .5 + 34); e.ty = clamp(hd.y + rand(8, 30), FLOOR_TOP + 30, FLOOR_BOT - 8); e.y0 = e.y; e.enterDur = 1.35; e.enterA = 1; e.facing = sgn(P.x - e.x) || -side; return; }
+  kind = e.enterKind;
+  if (kind === 'drop' || kind === 'slam') { e.x = tx; e.z = kind === 'slam' ? 380 : 300; e.vz = 0; e.enterDur = 99; }
+  else if (kind === 'back') { e.x = tx + rand(-30, 30); e.y = FLOOR_TOP + 2; e.enterA = 0; e.enterDur = 1.25; e.x0 = e.x; }
+  else if (kind === 'swoop') { e.x0 = camX + (side > 0 ? VWZ + 30 : -30); e.x = e.x0; e.z0 = def.hover + 190; e.z = e.z0; e.enterDur = 1.0; }
+  else if (kind === 'fade') { e.x = tx; e.z = def.hover; e.enterA = 0; e.enterDur = .7; }
+  e.facing = sgn(P.x - e.x) || -side;
+}
+function updateEntrance(e, dt) {
+  const k = e.enterKind; e.enterT += dt; const u = Math.min(1, e.enterT / (e.enterDur || 1)), ease = 1 - Math.pow(1 - u, 2);
+  const done = () => { e.state = 'idle'; e.t = 0; e.enterKind = null; e.enterA = 1; e.cd = rand(.5, 1.1); };
+  e.facing = sgn(P.x - e.x) || e.facing;
+  if (k === 'drop' || k === 'slam') {
+    e.vz -= GRAV * dt * (k === 'slam' ? 1.3 : 1); e.z += e.vz * dt;
+    if (e.z <= 0) { e.z = 0; e.vz = 0; dustAt(e.x, e.y, k === 'slam' ? 10 : 6, 1.2); impact('ring', e.x, e.y, 3, { life: .25, size: k === 'slam' ? 40 : 26, flat: 1, col: '255,236,200' }); sfx('land', e.type, 1); shake = Math.max(shake, k === 'slam' ? 6 : 2.5); e.sqy = .78; e.sqx = 1.18; done(); }
+  } else if (k === 'hide') {   // a beat of rustling behind the cover, then out the side and down into the lane
+    const w = Math.max(0, (e.enterT - .45) / (e.enterDur - .45)), ew = 1 - Math.pow(1 - Math.min(1, w), 2);
+    if (e.enterT < .45) { if (Math.random() < dt * 14) burst(e.hd.x + rand(-e.hd.w * .3, e.hd.w * .3), e.hd.y, e.hd.hgt * rand(.3, .8), ['#6E8A3A', '#8FAE55', '#C98A3A'], 1, 'leaf', 0, 1); }
+    else { e.x = e.x0 + (e.tx - e.x0) * ew; e.y = e.y0 + (e.ty - e.y0) * Math.max(0, (w - .45) / .55); e.animT += dt; if (u >= 1) done(); }
+  } else if (k === 'back') {
+    e.enterA = Math.min(1, u * 1.8); e.y = FLOOR_TOP + 2 + (e.ty - FLOOR_TOP - 2) * ease; e.x = e.x0 + (e.tx - e.x0) * ease * .5; e.animT += dt;
+    if (u >= 1) done();
+  } else if (k === 'swoop') {
+    e.x = e.x0 + (e.tx - e.x0) * ease; e.z = e.z0 + (e.def.hover - e.z0) * ease; if (u >= 1) done();
+  } else if (k === 'fade') {
+    e.enterA = u; e.z = e.def.hover + (1 - u) * 14; if (u >= 1) done();
+  } else done();
+}
 function spawnEnemy(type, side, isBoss) {
   const def = EDEF[type];
   const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VWZ - 150 : camX + (side > 0 ? VWZ + 30 : -30), y: isBoss ? 318 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
     hp: def.hp, max: def.hp, hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false, sqx: 1, sqy: 1, jit: 0, rotA: 0, spin: 0, walls: 0, jug: 0, bounces: 0 };
+  if (!isBoss) startEntrance(e, side);
   if (isBoss) { e.cd = 1.6; e.state = 'roar'; e.t = 0; setTimeout(() => sfx('roar'), 150); setTimeout(() => BossFX.shed(e.x, e.y, 150, 14, 120), 500); }
   enemies.push(e); return e;
 }
@@ -483,11 +527,20 @@ function updateEnemy(e, dt) {
   if (e.wallOK && e.walls < 1 && (flying || e.state === 'down' || e.dead)) {
     const L = camX + 16, R = camX + VWZ - 16;
     if ((e.x < L && e.vx < -150) || (e.x > R && e.vx > 150)) {
-      e.vx = -e.vx * .4; e.vz = Math.max(e.vz, 120); e.walls++; e.wallOK = e.walls < 2; e.spin = -e.spin; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, .06);
+      e.vx = -e.vx * .5; e.vz = Math.max(e.vz, 140); e.walls++; e.wallOK = e.walls < 2; e.spin = -e.spin; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, .06);
       burst(e.x, e.y, e.z + 20, ['#fff4d6'], 4, 'glint', Math.sign(e.vx), 1); impact('ring', e.x, e.y, e.z + 20, { life: .25, size: 30, col: '255,240,200' }); sfx('wall', e.type, 1);
     }
   }
+  // knocked toward the edge of the screen, a foe is steered back in: a soft pull near each edge, and never out of frame (so they can always be seen)
+  if (!e.boss && e.state !== 'enter' && (flying || e.state === 'down' || e.state === 'hurt' || e.dead)) {
+    const L = camX + 14, R = camX + VWZ - 14, edge = 70;
+    if (e.x < L + edge && e.vx < 0) e.vx += 1150 * dt * clamp(1 - (e.x - L) / edge, 0, 1.4);
+    if (e.x > R - edge && e.vx > 0) e.vx -= 1150 * dt * clamp(1 - (R - e.x) / edge, 0, 1.4);
+    if (e.x < L - 4) { e.x = L - 4; if (e.vx < 0) e.vx = -e.vx * .4 + 50; }
+    if (e.x > R + 4) { e.x = R + 4; if (e.vx > 0) e.vx = -e.vx * .4 - 50; }
+  }
   switch (e.state) {
+    case 'enter': e.vx = 0; updateEntrance(e, dt); break;
     case 'roar': if (e.t > 1.4) { e.state = 'idle'; e.t = 0; } break;
     case 'phase': e.vx = 0; if (e.t > 1.2) { e.state = 'idle'; e.t = 0; e.cd = .5; } break;
     case 'idle': {
@@ -560,8 +613,8 @@ function updateEnemy(e, dt) {
 }
 // a body coming down: a hard fall bounces once, then it lies where it landed (the dust of it)
 function landEnemy(e) {
-  if (e.bounce && e.bounces < 1 && e.vz < -140) {
-    e.vz = -e.vz * .38; e.bounces++; e.spin *= .5; dustAt(e.x, e.y, 7, 1.3); impact('ring', e.x, e.y, 3, { life: .28, size: 30, flat: 1, col: '255,236,200' });
+  if (e.bounce && e.bounces < 2 && e.vz < -150 + e.bounces * 70) {
+    e.vz = -e.vz * (e.bounces ? .3 : .42); e.vx *= .8; e.bounces++; e.spin *= .5; dustAt(e.x, e.y, 7, 1.3); impact('ring', e.x, e.y, 3, { life: .28, size: 30, flat: 1, col: '255,236,200' });
     shake = Math.max(shake, 3 + (e.boss ? 4 : 0)); sfx('land', e.type, 1); return;
   }
   const hard = e.vz < -200; e.vz = 0; if (Sprites.count(e.type, 'down') <= 0) e.rotA = 0; e.spin = 0; e.bounces = 0; e.bounce = false;
@@ -758,7 +811,7 @@ function playerClip() {
 }
 function enemyClip(e) {
   const A = ART[e.type].clips;
-  const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 || e.walkT > 0 ? 'walk' : 'idle'), wind: 'wind', atk: A[planClip(e)] ? planClip(e) : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
+  const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 || e.walkT > 0 ? 'walk' : 'idle'), enter: e.enterKind === 'back' || e.enterKind === 'hide' ? 'walk' : 'idle', wind: 'wind', atk: A[planClip(e)] ? planClip(e) : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
   if (e.boss && e.dead && Sprites.count(e.type, 'ko') > 0) return 'ko';   // Old Mossback: his own fall, held on the last frame
   if (e.state === 'wind' && e.plan && e.plan.windClip && A[e.plan.windClip]) return e.plan.windClip;   // the Gale's wind-up is the sac filling
   if ((e.state === 'air' || e.dead) && Sprites.count(e.type, 'down') > 0) return 'down';   // thrown or killed: the fall art (it falls on its back; the 'ko' sheet falls face first, so it is only for foes with no fall art)
@@ -801,7 +854,7 @@ function drawEnemy(e, sx, sy) {
   { const cy = -hhOf(e) * .5; g.translate(0, cy); g.rotate(e.rotA || 0); g.translate(0, -cy); g.scale(e.sqx || 1, e.sqy || 1); }
   let drew = false;
   if (has) { const n = Sprites.count(e.type, clip), fi = clip === 'down' ? (e.z > 0 || e.vz > 0 ? (e.vz < 0 ? Math.min(1, n - 1) : 0) : (e.t - (e.landAt || 0) < .1 ? Math.min(1, n - 1) : n - 1)) : e.dead ? Math.min(n - 1, e.boss ? Math.floor(e.t * 18) : Math.floor((e.t - (e.landAt || 0)) / .35 * n)) : e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : (e.state === 'roar' || e.state === 'phase') && e.boss ? Math.min(n - 1, Math.floor(e.t / (e.state === 'roar' ? 1.4 : 1.2) * n)) : e.state === 'atk' && ART[e.type].clips[clip] && ART[e.type].clips[clip].loop ? Sprites.frameAt(e.type, clip, e.t) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
-    drew = Sprites.draw(g, e.type, clip, fi, 0, 0, { flip: e.facing < 0, scale: e.shrink, flash: e.flash > 0 ? .8 : 0, alpha: 1 }); }
+    drew = Sprites.draw(g, e.type, clip, fi, 0, 0, { flip: e.facing < 0, scale: e.shrink * (e.enterKind === 'back' ? .86 + .14 * e.enterA : 1), flash: e.flash > 0 ? .8 : 0, alpha: e.enterKind ? e.enterA : 1 }); }
   if (e.boss && drew) bossOverlays(e);
   if (!drew) {
     const col = { wind: '#F0B050', atk: '#E8546A', hurt: '#fff', air: '#fff', down: '#88a', dead: '#666', roar: '#F0B050', phase: '#F0B050' }[e.state] || '#9fc4d8';
