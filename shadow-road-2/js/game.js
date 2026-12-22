@@ -27,15 +27,75 @@ let save = { shards: 0, sigils: 0, clears: 0 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
 
-// ---------- sound: a few plain synth blips until real audio is supplied ----------
-let actx = null, muted = false;
-function sfx(kind) {
+// ---------- sound: CC0 sample banks (audio/, see audio/LICENSES.md), chosen by what is hit, what hits and how hard; synth blips if they have not loaded ----------
+let actx = null, muted = false, master = null, bufs = {}, bankState = 0;
+const lastPlay = {}, lastPick = {}, recent = [];
+function audioInit() {
+  if (actx) return;
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = .003; comp.release.value = .2;
+    master = actx.createGain(); master.gain.value = .9; master.connect(comp); comp.connect(actx.destination);
+    bankState = 1;
+    fetch('audio/manifest.json').then((r) => r.json()).then(async (man) => {
+      await Promise.all(Object.entries(man).map(async ([k, fs]) => { bufs[k] = (await Promise.all(fs.map((f) => fetch(f).then((r) => r.arrayBuffer()).then((b) => actx.decodeAudioData(b)).catch(() => null)))).filter(Boolean); }));
+      bankState = 2;
+    }).catch(() => { bankState = 0; });
+  } catch (e) { actx = null; }
+}
+['keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, audioInit, { once: false, passive: true }));
+// one sample from a bank (never the same twice running), pitch-varied, with a short minimum gap, and quieter when the air is busy
+function play(bank, vol = 1, rate = 1, o = {}) {
+  const b = bufs[bank]; if (!b || !b.length || !actx) return;
+  const now = actx.currentTime, gap = o.gap == null ? .035 : o.gap; if (lastPlay[bank] && now - lastPlay[bank] < gap) return; lastPlay[bank] = now;
+  while (recent.length && now - recent[0] > .25) recent.shift(); recent.push(now);
+  let i = Math.floor(Math.random() * b.length); if (b.length > 1 && i === lastPick[bank]) i = (i + 1) % b.length; lastPick[bank] = i;
+  const s = actx.createBufferSource(), v = actx.createGain(); s.buffer = b[i]; s.playbackRate.value = rate * (1 + (Math.random() - .5) * .08);
+  v.gain.value = vol * (recent.length > 4 ? .6 : 1) * (o.vol || 1); s.connect(v); v.connect(master); s.start(now + (o.delay || 0));
+}
+// a low body to the blow: the weight under the sample
+function thump(vol = .3, f = 120, d = .14) {
+  if (!actx) return; const t = actx.currentTime, o = actx.createOscillator(), a = actx.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(40, t + d); a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(a); a.connect(master); o.start(t); o.stop(t + d + .02);
+}
+// what each foe is made of, and what it says when struck
+const MAT = {
+  bandit: { hit: ['slash', 'cloth'], voice: null }, archer: { hit: ['slash', 'cloth'], voice: null },
+  boar: { hit: ['slash', 'cloth'], voice: ['beast', 1, .35] }, slime: { hit: ['goo', 'goo'], voice: ['goo', 1, .3] },
+  sentinel: { hit: ['clash', 'metal'], voice: ['giant', 1.5, .25] }, golem: { hit: ['clash', 'metal'], voice: ['giant', 1, .3] },
+  lantern: { hit: ['clash', 'metal'], voice: null }, wisp: { hit: ['shade', 'magic'], voice: ['shade', 1.1, .3] },
+  mossback: { hit: ['clash', 'slash'], voice: ['ogre', .8, .3] },
+};
+function sfx(kind, type, pw = 1) {
   if (muted) return;
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    const [f, d, type, v] = { swing: [320, .07, 'triangle', .05], hit: [150, .09, 'square', .07], crit: [520, .14, 'sawtooth', .07], hurt: [110, .18, 'sawtooth', .09], pick: [880, .06, 'sine', .05], break: [200, .2, 'square', .08], boom: [70, .3, 'sawtooth', .1] }[kind] || [300, .05, 'sine', .04];
-    const o = actx.createOscillator(), a = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, actx.currentTime); o.frequency.exponentialRampToValueAtTime(Math.max(30, f * .5), actx.currentTime + d);
-    a.gain.setValueAtTime(v, actx.currentTime); a.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d); o.connect(a); a.connect(actx.destination); o.start(); o.stop(actx.currentTime + d);
+    audioInit(); if (!actx) return; if (actx.state === 'suspended') actx.resume();
+    if (bankState === 2) {
+      const M = MAT[type] || MAT.bandit;
+      switch (kind) {
+        case 'swing': play('swing', .5, rand(.92, 1.12)); return;
+        case 'hit': { const heavy = pw >= 1; play(M.hit[0], .45 + .22 * pw, pw === 2 ? .8 : 1 - .05 * pw); if (M.hit[1] !== M.hit[0] && (heavy || Math.random() < .5)) play(M.hit[1], .35, 1, { gap: .02 }); thump(.14 + .14 * pw, 150 - 25 * pw, .1 + .04 * pw);
+          if (M.voice && Math.random() < M.voice[2] * (1 + pw * .5)) play(M.voice[0], .5, M.voice[1], { delay: .03, gap: .15 }); return; }
+        case 'crit': play('clash', .8, 1.05); play(M.hit[0], .5, .9, { gap: .01 }); play('metal', .3, 1.2, { gap: .02 }); thump(.34, 130, .16); if (M.voice) play(M.voice[0], .55, M.voice[1], { delay: .03, gap: .1 }); return;
+        case 'kill': { const big = pw >= 2; play(M.hit[0], .6, big ? .7 : .85); thump(big ? .55 : .3, big ? 90 : 120, big ? .3 : .18);
+          const v = M.voice ? M.voice : ['cloth', 1, 1]; play(big ? 'ogre' : v[0], big ? .9 : .6, big ? .7 : v[1] * .85, { delay: .05, gap: 0 }); if (type === 'slime') play('bubble', .45, 1, { delay: .08 }); return; }
+        case 'hurt': play('mail', .6, 1); play('cloth', .45, .9, { gap: 0 }); thump(.3 + .15 * pw, 100, .2); return;
+        case 'pick': play('coin', .4, rand(.95, 1.2), { gap: .05 }); return;
+        case 'break': play('wood', .6, rand(.85, 1.05)); play('cloth', .3, 1, { gap: 0 }); thump(.18, 160, .1); return;
+        case 'boom': thump(.6, 80, .35); play('giant', .6, .6, { gap: .2 }); play('clash', .35, .5, { gap: 0 }); return;
+        case 'land': thump(.12 + .12 * pw, 110, .12); if (pw >= 1) play('cloth', .3, .8, { gap: .08 }); return;
+        case 'wall': thump(.45, 95, .2); play('clash', .5, .65, { gap: .05 }); play('cloth', .3, .7, { gap: 0 }); return;
+        case 'shot': play(type === 'archer' ? 'bow' : 'magic', .5, type === 'archer' ? 1 : 1.3); return;
+        case 'atk': { const m = { boar: ['bite', .6, 1], slime: ['goo', .5, 1.2], golem: ['giant', .55, .9], sentinel: ['giant', .5, 1.4], mossback: ['ogre', .7, .75], bandit: ['swing', .4, .9], lantern: ['magic', .4, 1.4], wisp: ['shade', .4, 1.2] }[type]; if (m) play(m[0], m[1], m[2], { gap: .1 }); return; }
+        case 'roar': play('ogre', .95, .6, { gap: 0 }); play('giant', .7, .5, { gap: 0 }); thump(.5, 70, .5); return;
+        case 'dodge': play('swing', .35, 1.3); return;
+      }
+      return;
+    }
+    const [f, d, wave, v] = { swing: [320, .07, 'triangle', .05], hit: [150, .09, 'square', .07], crit: [520, .14, 'sawtooth', .07], hurt: [110, .18, 'sawtooth', .09], pick: [880, .06, 'sine', .05], break: [200, .2, 'square', .08], kill: [180, .2, 'square', .08], boom: [70, .3, 'sawtooth', .12], land: [90, .08, 'sine', .05], wall: [100, .12, 'square', .08] }[kind] || [200, .08, 'square', .05];
+    const o = actx.createOscillator(), a = actx.createGain(); o.type = wave; o.frequency.setValueAtTime(f, actx.currentTime); o.frequency.exponentialRampToValueAtTime(Math.max(30, f * .5), actx.currentTime + d);
+    a.gain.setValueAtTime(v, actx.currentTime); a.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d); o.connect(a); a.connect(master || actx.destination); o.start(); o.stop(actx.currentTime + d);
   } catch (e) {}
 }
 
@@ -133,7 +193,7 @@ function begin(m) {
 }
 function startDodge() {
   const dx = input.mx || P.facing, dy = input.my;
-  P.state = 'dodge'; P.t = .28; P.seq = ''; P.dvx = dx * 330; P.dvy = dy * 150; if (Math.abs(dx) > 0) P.facing = sgn(dx); P.inv = Math.max(P.inv, .3); P.running = false;
+  P.state = 'dodge'; sfx('dodge'); P.t = .28; P.seq = ''; P.dvx = dx * 330; P.dvy = dy * 150; if (Math.abs(dx) > 0) P.facing = sgn(dx); P.inv = Math.max(P.inv, .3); P.running = false;
 }
 // keep an attack's forward motion from carrying him through a foe straight ahead in his lane (it stops a body's width short)
 function stopAtFoe(prevX) {
@@ -267,33 +327,47 @@ function strike(e, m) {
     const lastTick = m.finalDownP && P.t >= m.dur * m.h[1] - m.multi * 2.2, r = Math.random();
     const down = lastTick ? r < m.finalDownP : (m.downP && r < m.downP);
     const far = !down && m.farP && Math.random() < m.farP;
-    if (down || far) m = Object.assign({}, m, { knockDown: down, kb: far ? m.kb * 2.4 : m.kb, vzBoost: far });
+    if (down || far) m = Object.assign({}, m, { knockDown: down, far, kb: far ? m.kb * 2.4 : m.kb });
   }
   hurtEnemy(e, Math.max(1, dmg), dir, m, crit);
 }
 function hurtEnemy(e, dmg, dir, m, crit) {
-  e.hp -= dmg; e.flash = .12; e.barT = 3; comboN++; comboT = 2.2; hitstop = Math.max(hitstop, crit ? .1 : m.power ? .07 : .045); shake = Math.max(shake, crit ? 5 : m.power === 2 ? 4 : 1.5);
-  floatText(e.x, e.y, e.z + hhOf(e) + 8, (crit ? '' : '') + dmg, crit ? '#FFD27A' : '#F4EADB', crit ? 16 : 11); sfx(crit ? 'crit' : 'hit');
-  fxs.push({ name: crit ? 'hit_crit' : 'hit', x: e.x, y: e.y, z: e.z + hhOf(e) * .6, t: 0 }); // (effect sprites, once supplied)
-  if (e.hp <= 0) { killEnemy(e, dir); return; }
+  // impact: how hard the blow is (0 light, 1 heavy, 2 big) sets the hit stop, the shake, the squash and the burst
+  const pw = m.power === 2 || m.launch || m.launcher || m.knockDown ? 2 : m.power ? 1 : 0;
+  e.hp -= dmg; e.flash = .1; e.barT = 3; comboN++; comboT = 2.2;
+  hitstop = Math.max(hitstop, [.045, .075, .12][pw], crit ? .14 : 0); e.jit = hitstop + .04;
+  e.sqx = 1.16 + .1 * pw; e.sqy = .86 - .06 * pw;                    // squashed flat by the blow, springs back
+  shake = Math.max(shake, crit ? 7 : [2, 4, 7.5][pw]); shakeDir = dir;
+  if (pw === 2) zoomP = Math.max(zoomP, .035); if (crit) { zoomP = Math.max(zoomP, .04); flashT = Math.max(flashT, .05); flashCol = '255,225,170'; }
+  floatText(e.x, e.y, e.z + hhOf(e) + 8, crit ? dmg + '!' : dmg, crit ? '#FF6A4A' : pw === 2 ? '#F0C46A' : '#F4EADB', crit ? 16 + pw * 3 : 11 + pw * 3);
+  hitFX(e, dir, pw, crit, m);
+  sfx(crit ? 'crit' : 'hit', e.type, pw);
+  if (e.hp <= 0) { killEnemy(e, dir, m); return; }
   const heavy = m.power === 2 || m.launch || m.launcher;
   e.facing = -dir;
   if (e.def.poise || e.boss) { e.poiseL -= heavy ? 2 : 1; if (e.poiseL > 0 && !m.launch) { e.vx += dir * (m.kb || 0) * e.def.weight * .35; return; } e.poiseL = e.def.poise; }
   if (m.noStun && !e.boss && e.state !== 'wind') { e.vx += dir * (m.kb || 0) * .5 / e.def.weight; return; }
   if (e.state === 'wind' && !heavy && !m.launch && !e.boss && Math.random() < .4) { e.vx += dir * 20; return; } // some foes shrug a light blow off mid wind-up
   e.vx = dir * (m.kb || 0) / Math.max(.3, e.def.weight); e.plan = null; e.hidden = false;
-  if (m.launch || m.launcher) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; }
-  else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, 140); e.state = 'air'; }
-  else if (m.knockDown || (m.power === 2 && !m.noDown)) { e.state = 'down'; e.t = 0; e.vz = 120; }
+  e.wallOK = !!(m.wall || m.far || m.launch || m.launcher || (m.kb || 0) >= 200); e.walls = e.walls || 0; e.spin = 0;
+  e.jug = (e.jug || 0) + 1;
+  if (m.launch || m.launcher) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1) * (e.jug > 10 ? .4 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; e.spin = dir * (5 + pw * 4) * (e.boss ? .2 : 1); }
+  else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, e.jug > 10 ? -100 : 140); e.state = 'air'; e.spin = dir * (4 + pw * 3) * (e.boss ? .2 : 1); }   // juggled: held up by every hit
+  else if (m.far && !e.boss) { e.vz = 250 * clamp(e.def.weight, .75, 1.2); e.state = 'air'; e.t = 0; e.spin = dir * 9; e.bounce = true; }   // sent flying: round the screen, off the walls
+  else if (m.knockDown || (m.power === 2 && !m.noDown)) { e.state = 'down'; e.t = 0; e.vz = 150; e.vx = dir * Math.max(Math.abs(e.vx), 150); }   // thrown down: a short skid
   else { e.state = 'hurt'; e.t = 0; }
 }
-function killEnemy(e, dir) {
-  e.dead = true; e.state = 'dead'; e.t = 0; e.vx = dir * 160; e.vz = Math.max(e.vz, 160); e.hidden = false;
+function killEnemy(e, dir, m) {
+  e.dead = true; e.state = 'dead'; e.t = 0; e.hidden = false;
+  e.vx = dir * Math.max(260, ((m && m.kb) || 0) * 1.4) * (e.boss ? .3 : 1); e.vz = Math.max(e.vz, e.boss ? 200 : 300); e.spin = dir * 12 * (e.boss ? .15 : 1);   // a finishing blow throws it: up, over, off the walls
+  e.wallOK = true; e.walls = 0; e.bounce = true; e.bounces = 0; hitstop = Math.max(hitstop, .13); zoomP = Math.max(zoomP, .05); flashT = Math.max(flashT, .06); flashCol = '255,240,210';
+  { const S = SHED[e.type] || SHED.bandit; burst(e.x, e.y, e.z + hhOf(e) * .5, S.cols, e.boss ? 40 : 18, S.kind, dir, 2); impact('ring', e.x, e.y, e.z + hhOf(e) * .5, { life: .3, size: 30 + e.hw, col: '255,224,160' }); }
+  if (!enemies.some((o) => !o.dead && o !== e) && !spawnQ.length || e.boss) slowmo = e.boss ? 1.4 : .45;
   const [a, b] = e.def.shards || [4, 7], n = e.boss ? 14 : 3 + Math.floor(Math.random() * 2), tot = Math.round(rand(a, b) * (e.boss ? 6 : 1));
   for (let i = 0; i < n; i++) loot.push({ kind: 'shard', x: e.x + rand(-14, 14), y: e.y + rand(-6, 6), z: 10, vz: rand(120, 260), vx: rand(-50, 50), val: Math.max(1, Math.round(tot / n)), t: 0 });
   if (e.def.sigil && Math.random() < e.def.sigil || e.boss) loot.push({ kind: 'sigil', x: e.x, y: e.y, z: 10, vz: 220, vx: 0, val: e.boss ? 3 : 1, t: 0 });
   if (!e.boss && Math.random() < .08) loot.push({ kind: 'heal', x: e.x, y: e.y, z: 10, vz: 200, vx: 0, val: 20, t: 0 });
-  sfx('break'); shake = Math.max(shake, e.boss ? 9 : 2); hitstop = Math.max(hitstop, e.boss ? .25 : .06);
+  sfx('kill', e.type, e.boss ? 2 : 1); shake = Math.max(shake, e.boss ? 9 : 2); hitstop = Math.max(hitstop, e.boss ? .25 : .06);
   if (e.boss) { winT = 2.4; $('#bossbar').hidden = true; }
 }
 function hitProp(p) {
@@ -306,7 +380,8 @@ function playerDamage(dmg, fromX, big) {
   if (P.inv > 0 || P.state === 'dead' || P.state === 'dodge' || P.state === 'down' || (P.state === 'hurt' && P.knocked)) return;
   if (boss && !boss.dead && boss.def.ease) dmg = Math.max(1, Math.round(dmg * boss.def.ease.hurt));
   if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * 1)); // (a shrunken prince is hit as hard, but hits softer himself)
-  buf = null; P.hp -= dmg; P.inv = .8; P.flash = .15; shake = Math.max(shake, big ? 7 : 4); hitstop = .07; sfx('hurt');
+  buf = null; P.hp -= dmg; P.inv = .8; P.flash = .15; shake = Math.max(shake, big ? 7 : 4); hitstop = Math.max(hitstop, big ? .1 : .07); sfx('hurt', big ? 1 : 0); hurtFlash = big ? .3 : .22; shakeDir = Math.sign(P.x - fromX) || 1;
+  burst(P.x, P.y, P.z + 40, PLAYER_SHED.cols, big ? 12 : 7, 'spark', Math.sign(P.x - fromX) || 1, 1); impact('flare', P.x, P.y, P.z + 40, { life: .14, size: 26, col: '255,200,160' });
   floatText(P.x, P.y, 70, '-' + dmg, '#D0566A', 13);
   const dir = Math.sign(P.x - fromX) || -P.facing; P.vx = dir * (big ? 240 : 130); P.facing = -dir; P.seq = ''; P.move = null; comboN = 0; P.running = false;
   if (P.hp <= 0) { P.hp = 0; P.state = 'dead'; P.vz = 120; P.t = 1.6; return; }
@@ -317,8 +392,8 @@ function playerDamage(dmg, fromX, big) {
 function spawnEnemy(type, side, isBoss) {
   const def = EDEF[type];
   const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VWZ - 150 : camX + (side > 0 ? VWZ + 30 : -30), y: isBoss ? 296 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
-    hp: def.hp, max: def.hp, hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false };
-  if (isBoss) { e.cd = 1.6; e.state = 'roar'; e.t = 0; }
+    hp: def.hp, max: def.hp, hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false, sqx: 1, sqy: 1, jit: 0, rotA: 0, spin: 0, walls: 0, jug: 0, bounces: 0 };
+  if (isBoss) { e.cd = 1.6; e.state = 'roar'; e.t = 0; setTimeout(() => sfx('roar'), 150); }
   enemies.push(e); return e;
 }
 // attack timing taken from the art (new-art foes only): how long the attack clip runs, when the blow is live, when a projectile or shockwave leaves
@@ -330,7 +405,7 @@ function artAtk(e) {
   const h = c.hit;
   return { n, dur, a: h ? h[0] / n * dur : 0, b: h ? (p.run ? dur : (h[1] + 1) / n * dur) : 0, rel: c.rel !== undefined ? c.rel / n * dur : 0, hasHit: !!h, hasRel: c.rel !== undefined };
 }
-function fireShot(e) { projs.push({ x: e.x + e.facing * (e.hw + 6), y: e.y, z: Math.max(14, e.z + e.hh * .6), vx: e.facing * 170, dmg: e.def.dmg, t: 0, life: 2.4, name: e.type }); sfx('swing'); }
+function fireShot(e) { sfx('shot', e.type); projs.push({ x: e.x + e.facing * (e.hw + 6), y: e.y, z: Math.max(14, e.z + e.hh * .6), vx: e.facing * 170, dmg: e.def.dmg, t: 0, life: 2.4, name: e.type }); }
 function fireShock(e) { const p = e.plan; bursts.push({ x: e.x + e.facing * (e.hw + 24), y: e.y, r: p.shock, t: 0, at: 0, live: .25, e, dmg: Math.round(e.def.dmg * p.dmgMul), done: false }); shake = Math.max(shake, 4); sfx('boom'); }
 function planList(e) { const d = e.def; return d.boss ? d['p' + e.phase] : d.plans; }
 function dist(e) { return { dx: P.x - e.x, dy: P.y - e.y }; }
@@ -353,10 +428,21 @@ function updateEnemy(e, dt) {
   if (e.shrinkT > 0) e.shrinkT -= dt; e.shrink += ((e.shrinkT > 0 ? .6 : 1) - e.shrink) * Math.min(1, dt * 8);
   const def = e.def, sk = e.shrink, { dx, dy } = dist(e); const x0 = e.x, y0 = e.y;
   // body physics
+  e.sqx += (1 - e.sqx) * Math.min(1, dt * 12); e.sqy += (1 - e.sqy) * Math.min(1, dt * 12); e.jit = Math.max(0, e.jit - dt);   // the squash from a blow springs back
+  const flying = e.state === 'air' || (e.dead && (e.z > 0 || e.vz > 0));
   if (def.move !== 'fly' || e.state === 'air' || e.dead || e.state === 'down') {
-    if (e.z > 0 || e.vz > 0) { e.vz -= GRAV * dt; e.z += e.vz * dt; if (e.z <= 0) { e.z = 0; if (e.state === 'air') { e.state = 'down'; e.t = 0; e.vx *= .3; } e.vz = 0; } }
+    if (e.z > 0 || e.vz > 0) { e.vz -= GRAV * dt; e.z += e.vz * dt; if (flying) e.rotA += e.spin * dt; if (e.z <= 0) { e.z = 0; landEnemy(e); } }
   }
-  e.x += e.vx * dt * sk; if (e.state !== 'atk') e.vx *= Math.pow(.02, dt); else e.vx *= Math.pow(.1, dt);
+  e.x += e.vx * dt * sk;
+  if (!flying) { if (e.state !== 'atk') e.vx *= Math.pow(.02, dt); else e.vx *= Math.pow(.1, dt); }   // in the air nothing slows it: it flies the whole way
+  // thrown hard enough, it bounces off the edges of the screen (twice at most)
+  if (e.wallOK && e.walls < 2 && (flying || e.state === 'down' || e.dead)) {
+    const L = camX + 16, R = camX + VWZ - 16;
+    if ((e.x < L && e.vx < -150) || (e.x > R && e.vx > 150)) {
+      e.vx = -e.vx * .55; e.vz = Math.max(e.vz, 200); e.walls++; e.wallOK = e.walls < 2; e.spin = -e.spin; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, .06);
+      burst(e.x, e.y, e.z + 20, ['#fff4d6', '#ffe08a'], 10, 'spark', Math.sign(e.vx), 1); impact('ring', e.x, e.y, e.z + 20, { life: .25, size: 30, col: '255,240,200' }); sfx('wall', e.type, 1);
+    }
+  }
   switch (e.state) {
     case 'roar': if (e.t > 1.4) { e.state = 'idle'; e.t = 0; } break;
     case 'phase': e.vx = 0; if (e.t > 1.2) { e.state = 'idle'; e.t = 0; e.cd = .5; } break;
@@ -381,7 +467,7 @@ function updateEnemy(e, dt) {
       e.vx = 0;
       if (e.plan.hide) e.hidden = e.timed ? e.t > e.windT * .85 : true;   // the new art shows the boss sinking before it is gone
       if (e.t >= e.windT) {
-        e.state = 'atk'; e.t = 0; e.hit = false;
+        e.state = 'atk'; e.t = 0; e.hit = false; sfx('atk', e.type);
         const p = e.plan;
         if (p.hide) { e.hidden = false; e.x = e.tx = P.x; e.y = e.ty = P.y; bursts.push({ x: e.x, y: e.y, r: p.burstAtPlayer, t: 0, at: 0, live: p.live, e, dmg: Math.round(def.dmg * p.dmgMul), done: false }); }
         e.vx = (p.lunge || 0) * e.facing; if (p.hop) e.vz = p.hop;
@@ -403,8 +489,8 @@ function updateEnemy(e, dt) {
       break;
     case 'hurt': if (e.t > .28 * (e.boss ? .8 : 1)) { e.state = 'idle'; e.t = 0; } break;
     case 'air': e.hitAir = e.hitAir || 0; break;
-    case 'down': if (e.t > (e.boss ? 1.3 : .8) && e.z <= 0) { e.state = 'idle'; e.t = 0; e.poiseL = def.poise || 0; e.cd = .6; } break;
-    case 'dead': if (e.t > 1.3) e.remove = true; break;
+    case 'down': if (e.t > (e.boss ? 1.3 : .8) && e.z <= 0) { e.state = 'idle'; e.t = 0; e.poiseL = def.poise || 0; e.cd = .6; e.jug = 0; e.walls = 0; } break;
+    case 'dead': if (e.t > 1.9) e.remove = true; break;
   }
   // boss phases (the notches on its bar: 67% and 34%)
   if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.state = 'phase'; e.t = 0; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; } }
@@ -412,7 +498,20 @@ function updateEnemy(e, dt) {
   e.y = clamp(e.y, FLOOR_TOP + 6, FLOOR_BOT);
   e.x = clamp(e.x, camX - 60, (lockX !== null ? lockX + VWZ : zone.len) + 60);
   if (lockX !== null && e.state !== 'dead' && e.t > 1) e.x = clamp(e.x, lockX + 10, lockX + VWZ - 10);
+  if (!e.boss && (flying || e.state === 'hurt' || e.state === 'down')) e.x = clamp(e.x, camX + (flying ? 10 : 14), camX + VWZ - (flying ? 10 : 14));   // a foe thrown about stays in the view
+  if (e.state === 'idle') { e.jug = 0; e.walls = 0; }
   if (e.state === 'idle' && e.def.move !== 'fly' && e.z > 0 && !e.vz) e.z = 0;
+}
+// a body coming down: a hard fall bounces once, then it lies where it landed (the dust of it)
+function landEnemy(e) {
+  if (e.bounce && e.bounces < 1 && e.vz < -140) {
+    e.vz = -e.vz * .38; e.bounces++; e.spin *= .5; dustAt(e.x, e.y, 7, 1.3); impact('ring', e.x, e.y, 3, { life: .28, size: 30, flat: 1, col: '255,236,200' });
+    shake = Math.max(shake, 3 + (e.boss ? 4 : 0)); sfx('land', e.type, 1); return;
+  }
+  const hard = e.vz < -200; e.vz = 0; e.rotA = 0; e.spin = 0; e.bounces = 0; e.bounce = false;
+  if (hard || e.dead) { dustAt(e.x, e.y, 5, 1); impact('ring', e.x, e.y, 3, { life: .22, size: 22, flat: 1, col: '255,236,200' }); sfx('land', e.type, .6); }
+  if (e.state === 'air') { e.state = 'down'; e.t = 0; e.vx *= .5; }
+  if (e.dead) e.vx *= .5;
 }
 
 // ---------- loot, props, hazards ----------
@@ -461,7 +560,7 @@ let bannerT = 0;
 function banner(t, s, dur) { $('#bt').textContent = t; $('#bs').textContent = s || ''; $('#banner').classList.add('on'); bannerT = dur || 2.4; }
 function enterZone(i) {
   zoneIdx = i; zone = LEVEL1.zones[i]; if (i > 0) retryZone = i; CLASSIC.setZone(zone.id);
-  enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = [];
+  enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
   props = (zone.pods || []).map((x) => ({ kind: 'pod', x, y: FLOOR_TOP + 46 + (x % 3) * 18, broken: false, t: 0 }));
   if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: FLOOR_TOP + 22 + (k % 3) * 34, cd: 2 + k * .8, looted: false }));
   P.x = 50; P.vx = 0; P.state = 'free'; P.move = null; camX = 0; lockX = null; waveIdx = 0; waveActive = false; bossSpawned = false; boss = null;
@@ -532,6 +631,8 @@ function frame(now) {
   stallWatch(now);
   let dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
   if (dev.on) devTick(dt);
+  decayFeel(dt);
+  if (slowmo > 0) { slowmo -= dt; dt *= slowmo > .2 ? .3 : .3 + .7 * (1 - slowmo / .2); }   // the last kill of a fight, and a boss's end, play in slow motion
   if (mode === 'play' && !paused && !dev.on) { if (hitstop > 0) { hitstop -= dt; dt = 0; } try { update(dt); } catch (err) { crashed(err, 'update'); P.state = 'free'; P.move = null; P.q = null; P.t = 0; } }
   try { render(); } catch (err) { crashed(err, 'render'); }
    pressed.light = pressed.heavy = pressed.jump = pressed.dodge = false;
@@ -545,7 +646,7 @@ function update(dt) {
     updatePlayer(dt); updateWorld(dt);
     for (const e of enemies) updateEnemy(e, dt);
     enemies = enemies.filter((e) => !e.remove);
-    updateLoot(dt); updateBursts(dt); updateProjs(dt); updateSpores(dt);
+    updateFeel(dt); updateLoot(dt); updateBursts(dt); updateProjs(dt); updateSpores(dt);
     for (const p of props) if (p.broken) p.t += dt;
     for (const f of floats) f.t += dt; floats = floats.filter((f) => f.t < 1);
     for (const f of fxs) f.t += dt; fxs = fxs.filter((f) => f.t < .5);
@@ -609,25 +710,28 @@ function drawPlayer(sx, sy) {
 }
 function drawEnemy(e, sx, sy) {
   if (e.hidden) { if (debug) Sprites.greybox(g, sx, sy, e.hw, 8, e.def.name, 'submerged', '#557'); return; }
-  const clip = enemyClip(e), has = Sprites.count(e.type, clip) > 0; drawShadow(sx, sy, hwOf(e) + 4);
+  const clip = enemyClip(e), has = Sprites.count(e.type, clip) > 0; drawShadow(sx, sy, (hwOf(e) + 4) * (1 - Math.min(.5, e.z / 160)));
   const k = e.state === 'wind' ? e.t / e.windT : 0;
+  g.save(); g.translate(sx + (e.jit > 0 ? rand(-3, 3) : 0), sy - e.z);   // jitters while the hit stop holds; thrown bodies tumble about their middle, squashed by a blow
+  { const cy = -hhOf(e) * .5; g.translate(0, cy); g.rotate(e.rotA || 0); g.translate(0, -cy); g.scale(e.sqx || 1, e.sqy || 1); }
   let drew = false;
   if (has) { const n = Sprites.count(e.type, clip), fi = e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
-    drew = Sprites.draw(g, e.type, clip, fi, sx, sy - e.z, { flip: e.facing < 0, scale: e.shrink, flash: e.flash > 0 ? .8 : 0, alpha: e.state === 'dead' ? clamp(1.3 - e.t, 0, 1) : 1 }); }
+    drew = Sprites.draw(g, e.type, clip, fi, 0, 0, { flip: e.facing < 0, scale: e.shrink, flash: e.flash > 0 ? .8 : 0, alpha: e.state === 'dead' ? clamp(1.9 - e.t, 0, 1) : 1 }); }
   if (!drew) {
     const col = { wind: '#F0B050', atk: '#E8546A', hurt: '#fff', air: '#fff', down: '#88a', dead: '#666', roar: '#F0B050', phase: '#F0B050' }[e.state] || '#9fc4d8';
-    g.save(); if (e.state === 'dead') g.globalAlpha = clamp(1.3 - e.t, 0, 1);
-    Sprites.greybox(g, sx, sy - e.z, hwOf(e), hhOf(e) * (e.state === 'down' || e.state === 'dead' ? .4 : 1), e.def.name, e.state + (e.planName && (e.state === 'wind' || e.state === 'atk') ? ':' + e.planName : ''), e.flash > 0 ? '#fff' : col);
-    if (e.facing) { g.fillStyle = col; g.fillRect(sx + e.facing * hwOf(e) - 1, sy - e.z - hhOf(e) * .7, 2, 8); }
-    g.restore();
+    if (e.state === 'dead') g.globalAlpha = clamp(1.9 - e.t, 0, 1);
+    Sprites.greybox(g, 0, 0, hwOf(e), hhOf(e) * (e.state === 'down' || e.state === 'dead' ? .4 : 1), e.def.name, e.state + (e.planName && (e.state === 'wind' || e.state === 'atk') ? ':' + e.planName : ''), e.flash > 0 ? '#fff' : col);
+    if (e.facing) { g.fillStyle = col; g.fillRect(e.facing * hwOf(e) - 1, -hhOf(e) * .7, 2, 8); }
   }
+  g.restore();
   if (!e.boss && !e.dead && e.barT > 0) { const w = 26; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(sx - w / 2, sy - e.z - hhOf(e) - 22, w, 3); g.fillStyle = '#C8485A'; g.fillRect(sx - w / 2, sy - e.z - hhOf(e) - 22, w * Math.max(0, e.hp / e.max), 3); }
 }
 function render() {
   g.setTransform(K, 0, 0, K, 0, 0); g.clearRect(0, 0, VW, VH); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   if (dev.on) { devDraw(); return; }
   if (!P) { drawBackdrop(); return; }
-  g.save(); if (shake > 0) g.translate(rand(-shake, shake) * .6, rand(-shake, shake) * .6);
+  g.save(); if (shake > 0) g.translate(shakeDir * rand(0, shake) * .7 + rand(-shake, shake) * .35, rand(-shake, shake) * .45);   // the shake leans the way the blow went
+  if (zoomP > 0) { g.translate(VW / 2, VH); g.scale(1 + zoomP, 1 + zoomP); g.translate(-VW / 2, -VH); }   // a quick punch-in on a big hit
   g.translate(0, VH); g.scale(ZOOM, ZOOM); g.translate(0, -VH);   // zoom in, keeping the bottom of the street where it was
   g.translate(-Math.round(camX), 0); const cx = camX; drawBackdrop2(cx);
   // clouds of spores (flat shapes until their art is supplied)
@@ -640,9 +744,11 @@ function render() {
   for (const e of enemies) list.push({ y: e.y, f: () => drawEnemy(e, e.x, e.y) });
   list.push({ y: P.y, f: () => drawPlayer(P.x, P.y) });
   list.sort((a, b) => a.y - b.y); for (const it of list) it.f();
+  drawParts(); drawImpacts();
   for (const p of projs) { g.fillStyle = '#F0D890'; g.fillRect(p.x - 4, p.y - p.z - 2, 8, 4); }
   g.textAlign = 'center'; for (const f of floats) { g.globalAlpha = 1 - f.t; g.fillStyle = f.col; g.font = `700 ${f.size}px sans-serif`; g.fillText(f.text, f.x, f.y - f.z - f.t * 26); } g.globalAlpha = 1;
   g.restore();
+  drawScreenFx();
   if (fade > 0) { g.fillStyle = `rgba(0,0,0,${fade})`; g.fillRect(0, 0, VW, VH); }
   if (debug) { g.fillStyle = '#ddd'; g.font = '9px monospace'; g.textAlign = 'left'; g.fillText(`zone ${zoneIdx} wave ${waveIdx}/${zone.waves.length}  x ${Math.round(P.x)}  foes ${enemies.length}  state ${P.state}  seq ${P.seq}`, 6, VH - 6); }
 }
