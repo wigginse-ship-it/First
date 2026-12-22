@@ -327,7 +327,7 @@ function strike(e, m) {
     const lastTick = m.finalDownP && P.t >= m.dur * m.h[1] - m.multi * 2.2, r = Math.random();
     const down = lastTick ? r < m.finalDownP : (m.downP && r < m.downP);
     const far = !down && m.farP && Math.random() < m.farP;
-    if (down || far) m = Object.assign({}, m, { knockDown: down, far, kb: far ? m.kb * 2.4 : m.kb });
+    if (down || far) m = Object.assign({}, m, { knockDown: down, far, kb: far ? m.kb * 1.7 : m.kb });
   }
   hurtEnemy(e, Math.max(1, dmg), dir, m, crit);
 }
@@ -349,18 +349,18 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   if (m.noStun && !e.boss && e.state !== 'wind') { e.vx += dir * (m.kb || 0) * .5 / e.def.weight; return; }
   if (e.state === 'wind' && !heavy && !m.launch && !e.boss && Math.random() < .4) { e.vx += dir * 20; return; } // some foes shrug a light blow off mid wind-up
   e.vx = dir * (m.kb || 0) / Math.max(.3, e.def.weight); e.plan = null; e.hidden = false;
-  e.wallOK = !!(m.wall || m.far || m.launch || m.launcher || (m.kb || 0) >= 200); e.walls = e.walls || 0; e.spin = 0;
+  e.wallOK = !!(m.wall || m.far || m.launch || m.launcher || (m.kb || 0) >= 320); e.walls = e.walls || 0; e.spin = 0;
   e.jug = (e.jug || 0) + 1;
-  if (m.launch || m.launcher) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1) * (e.jug > 10 ? .4 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; e.spin = dir * (5 + pw * 4) * (e.boss ? .2 : 1); }
-  else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, e.jug > 10 ? -100 : 140); e.state = 'air'; e.spin = dir * (4 + pw * 3) * (e.boss ? .2 : 1); }   // juggled: held up by every hit
-  else if (m.far && !e.boss) { e.vz = 250 * clamp(e.def.weight, .75, 1.2); e.state = 'air'; e.t = 0; e.spin = dir * 9; e.bounce = true; }   // sent flying: round the screen, off the walls
+  if (m.launch || m.launcher) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1) * (e.jug > 10 ? .4 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; e.spin = dir * (2 + pw * 1.5) * (e.boss ? .2 : 1); }
+  else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, e.jug > 10 ? -100 : 140); e.state = 'air'; e.spin = dir * (2 + pw) * (e.boss ? .2 : 1); }   // juggled: held up by every hit
+  else if (m.far && !e.boss) { e.vz = 170 * clamp(e.def.weight, .75, 1.2); e.state = 'air'; e.t = 0; e.spin = dir * 4; e.bounce = false; }   // sent flying: round the screen, off the walls
   else if (m.knockDown || (m.power === 2 && !m.noDown)) { e.state = 'down'; e.t = 0; e.vz = 150; e.vx = dir * Math.max(Math.abs(e.vx), 150); }   // thrown down: a short skid
   else { e.state = 'hurt'; e.t = 0; }
 }
 function killEnemy(e, dir, m) {
   e.dead = true; e.state = 'dead'; e.t = 0; e.hidden = false;
-  e.vx = dir * Math.max(260, ((m && m.kb) || 0) * 1.4) * (e.boss ? .3 : 1); e.vz = Math.max(e.vz, e.boss ? 200 : 300); e.spin = dir * 12 * (e.boss ? .15 : 1);   // a finishing blow throws it: up, over, off the walls
-  e.wallOK = true; e.walls = 0; e.bounce = true; e.bounces = 0; hitstop = Math.max(hitstop, .13); zoomP = Math.max(zoomP, .05); flashT = Math.max(flashT, .06); flashCol = '255,240,210';
+  e.vx = dir * Math.max(170, ((m && m.kb) || 0) * 1.0) * (e.boss ? .3 : 1); e.vz = Math.max(e.vz, e.boss ? 160 : 210); e.spin = dir * 6 * (e.boss ? .15 : 1);   // a finishing blow throws it: up, over, off the walls
+  e.wallOK = false; e.walls = 0; e.bounce = false; e.bounces = 0; hitstop = Math.max(hitstop, .13); zoomP = Math.max(zoomP, .05); flashT = Math.max(flashT, .06); flashCol = '255,240,210';
   { const S = SHED[e.type] || SHED.bandit; burst(e.x, e.y, e.z + hhOf(e) * .5, S.cols, e.boss ? 40 : 18, S.kind, dir, 2); impact('ring', e.x, e.y, e.z + hhOf(e) * .5, { life: .3, size: 30 + e.hw, col: '255,224,160' }); }
   if (!enemies.some((o) => !o.dead && o !== e) && !spawnQ.length || e.boss) slowmo = e.boss ? 1.4 : .45;
   const [a, b] = e.def.shards || [4, 7], n = e.boss ? 14 : 3 + Math.floor(Math.random() * 2), tot = Math.round(rand(a, b) * (e.boss ? 6 : 1));
@@ -436,10 +436,10 @@ function updateEnemy(e, dt) {
   e.x += e.vx * dt * sk;
   if (!flying) { if (e.state !== 'atk') e.vx *= Math.pow(.02, dt); else e.vx *= Math.pow(.1, dt); }   // in the air nothing slows it: it flies the whole way
   // thrown hard enough, it bounces off the edges of the screen (twice at most)
-  if (e.wallOK && e.walls < 2 && (flying || e.state === 'down' || e.dead)) {
+  if (e.wallOK && e.walls < 1 && (flying || e.state === 'down' || e.dead)) {
     const L = camX + 16, R = camX + VWZ - 16;
     if ((e.x < L && e.vx < -150) || (e.x > R && e.vx > 150)) {
-      e.vx = -e.vx * .55; e.vz = Math.max(e.vz, 200); e.walls++; e.wallOK = e.walls < 2; e.spin = -e.spin; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, .06);
+      e.vx = -e.vx * .4; e.vz = Math.max(e.vz, 120); e.walls++; e.wallOK = e.walls < 2; e.spin = -e.spin; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, .06);
       burst(e.x, e.y, e.z + 20, ['#fff4d6', '#ffe08a'], 10, 'spark', Math.sign(e.vx), 1); impact('ring', e.x, e.y, e.z + 20, { life: .25, size: 30, col: '255,240,200' }); sfx('wall', e.type, 1);
     }
   }
