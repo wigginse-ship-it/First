@@ -25,7 +25,7 @@ const RAPIER = {
     LLL:  { name: 'Flèche', dur: .34, h: [.3, .62], x1: 88, dmg: 10, kb: 165, lunge: 224, power: 1, clip: 'attack_light3', twin: [[2, .4, 0], [10, .6, 60]] },   // the spin finish cuts twice: art frames 3 and 11, 40% and 60% of the damage, the second knocks back harder
     LLLL: { name: 'Flourish', dur: .5, h: [.18, .82], x1: 66, dmg: 5, kb: 30, around: 1, multi: .1, lunge: 42, power: 1, finalDownP: .45, clip: 'flourish' },
     H:    { name: 'Lunge', dur: .42, h: [.36, .62], x1: 100, dmg: 13, kb: 90, lunge: 301, power: 1, wall: 1, downP: .15, farP: .2, chainEarly: 1, clip: 'lunge' },
-    HH:   { name: 'Balestra', dur: .5, h: [.42, .66], x1: 96, dmg: 14, kb: 110, hop: 170, lunge: 182, power: 2, noDown: 1, downP: .2, farP: .2, rate: 2.1, skipMs: 190, clip: 'attack_heavy' },   // rate: the heavy cut's art played 2.1x faster, so the second Heavy is quick (0.38 s)
+    HH:   { name: 'Balestra', dur: .5, h: [.42, .66], x1: 96, dmg: 14, kb: 110, hop: 85, lunge: 300, power: 2, noDown: 1, downP: .2, farP: .2, rate: 2.1, skipMs: 190, clip: 'attack_heavy' },   // rate: the heavy cut's art played 2.1x faster, so the second Heavy is quick (0.38 s)
     HHH:  { name: 'Starfall Flurry', dur: .72, h: [.14, .82], x1: 88, dmg: 4, kb: 60, multi: .055, lunge: 63, power: 1, flurry: 1, cycle: .17, untimed: 1, clip: 'attack_light' },
     LH:   { name: 'Crescent Flick', dur: .42, h: [.25, .55], x1: 68, dmg: 10, kb: 45, launch: 430, hop: 120, power: 1, clip: 'attack_heavy' },
     HL:   { name: 'Moulinet', dur: .56, h: [.14, .86], x1: 68, dmg: 4, kb: 68, around: 1, multi: .07, power: 1, clip: 'flourish' },
@@ -120,9 +120,9 @@ const PLANS = {
   slam:     { wind: 1.4, live: .2,  lunge: 0,   reachMul: 1.1, dmgMul: 1.4, shock: 84 },
   shoot:    { wind: 1,   live: 0,   lunge: 0,   proj: 1 },
   sweep:    { wind: 1.1, live: .3,  lunge: 40,  reachMul: 1.3, dmgMul: 1, around: 1 },
-  roll:     { wind: 1.3, live: .9,  lunge: 300, reachMul: .9,  dmgMul: 1.2, run: 1 },
+  roll:     { wind: 1.0, live: .9,  lunge: 300, reachMul: .9,  dmgMul: 1.2, run: 1, far: 1 },   // far: the boss's roll runs the whole width of the screen (and bounces off the walls in later phases)
   erupt:    { wind: 1.6, live: .25, lunge: 0,   dmgMul: 1.3, burstAtPlayer: 70 },
-  submerge: { wind: .5,  live: .25, lunge: 0,   dmgMul: 1.5, burstAtPlayer: 80, hide: 1 },
+  submerge: { wind: .5,  live: .3,  lunge: 0,   dmgMul: 1.6, burstAtPlayer: 115, hide: 1 },   // sinks, his canopy hunts across the water, then he surges up with a splash
   // Old Mossback's new moves (clip: which of his animations plays for the blow, windClip: the one that plays through the wind-up)
   stomp:    { wind: .8,  live: .25, lunge: 60,  reachMul: 1.15, dmgMul: .8, repeat: 3, clip: 'stomp', shock: 0, crack: 1 },     // three stomps in a row, each a step forward
   gale:     { wind: 1,   live: .2,  lunge: 0,   dmgMul: .45, gale: 1, windClip: 'inflate', clip: 'blow' },                      // fills the sac, then one long gust along the ground: light damage, a shove, no knockdown
