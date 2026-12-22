@@ -718,7 +718,7 @@ function updateSpores(dt) {
   for (const s of props) if (s.kind === 'shroom') {
     s.cd -= dt; s.flash = Math.max(0, (s.flash || 0) - dt); s.puff = Math.max(0, (s.puff || 0) - dt);
     const near = Math.abs(P.x - s.x) < 195 || enemies.some((e) => !e.dead && Math.abs(e.x - s.x) < 150);
-    if (s.cd <= 0 && near) { s.cd = rand(3.6, 4.4); s.puff = .5; clouds.push({ x: s.x, y: s.y, R: 74, t: 4.4, life: 4.4, seed: Math.random() * 9 }); sfx('boom'); shake = Math.max(shake, 3); }
+    if (s.cd <= 0 && near) { s.cd = rand(3.6, 4.4); s.puff = .5; clouds.push({ x: s.x, y: s.y, R: 88, t: 4.4, life: 4.4, seed: Math.random() * 9 }); sfx('boom'); shake = Math.max(shake, 3); }
   }
   for (const c of clouds) {
     c.t -= dt;

@@ -78,7 +78,7 @@ const LEVEL1 = {
     { id: 'bloom2',    len: 1700, waves: [2], pods: [1180], mech: 'spores', title: 'The Thornwood Hollow', sub: 'THE SPORES SHRINK WHATEVER THEY TOUCH' },
     { id: 'bloomBoss', len: 1000, waves: [], boss: 'mossback', title: 'The Sunken Grove', sub: 'SOMETHING VAST STIRS IN THE WATER' },
   ],
-  shrooms: [560, 750, 940, 1130, 1320, 1510], // the Hollow's toadstools: close enough that their clouds nearly touch, and they alternate between the top and bottom of the street, so there is one narrow weaving path through (and it is hard to walk)
+  shrooms: [540, 745, 950, 1155, 1360, 1565], // the Hollow's toadstools: close enough that their clouds nearly touch, and they alternate between the top and bottom of the street, so there is one narrow weaving path through (and it is hard to walk)
 };
 // the next wave starts once he has walked far enough on (the original's waveAt)
 const waveAt = (zone, i) => 520 + i * ((zone.len - 1300) / Math.max(1, zone.waves.length));
