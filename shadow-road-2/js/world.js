@@ -8,8 +8,9 @@ const Env = (() => {
   function img(n) { if (want[n]) return im[n]; want[n] = 1; const i = new Image(); i.onload = () => { im[n] = i; }; i.src = `art/env/${n}.webp`; return null; }
   const loadScript = (src) => new Promise((res) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); });
   const pending = (names) => Promise.all(names.map((n) => new Promise((res) => { const i = new Image(); i.onload = () => { im[n] = i; want[n] = 1; res(); }; i.onerror = () => res(); i.src = `art/env/${n}.webp`; })));
+  const SHOW_FRONT = false;   // the leaf-and-vine foreground layer is off for now (it felt cramped); set true to bring it back (the art stays in art/env/*_front.webp)
   const SHARED = ['props_pod', 'props_toadstool', 'props_pickups', 'air', 'fx_1', 'fx_2', 'fx_3', 'fx_4', 'fx_5'];
-  const ZL = (z) => ['sky', 'far', 'mid', 'floor', 'front', 'hide', 'decals'].map((k) => `${z}_${k}`);
+  const ZL = (z) => ['sky', 'far', 'mid', 'floor', ...(SHOW_FRONT ? ['front'] : []), 'hide', 'decals'].map((k) => `${z}_${k}`);
   async function boot() { await loadScript('art/env/meta.js'); await pending(SHARED.concat(ZL('bloom'))); }
   function loadZone(id) { return pending(ZL(id)); }
 
@@ -57,7 +58,7 @@ const Env = (() => {
     for (const L of LAYERS) { const src = L.feather ? floorOf(zid) : im[`${zid}_${L.k}`]; if (src) tileLayer(g, src, L, cam, `${zid}_${L.k}`); }
   }
   function drawFront(g, cam, zid) {
-    zid = zid || (typeof zone !== 'undefined' && zone ? zone.id : 'bloom'); const src = im[`${zid}_front`]; if (src) tileLayer(g, src, FRONT, cam, `${zid}_front`);
+    zid = zid || (typeof zone !== 'undefined' && zone ? zone.id : 'bloom'); const src = SHOW_FRONT && im[`${zid}_front`]; if (src) tileLayer(g, src, FRONT, cam, `${zid}_front`);
   }
 
   // ----- cells of a sheet
