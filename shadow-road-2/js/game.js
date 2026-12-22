@@ -337,7 +337,7 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   e.hp -= dmg; e.flash = .1; e.barT = 3; comboN++; comboT = 2.2;
   hitstop = Math.max(hitstop, [.045, .075, .12][pw], crit ? .14 : 0); e.jit = hitstop + .04;
   e.sqx = 1.16 + .1 * pw; e.sqy = .86 - .06 * pw;                    // squashed flat by the blow, springs back
-  shake = Math.max(shake, crit ? 7 : [2, 4, 7.5][pw]); shakeDir = dir;
+  shake = Math.max(shake, crit ? 5 : [1.2, 2.6, 5][pw]); shakeDir = dir;
   if (pw === 2) zoomP = Math.max(zoomP, .035); if (crit) { zoomP = Math.max(zoomP, .04); flashT = Math.max(flashT, .05); flashCol = '255,225,170'; }
   floatText(e.x, e.y, e.z + hhOf(e) + 8, crit ? dmg + '!' : dmg, crit ? '#FF6A4A' : pw === 2 ? '#F0C46A' : '#F4EADB', crit ? 16 + pw * 3 : 11 + pw * 3);
   hitFX(e, dir, pw, crit, m);
@@ -730,7 +730,7 @@ function render() {
   g.setTransform(K, 0, 0, K, 0, 0); g.clearRect(0, 0, VW, VH); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   if (dev.on) { devDraw(); return; }
   if (!P) { drawBackdrop(); return; }
-  g.save(); if (shake > 0) g.translate(shakeDir * rand(0, shake) * .7 + rand(-shake, shake) * .35, rand(-shake, shake) * .45);   // the shake leans the way the blow went
+  g.save(); if (shake > 0) g.translate(shakeDir * rand(0, shake) * .38 + rand(-shake, shake) * .2, rand(-shake, shake) * .25);   // the shake leans the way the blow went
   if (zoomP > 0) { g.translate(VW / 2, VH); g.scale(1 + zoomP, 1 + zoomP); g.translate(-VW / 2, -VH); }   // a quick punch-in on a big hit
   g.translate(0, VH); g.scale(ZOOM, ZOOM); g.translate(0, -VH);   // zoom in, keeping the bottom of the street where it was
   g.translate(-Math.round(camX), 0); const cx = camX; drawBackdrop2(cx);
