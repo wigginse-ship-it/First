@@ -502,8 +502,20 @@ function crashed(err, where) {
 }
 addEventListener('error', (e) => crashed(e.error || e.message, 'script'));
 addEventListener('unhandledrejection', (e) => crashed(e.reason, 'promise'));
+// stall watch: if frames keep coming but the game stops responding to the keys for 2.5 s, say what state it is in
+let stallSig = '', stallAt = 0, lastKeyAt = 0;
+addEventListener('keydown', () => { lastKeyAt = performance.now(); });
+function stallWatch(now) {
+  if (mode !== 'play' || paused || dev.on) { stallAt = now; return; }
+  const sig = [P.state, P.t.toFixed(3), P.x.toFixed(1), P.y.toFixed(1), P.z.toFixed(1), enemies.length, enemies.map((e) => e.state + e.x.toFixed(0)).join()].join('|');
+  if (sig !== stallSig) { stallSig = sig; stallAt = now; return; }
+  if (P.state !== 'free' && now - stallAt > 2500 && now - lastKeyAt < 1500 && !document.getElementById('crashBox')) {
+    crashed(new Error('the game stopped responding to keys (not an error: a state dump)\nhitstop ' + hitstop + '  q ' + JSON.stringify(P.q) + '  seq ' + P.seq + '  winI ' + P.winI + '\nfoes ' + enemies.map((e) => e.type + ':' + e.state + ':' + e.t.toFixed(2)).join(' ') + '\nspawnQ ' + spawnQ.length + '  mode ' + mode), 'stall');
+  }
+}
 function frame(now) {
   requestAnimationFrame(frame);
+  stallWatch(now);
   let dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
   if (dev.on) devTick(dt);
   if (mode === 'play' && !paused && !dev.on) { if (hitstop > 0) { hitstop -= dt; dt = 0; } try { update(dt); } catch (err) { crashed(err, 'update'); P.state = 'free'; P.move = null; P.q = null; P.t = 0; } }
