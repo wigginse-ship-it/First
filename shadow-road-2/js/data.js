@@ -110,7 +110,7 @@ const CONTACT = {
   wisp:     { shoot: { rel: 3 } },
   golem:    { swing: { hit: [2, 3] }, slam: { rel: 4 } },
   // Old Mossback, from his package's cues (frames are zero-based here, one-based in Claude.md): bite closes on 5, sweep strikes 5-9, erupt slams 6-9, stomp strikes 4-6, gale leaves at the start of blow, a seed on spit frames 2, 4 and 6
-  mossback: { bite: { hit: [3, 5] }, sweep: { hit: [4, 8] }, roll: { hit: [0, 7] }, erupt: { rel: 5 }, submerge: { rel: 0 }, stomp: { hit: [3, 5] }, gale: { rel: 0 }, spit: { rels: [1, 3, 5] }, mcharge: { hit: [0, 7] }, tailspin: { hit: [1, 5] } },
+  mossback: { bite: { hit: [3, 5] }, sweep: { hit: [4, 8] }, roll: { hit: [0, 7] }, erupt: { rel: 5 }, submerge: { rel: 0 }, stomp: { hit: [3, 5] }, gale: { rel: 0 }, spit: { rels: [1, 3, 5] }, mcharge: { hit: [0, 7] }, bramble: { rel: 5 }, tailspin: { hit: [1, 5] } },
 };
 const PLANS = {
   swing:    { wind: 1,   live: .18, lunge: 60,  reachMul: 1,   dmgMul: 1 },
@@ -129,4 +129,6 @@ const PLANS = {
   spit:     { wind: .9,  live: .2,  lunge: 0,   dmgMul: .5, spit: 1, clip: 'spit', then: 'gale' },                              // three seeds; in phase 3 the Volley runs straight into a Gale
   mcharge:  { wind: 1.1, live: .9,  lunge: 380, reachMul: .9, dmgMul: 1.3, run: 1, clip: 'charge' },
   tailspin: { wind: 1,   live: .3,  lunge: 0,   reachMul: 1.35, dmgMul: 1.1, around: 1, clip: 'tailspin' },
+  // his close-range burst (SR1's brambles): not on his list, it fires when the player stays up against him. Three rings of thorns spread out, one narrow gap runs through them all; jumping them also works
+  bramble:  { wind: 1.15, live: .3, lunge: 0,   dmgMul: .9, bramble: 1, clip: 'erupt' },
 };

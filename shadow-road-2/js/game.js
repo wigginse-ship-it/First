@@ -418,6 +418,35 @@ function fireSeed(e) {   // a seed spat from the head, aimed at where the player
   sfx('shot', e.type); const x0 = e.x + e.facing * (e.hw + 40), dy = P.y - e.y;
   projs.push({ x: x0, y: e.y, z: 70, vx: e.facing * 240, vy: clamp(dy * 1.1, -60, 60), dmg: Math.max(2, Math.round(e.def.dmg * e.plan.dmgMul)), t: 0, life: 2.2, name: 'seed', seed: 1 });
 }
+// the close-range burst: rings of thorns spread out from the boss; one narrow gap runs through all three (the original's bramble)
+let rings = [];
+function fireBramble(e) {
+  const gap = e.bgap !== undefined ? e.bgap : Math.atan2((P.y - e.y) * 2.2, P.x - e.x) + rand(-1.2, 1.2), hw = hwOf(e); e.bgap = undefined;
+  for (let i = 0; i < 3; i++) rings.push({ x: e.x, y: e.y, r: 20, R: hw + 40 + i * 55, delay: i * .28, gap: gap + rand(-.12, .12), t: 0, hit: false, popped: false, dmg: Math.round(e.def.dmg * e.plan.dmgMul), seed: Math.random() * 6 });
+  shake = Math.max(shake, 8); sfx('boom'); dustAt(e.x + e.facing * 60, e.y, 8, 1); BossFX.shed(e.x, e.y, e.hh, 6, 80);
+}
+function updateRings(dt) {
+  for (const h of rings) {
+    h.t += dt; if (h.delay > 0) { h.delay -= dt; continue; }
+    h.r = Math.min(h.R, h.r + 420 * dt);
+    const d = Math.hypot(P.x - h.x, (P.y - h.y) * 2.2), ang = Math.atan2((P.y - h.y) * 2.2, P.x - h.x), off = Math.abs(((ang - h.gap) % TAU + TAU * 1.5) % TAU - Math.PI);
+    if (!h.hit && Math.abs(d - h.r) < 16 && P.z < 16 && off > .36 && P.state !== 'dead') { h.hit = true; playerDamage(h.dmg, h.x, true); }
+    if (h.r >= h.R && !h.popped) { h.popped = true; for (let i = 0; i < 22; i += 2) { const a = i / 22 * TAU + h.gap; if (Math.abs(((a - h.gap) % TAU + TAU * 1.5) % TAU - Math.PI) < .45) continue; BossFX.spawn('roots', h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r / 2.2, 0, { scale: .5 }); } }
+  }
+  rings = rings.filter((h) => h.t < 1.7);
+}
+function drawRings() {
+  for (const h of rings) {
+    if (h.delay > 0) continue;
+    const fade = Math.min(1, h.t / .4) * Math.min(1, (1.7 - h.t) * 3);
+    for (let i = 0; i < 22; i++) {
+      const a = i / 22 * TAU + h.gap; if (Math.abs(((a - h.gap) % TAU + TAU * 1.5) % TAU - Math.PI) < .3) continue;
+      const px = h.x + Math.cos(a) * h.r, py = h.y + Math.sin(a) * h.r / 2.2, hgt = (14 + (i % 3) * 6) * fade;
+      g.globalAlpha = fade; g.fillStyle = i % 2 ? '#7A5A34' : '#5E7A3A'; g.beginPath(); g.moveTo(px - 3.5, py); g.quadraticCurveTo(px + Math.cos(a) * 2, py - hgt * .6, px + Math.cos(a) * 5, py - hgt); g.lineTo(px + 3.5, py); g.closePath(); g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+}
 function fireShock(e) { const p = e.plan; bursts.push({ x: e.x + e.facing * (e.hw + 24), y: e.y, r: p.shock, t: 0, at: 0, live: .25, e, dmg: Math.round(e.def.dmg * p.dmgMul), done: false }); shake = Math.max(shake, 4); sfx('boom'); }
 function planList(e) { const d = e.def; return d.boss ? d['p' + e.phase] : d.plans; }
 function dist(e) { return { dx: P.x - e.x, dy: P.y - e.y }; }
@@ -476,6 +505,8 @@ function updateEnemy(e, dt) {
         if (def.ranged) { if (want < -40) e.x -= sgn(dx) * sp * dt * .8; else if (want > 0) e.x += sgn(dx) * sp * dt; } else if (want > 0) e.x += sgn(dx) * sp * dt;
         if (Math.abs(dy) > 8) e.y += sgn(dy) * Math.min(Math.abs(dy), sp * .7 * dt);
       }
+      if (e.boss && e.def.close !== false) e.closeCd = Math.max(0, (e.closeCd || 0) - dt);
+      if (e.boss && e.cd <= 0 && !(e.closeCd > 0) && P.state !== 'dead' && Math.abs(dx) < hwOf(e) + 40 && Math.abs(dy) < 34 && e.z <= 4) { e.closeCd = 4.5; if (chooseAttack(e, 'bramble')) break; }   // stay up against him and he bursts the ground: stop mashing
       if (e.cd <= 0 && e.z <= 4 + (def.move === 'fly' ? def.hover : 0)) { if (!chooseAttack(e)) e.cd = .25; }
       break; }
     case 'wind': {
@@ -492,11 +523,11 @@ function updateEnemy(e, dt) {
       break; }
     case 'atk': {
       const p = e.plan, T = e.timed;
-      if (T && !e.fired && T.hasRel && !T.rels && e.t >= T.rel) { e.fired = true; if (p.proj) fireShot(e); if (p.shock) fireShock(e); if (p.gale) fireGale(e); }
+      if (T && !e.fired && T.hasRel && !T.rels && e.t >= T.rel) { e.fired = true; if (p.proj) fireShot(e); if (p.shock) fireShock(e); if (p.gale) fireGale(e); if (p.bramble) fireBramble(e); }
       if (T && T.rels) while (e.relN < T.rels.length && e.t >= T.rels[e.relN]) { e.relN++; if (p.spit) fireSeed(e); }
       if (p.crack && T && !e.fired && e.t >= T.a) { e.fired = true; const cx = e.x + e.facing * (planReach(e, p) * .8); shake = Math.max(shake, 4); sfx('boom'); BossFX.spawn('ground_crack', cx, e.y + 2, 0, { flip: e.facing < 0 }); dustAt(cx, e.y, 4, 1); }
       if (e.boss && e.planName === 'roll' && (e.rollFx = (e.rollFx || 0) - dt) <= 0) { e.rollFx = .11; BossFX.spawn('roll_trail', e.x - e.facing * 70, e.y + 2, 0, { flip: e.facing < 0, alpha: .8 }); }
-      if (!p.proj && !p.burstAtPlayer && !p.shock && !p.gale && !p.spit && !e.hit && (T ? T.hasHit && e.t >= T.a && e.t <= T.b : e.t > .02)) {
+      if (!p.proj && !p.burstAtPlayer && !p.shock && !p.gale && !p.spit && !p.bramble && !e.hit && (T ? T.hasHit && e.t >= T.a && e.t <= T.b : e.t > .02)) {
         const reach = planReach(e, p) + (p.run ? 14 : 0), ddx = (P.x - e.x) * e.facing;
         if ((p.around ? Math.abs(P.x - e.x) < reach : ddx > -hwOf(e) && ddx < reach) && Math.abs(P.y - e.y) < 24 && P.z < hhOf(e)) { e.hit = true; playerDamage(Math.round(def.dmg * p.dmgMul), e.x, e.boss || p.dmgMul > 1.2); }
       }
@@ -589,7 +620,7 @@ let bannerT = 0;
 function banner(t, s, dur) { $('#bt').textContent = t; $('#bs').textContent = s || ''; $('#banner').classList.add('on'); bannerT = dur || 2.4; }
 function enterZone(i) {
   zoneIdx = i; zone = LEVEL1.zones[i]; if (i > 0) retryZone = i; Env.loadZone(zone.id).then(() => { if (zone && zone === LEVEL1.zones[i]) { } }); scenery = Env.build(zone); Env.motes(zone.id);
-  BossFX.clear(); enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
+  BossFX.clear(); rings = []; enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
   props = (zone.pods || []).map((x) => ({ kind: 'pod', x, y: FLOOR_TOP + 46 + (x % 3) * 18, broken: false, t: 0 }));
   if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: FLOOR_TOP + 22 + (k % 3) * 34, cd: 2 + k * .8, looted: false }));
   P.x = 50; P.vx = 0; P.state = 'free'; P.move = null; camX = 0; lockX = null; waveIdx = 0; waveActive = false; bossSpawned = false; boss = null;
@@ -675,7 +706,7 @@ function update(dt) {
     updatePlayer(dt); updateWorld(dt);
     for (const e of enemies) updateEnemy(e, dt);
     enemies = enemies.filter((e) => !e.remove);
-    updateFeel(dt); Env.update(dt); BossFX.update(dt); for (const e of enemies) if (e.auraT > 0) e.auraT -= dt; updateLoot(dt); updateBursts(dt); updateProjs(dt); updateSpores(dt);
+    updateFeel(dt); Env.update(dt); BossFX.update(dt); updateRings(dt); for (const e of enemies) if (e.auraT > 0) e.auraT -= dt; updateLoot(dt); updateBursts(dt); updateProjs(dt); updateSpores(dt);
     for (const p of props) if (p.broken) p.t += dt;
     for (const f of floats) f.t += dt; floats = floats.filter((f) => f.t < 1);
     for (const f of fxs) f.t += dt; fxs = fxs.filter((f) => f.t < .5);
@@ -754,6 +785,12 @@ function bossOverlays(e) {
     BossFX.draw(g, 'sac_glow', BossFX.frameAt('sac_glow', clock, true), f * 136 * S, -135 * S, 0, { anchor: 'mid', scale: .3 + k * .5, add: 1, alpha: .3 + .45 * k });
     BossFX.loop(g, 'gale_tell', clock, f * (e.hw + 150), 2, 0, { flip: f < 0, alpha: .35 + .5 * k * (.7 + .3 * Math.sin(clock * 14)) });
   }
+  if (e.state === 'wind' && e.plan && e.plan.bramble) {   // the ground cracks in rings round him, leaving the gap unbroken
+    const k = clamp(e.t / e.windT, 0, 1); if (e.bgap === undefined) e.bgap = Math.atan2((P.y - e.y) * 2.2, P.x - e.x) + rand(-1.2, 1.2);
+    g.strokeStyle = `rgba(150,200,100,${.3 + .5 * k})`; g.lineWidth = 2;
+    for (let i = 0; i < 3; i++) { const r = (hwOf(e) + 40 + i * 55) * (.6 + .4 * k); g.beginPath(); g.ellipse(0, 0, r, r / 2.2, 0, e.bgap + .45, e.bgap + TAU - .45); g.stroke(); }
+    BossFX.loop(g, 'root_tell', clock, 0, 0, 0, { w: (hwOf(e) + 60) * 2.4, anchor: 'mid', alpha: .4 + .5 * k });
+  }
   if (e.auraT > 0) { const k = e.auraT / 1.4; BossFX.loop(g, e.auraPh === 3 ? 'violet aura' : 'amber aura', 1.4 - e.auraT, 0, -hhOf(e) * .45, 0, { anchor: 'mid', scale: 1.5, add: 1, alpha: Math.min(1, k * 2) * .9 }); }
 }
 function drawEnemy(e, sx, sy) {
@@ -795,7 +832,7 @@ function render() {
   for (const e of enemies) list.push({ y: e.dead && e.z <= 0 ? e.y - 40 : e.y, f: () => drawEnemy(e, e.x, e.y) });
   list.push({ y: P.y, f: () => drawPlayer(P.x, P.y) });
   list.sort((a, b) => a.y - b.y); for (const it of list) it.f();
-  drawParts(); drawImpacts(); Env.draw(g); BossFX.drawAll(g);
+  drawParts(); drawImpacts(); Env.draw(g); BossFX.drawAll(g); drawRings();
   for (const p of projs) if (p.gale) BossFX.loop(g, 'gale', p.t, p.x, p.y + 2, 0, { flip: p.vx < 0, w: 190, alpha: Math.min(1, (p.life - p.t) * 3) }); else if (p.seed) BossFX.loop(g, 'seed', p.t, p.x, p.y, p.z, { anchor: 'mid', scale: .5, rot: p.t * 8 }); else Env.loopFx(g, p.name === 'archer' ? 'arrow' : p.name === 'wisp' ? 'orb' : 'bolt', p.t, p.x, p.y, p.z, { flip: p.vx < 0 });
   g.textAlign = 'center'; for (const f of floats) { g.globalAlpha = 1 - f.t; g.fillStyle = f.col; g.font = `700 ${f.size}px sans-serif`; g.fillText(f.text, f.x, f.y - f.z - f.t * 26); } g.globalAlpha = 1;
   g.restore();   // back out of the street's zoom
