@@ -187,6 +187,7 @@ function spawnEnemy(type, side, isBoss) {
     dmg: Math.round(def.dmg * ngDmgK() * (isBoss ? 1.6 * (1 + .3 * Math.min(5, save.cycle || 0)) * (stageIdx === 0 && save.cycle ? .85 : 1) : 1.35 * (stageIdx <= 1 && save.cycle ? 1.25 : 1) * (save.cycle && (stageIdx < 5 || stageIdx === 7) ? 1.15 : 1)) * wd.dmg), cd: rand(.6, 1.4), poiseMax: (def.poise || 0) * (isBoss ? 3.2 : 1), poise: (def.poise || 0) * (isBoss ? 3.2 : 1),
     state: 'idle', t: 0, plan: null, slot: rand(-26, 26), flash: 0, jit: 0, sqx: 1, sqy: 1, sq: 1, rotA: 0, spin: 0, walk: rand(0, 6), hopT: rand(0, .5), air: false, jug: 0, walls: 0 };
   if (!isBoss && (forceElite || (stageIdx >= 1 && def.move !== 'fly' && Math.random() < [0, 0, .3, .38, .44][Math.min(stageIdx, 4)]))) makeElite(e);
+  if (isBoss && !(save.cycle | 0)) e.hp = e.maxHp = Math.round(e.maxHp * BOSS_HP_C0); // (the first walk of the road: every lord has much less health)
   if (isBoss) { e.phase = 1; e.baseDmg = e.dmg; e.size = 1.15; e.hw = def.hw * e.size; e.hh = def.hh * e.size; e.rageT = 0; e.staggers = 0; }
   enemies.push(e); return e;
 }

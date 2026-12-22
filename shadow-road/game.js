@@ -407,6 +407,7 @@ const BOSS_C0 = {
   w5benedict: { ng: ['w5standard', 'w5meteor', 'w5rose'], basic: ['w5lunge', 'w5feint', 'w5phalanx', 'w5volley', 'w5cleave', 'w5vault'] },
   w8goat: { ng: ['w8close', 'w8bind2'], basic: ['w8crook', 'w8bind', 'w8gore', 'w8curse'] },
 };
+const BOSS_HP_C0 = .6; // (and 40% less health on the first walk; the Sleeper's crutches too)
 const bossFirstWalk = () => !(save.cycle | 0);
 const bossMoves = (e, list) => { // (the list a lord picks from on the first walk: less its New Game+ moves, never fewer than two, the plain ones doubled)
   if (!list || !bossFirstWalk() || !e || !e.def) return list; const c = BOSS_C0[e.def.draw]; if (!c) return list;
