@@ -83,7 +83,7 @@ for (const id in EDEF) {
 
 // the new Level 1 art (art/atlas/<foe>.webp + .js, from tools/import_enemies.py): every foe's clips from the supplied sheets, played at 12 fps.
 // scale = world units per atlas pixel, one per foe. Idle, walk and hop loop; the rest play once as the game drives them. Flyers and the slime have no walk: they idle.
-const NEWFOE_SCALE = {"bandit": 0.3305, "archer": 0.3469, "boar": 0.2784, "slime": 0.1841, "sentinel": 0.4082, "lantern": 0.2218, "wisp": 0.2321, "golem": 0.332, "mossback": 0.8017};
+const NEWFOE_SCALE = {"bandit": 0.3305, "archer": 0.3469, "boar": 0.2784, "slime": 0.1841, "sentinel": 0.4082, "lantern": 0.2218, "wisp": 0.2083, "golem": 0.332, "mossback": 0.8017};
 for (const id in NEWFOE_SCALE) {
   const a = ART[id], d = EDEF[id]; if (!a) continue;
   a.atlas = id; a.scale = NEWFOE_SCALE[id];

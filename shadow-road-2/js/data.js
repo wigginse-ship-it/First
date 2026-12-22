@@ -93,7 +93,7 @@ const EDEF = {
   slime:    { name: 'Jellybloom',     move: 'hop',    hp: 34,  spd: 60, hw: 15, hh: 30, dmg: 8,  plans: ['pounce'],          wind: .45, cd: [1.2, 2.2], reach: 70, weight: 1.15, shards: [3, 6] },
   sentinel: { name: 'Moss Sentinel',  move: 'ground', hp: 60,  spd: 54, hw: 20, hh: 90, dmg: 11, plans: ['swing'],           wind: .5,  cd: [1.1, 2.0], reach: 46, weight: .9,   shards: [5, 8] },
   lantern:  { name: 'Lantern Drone',  move: 'fly',    hp: 24,  spd: 70, hw: 14, hh: 18, dmg: 8,  plans: ['shoot'],           wind: .65, cd: [1.5, 2.5], ranged: 1, hover: 50, weight: 1.2, shards: [4, 7] },
-  wisp:     { name: 'Pollen Pixie',   move: 'fly',    hp: 24,  spd: 64, hw: 12, hh: 22, dmg: 8,  plans: ['shoot'],           wind: .7,  cd: [1.6, 2.6], ranged: 1, hover: 46, weight: 1.2, shards: [4, 7] },
+  wisp:     { name: 'Thornjaw',   move: 'fly',    hp: 24,  spd: 64, hw: 12, hh: 22, dmg: 8,  plans: ['shoot'],           wind: .7,  cd: [1.6, 2.6], ranged: 1, hover: 46, weight: 1.2, shards: [4, 7] },
   golem:    { name: 'Mossling Golem', move: 'ground', hp: 130, spd: 36, hw: 30, hh: 76, dmg: 17, plans: ['swing', 'slam'],   wind: .75, cd: [1.6, 2.6], reach: 50, weight: .55, poise: 3, shards: [10, 14], sigil: .45 },
   mossback: { name: 'Old Mossback',   title: 'THE WALKING GROVE', boss: 1, stand: 120, move: 'ground', hp: 520, spd: 46, hw: 85, hh: 140, dmg: 24, reach: 60, wind: .7, cd: [.9, 1.7],
               ease: { wind: 1.15, hurt: .8 }, weight: .3, poise: 12,

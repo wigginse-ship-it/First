@@ -61,13 +61,13 @@ function foeBurst(e, x, y, z, n, dir, power = 1) {
 // plain bits in given colours (sparks off a wall, Corwin's own hurt)
 function burst(x, y, z, cols, n, kind, dir, power = 1) { for (let i = 0; i < n; i++) addBit(x, y, z, kind === 'spark' ? 'glint' : kind, pick(cols), dir, power, .8); }
 function dustAt(x, y, n = 5, big = 1) {
-  Env.fx('dust', x, y, 0, { w: 38 + n * 5 * big });
+  // (the painted dust cloud sprite is off: it hung over the action on every landing and bounce; only the small flecks remain)
   for (let i = 0; i < n; i++) parts.push({ x: x + rand(-8, 8) * big, y: y + rand(-3, 3), z: rand(0, 4), vx: rand(-60, 60) * big, vy: rand(-8, 8), vz: rand(10, 50), life: rand(.35, .6), max: 1, col: '#d8c9a8', size: rand(3, 6) * big, kind: 'dust', rot: 0, vr: 0, grav: .05 });
 }
 // hit rings, slashes, flares and stars
 // rings, slashes, flares and stars are now the painted effects (js/world.js): a ground ring becomes the landing burst, any other ring a small hit
 function impact(kind, x, y, z, o = {}) {
-  if (kind === 'ring') { if (o.flat) Env.fx('landing', x, y, 0, { w: (o.size || 22) * 3.2 }); }   // (the hit sprites are off for now: they covered the action)
+  /* painted landing burst off too: it was the cloud over the action */   // (the hit sprites are off for now: they covered the action)
 }
 
 // everything a blow on a foe does: bits, a slash, a ring, a flare; the harder the bigger
