@@ -67,14 +67,13 @@ function dustAt(x, y, n = 5, big = 1) {
 // hit rings, slashes, flares and stars
 // rings, slashes, flares and stars are now the painted effects (js/world.js): a ground ring becomes the landing burst, any other ring a small hit
 function impact(kind, x, y, z, o = {}) {
-  if (kind === 'ring') { if (o.flat) Env.fx('landing', x, y, 0, { w: (o.size || 22) * 3.2 }); else Env.fx('hit', x, y, z, { w: (o.size || 22) * 2.4 }); }
+  if (kind === 'ring') { if (o.flat) Env.fx('landing', x, y, 0, { w: (o.size || 22) * 3.2 }); }   // (the hit sprites are off for now: they covered the action)
 }
 
 // everything a blow on a foe does: bits, a slash, a ring, a flare; the harder the bigger
 function hitFX(e, dir, pw, crit, m) {
   const hx = e.x - dir * e.hw * .4, hz = e.z + hhOf(e) * .55;
   foeBurst(e, hx, e.y, hz, 3 + pw * 3 + (crit ? 3 : 0), dir, pw);
-  Env.fx(crit ? 'crit' : 'hit', hx, e.y, hz, { flip: dir < 0, w: (crit ? 90 : 52) + pw * 16, rot: rand(-.25, .25) });
 }
 
 function updateFeel(dt) {

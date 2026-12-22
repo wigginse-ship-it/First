@@ -12,6 +12,9 @@
 //   hold   frame(s) to hold at the end / alternate (dive, charge, victory)
 //   standIn true while the clip is borrowed from another action (it is listed as 'needed' on keyframes.html)
 
+// the walk sheets' frame order: as drawn, frame 7 has his arm further forward than frame 0, so the arm swung forward, back a little, then forward again (a stutter).
+// Playing 0, 7, 1... gives one smooth swing; the legs' step sizes stay the same.
+const WALK_ORDER = [0, 7, 1, 2, 3, 4, 5, 6];
 const ART = {
   // Corwin, from two supplied kits (art/sheets/nightfall and art/sheets/corwin-kit; tools/import_grid.py and import_corwin_kit.py
   // turn them into the images below, and kit.js carries Corwin.json's numbers: per-frame timings, active frames, rectangles).
@@ -33,8 +36,8 @@ const ART = {
     clips: {
       idle:           { src: 'idle_drawn',     ms: 180, loop: 1, bound: 'standing, sword drawn (a foe is near, or just fought)' },
       idle_sheathed:  { src: 'idle_sheathed',  ms: 180, loop: 1, bound: 'standing, sword sheathed' },
-      walk:           { src: 'walk_drawn',     ms: 90,  loop: 1, bound: 'walking, sword drawn' },
-      walk_sheathed:  { src: 'walk_sheathed',  ms: 90,  loop: 1, bound: 'walking, sword sheathed' },
+      walk:           { src: 'walk_drawn',     frames: WALK_ORDER, ms: 90,  loop: 1, bound: 'walking, sword drawn' },
+      walk_sheathed:  { src: 'walk_sheathed',  frames: WALK_ORDER, ms: 90,  loop: 1, bound: 'walking, sword sheathed' },
       run:            { src: 'run_drawn',      ms: 1000 / 12, loop: 1, bound: 'running, sword drawn' },
       run_sheathed:   { src: 'run_sheathed',   ms: 1000 / 12, loop: 1, bound: 'running, sword sheathed' },
       dodge:        { src: 'dash',  ms: 49,  bound: 'Dodge (L)' },

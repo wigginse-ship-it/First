@@ -384,7 +384,7 @@ function playerDamage(dmg, fromX, big) {
   if (boss && !boss.dead && boss.def.ease) dmg = Math.max(1, Math.round(dmg * boss.def.ease.hurt));
   if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * 1)); // (a shrunken prince is hit as hard, but hits softer himself)
   buf = null; P.hp -= dmg; P.inv = .8; P.flash = .15; shake = Math.max(shake, big ? 7 : 4); hitstop = Math.max(hitstop, big ? .1 : .07); sfx('hurt', big ? 1 : 0); hurtFlash = big ? .3 : .22; shakeDir = Math.sign(P.x - fromX) || 1;
-  burst(P.x, P.y, P.z + 40, PLAYER_SHED.cols, big ? 6 : 3, 'grit', Math.sign(P.x - fromX) || 1, 1); Env.fx('hit', P.x, P.y, P.z + 40, { w: big ? 80 : 56, flip: P.x < fromX, rot: rand(-.3, .3) });
+  burst(P.x, P.y, P.z + 40, PLAYER_SHED.cols, big ? 6 : 3, 'grit', Math.sign(P.x - fromX) || 1, 1);
   floatText(P.x, P.y, 70, '-' + dmg, '#D0566A', 13);
   const dir = Math.sign(P.x - fromX) || -P.facing; P.vx = dir * (big ? 240 : 130); P.facing = -dir; P.seq = ''; P.move = null; comboN = 0; P.running = false;
   if (P.hp <= 0) { P.hp = 0; P.state = 'dead'; P.vz = 120; P.t = 1.6; return; }
