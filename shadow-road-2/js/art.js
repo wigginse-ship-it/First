@@ -113,7 +113,7 @@ const Sprites = (() => {
     for (const id in ART) {
       const a = ART[id];
       if (a.sets) { await loadSets(id, a); continue; }
-      if (a.bosssets) { await loadBoss(id, a); continue; }
+      if (a.bosssets) continue;   // the boss's 300 MB of sheets load only when its zone is entered (everything at once was too much for some machines)
       if (!a.atlas) continue;
       const dir = a.dir || 'art/atlas/';
       if (!(await loadJs(`${dir}${a.atlas}.js`)) || !window.ATLAS || !ATLAS[a.atlas]) continue;
@@ -147,6 +147,9 @@ const Sprites = (() => {
     }
     loaded[id] = { img: null, meta: { clips } };
   }
+  let bossP = null;
+  const ensureBoss = (id = 'mossback') => bossP || (bossP = loadBoss(id, ART[id]));
+  const dropBoss = (id = 'mossback') => { delete loaded[id]; for (const k in bossImg) delete bossImg[k]; bossP = null; };   // free the memory again
   const has = (id) => !!loaded[id];
   // the frames of one logical clip, as atlas rectangles (empty when the art is not supplied)
   function frames(id, clip) {
@@ -199,5 +202,5 @@ const Sprites = (() => {
     g.fillStyle = col || '#cde'; g.font = '700 9px sans-serif'; g.textAlign = 'center'; g.fillText(label, x, y - hh - 11); g.fillStyle = '#9ab'; g.font = '8px sans-serif'; g.fillText(sub, x, y - hh - 2);
     g.restore();
   }
-  return { loadAll, bossImg, has, frames, count, frameAt, frameAtMs, msList, totalMs, spanMs, strikeFrame, draw, greybox, loaded };
+  return { loadAll, ensureBoss, dropBoss, bossImg, has, frames, count, frameAt, frameAtMs, msList, totalMs, spanMs, strikeFrame, draw, greybox, loaded };
 })();

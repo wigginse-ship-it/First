@@ -154,7 +154,7 @@ let camX = 0, lockX = null, waveIdx = 0, waveActive = false, bossSpawned = false
 // one buffered action (Attack, Heavy, Jump or Dodge), kept for 150 ms: a press made a moment early still happens the moment it can
 let buf = null; const BUF_T = .15;
 function want(b) { if (buf && buf.b === b && buf.age <= BUF_T) { buf = null; return true; } return false; }
-let hitstop = 0, shake = 0, comboN = 0, comboT = 0, fade = 0, fadeDir = 0, nextZone = -1, retryZone = 0, winT = 0, clock = 0, runShards = 0;
+let bossReady = true, hitstop = 0, shake = 0, comboN = 0, comboT = 0, fade = 0, fadeDir = 0, nextZone = -1, retryZone = 0, winT = 0, clock = 0, runShards = 0;
 
 function newPlayer() {
   return { x: 80, y: 300, z: 0, vx: 0, vz: 0, facing: 1, state: 'free', t: 0, hp: MAX_HP, inv: 0, seq: '', seqT: 0, move: null, hits: null, q: null, animT: 0, flash: 0,
@@ -702,7 +702,7 @@ function floatText(x, y, z, text, col, size) { floats.push({ x, y, z, text, col,
 let bannerT = 0;
 function banner(t, s, dur) { $('#bt').textContent = t; $('#bs').textContent = s || ''; $('#banner').classList.add('on'); bannerT = dur || 2.4; }
 function enterZone(i) {
-  zoneIdx = i; zone = LEVEL1.zones[i]; if (i > 0) retryZone = i; Env.loadZone(zone.id).then(() => { if (zone && zone === LEVEL1.zones[i]) { } }); scenery = Env.build(zone); Env.motes(zone.id);
+  zoneIdx = i; zone = LEVEL1.zones[i]; bossReady = !zone.boss; if (zone.boss) Sprites.ensureBoss().then(() => { bossReady = true; }, () => { bossReady = true; }); else Sprites.dropBoss(); if (i > 0) retryZone = i; Env.loadZone(zone.id).then(() => { if (zone && zone === LEVEL1.zones[i]) { } }); scenery = Env.build(zone); Env.motes(zone.id);
   BossFX.clear(); rings = []; enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
   props = (zone.pods || []).map((x) => ({ kind: 'pod', x, y: FLOOR_TOP + 46 + (x % 3) * 18, broken: false, t: 0 }));
   if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: FLOOR_TOP + 22 + (k % 3) * 34, cd: 2 + k * .8, looted: false }));
@@ -724,7 +724,7 @@ function updateWorld(dt) {
       if (P.x > zone.len - 90) { fadeDir = 1; nextZone = zoneIdx + 1; }
     }
   }
-  if (zone.boss && !bossSpawned && P.x > zone.len - VWZ * .75) {
+  if (zone.boss && !bossSpawned && P.x > zone.len - VWZ * .75 && bossReady) {
     bossSpawned = true; waveActive = true; lockX = zone.len - VWZ; $('#go').hidden = true;
     boss = spawnEnemy(zone.boss, 1, true); $('#bossname').textContent = boss.def.name; $('#bossbar').hidden = false;
   }
