@@ -718,11 +718,11 @@ function updateSpores(dt) {
   for (const s of props) if (s.kind === 'shroom') {
     s.cd -= dt; s.flash = Math.max(0, (s.flash || 0) - dt); s.puff = Math.max(0, (s.puff || 0) - dt);
     const near = Math.abs(P.x - s.x) < 195 || enemies.some((e) => !e.dead && Math.abs(e.x - s.x) < 150);
-    if (s.cd <= 0 && near) { s.cd = rand(3.2, 4.6); s.puff = .5; clouds.push({ x: s.x, y: s.y, R: 135, t: 3.8 }); sfx('boom'); shake = Math.max(shake, 3); }
+    if (s.cd <= 0 && near) { s.cd = rand(3.6, 4.4); s.puff = .5; clouds.push({ x: s.x, y: s.y, R: 74, t: 4.4, life: 4.4, seed: Math.random() * 9 }); sfx('boom'); shake = Math.max(shake, 3); }
   }
   for (const c of clouds) {
     c.t -= dt;
-    const inC = (o) => Math.abs(o.x - c.x) < c.R && Math.abs(o.y - c.y) < c.R * .5;
+    const inC = (o) => { const u = (o.x - c.x) / c.R, v = (o.y - c.y) / (c.R * .5); return u * u + v * v < 1; };
     if (inC(P)) P.shrinkT = 6; for (const e of enemies) if (!e.dead && !e.boss && inC(e)) e.shrinkT = 6;
   }
   clouds = clouds.filter((c) => c.t > 0);
@@ -736,7 +736,7 @@ function enterZone(i) {
   zoneIdx = i; zone = LEVEL1.zones[i]; bossReady = !zone.boss; if (zone.boss) Sprites.ensureBoss().then(() => { bossReady = true; }, () => { bossReady = true; }); else Sprites.dropBoss(); if (i > 0) retryZone = i; Env.loadZone(zone.id).then(() => { if (zone && zone === LEVEL1.zones[i]) { } }); scenery = Env.build(zone); Env.motes(zone.id);
   BossFX.clear(); rings = []; enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
   props = (zone.pods || []).map((x) => ({ kind: 'pod', x, y: FLOOR_TOP + 46 + (x % 3) * 18, broken: false, t: 0 }));
-  if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: FLOOR_TOP + 22 + (k % 3) * 34, cd: 2 + k * .8, looted: false }));
+  if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: k % 2 ? FLOOR_BOT - 22 : FLOOR_TOP + 24, cd: 2 + k * .8, looted: false }));
   P.x = 50; P.vx = 0; P.state = 'free'; P.move = null; camX = 0; lockX = null; waveIdx = 0; waveActive = false; bossSpawned = false; boss = null;
   $('#go').hidden = true; $('#bossbar').hidden = true;
   if (zone.title) banner(zone.title, zone.sub, 2.6);
@@ -948,7 +948,6 @@ function render() {
   g.translate(-Math.round(camX), 0); const cx = camX;
   Env.drawDecals(g, scenery, zone, camX);
   // clouds of spores, and the warning rings that mark where a blow will land
-  for (const c of clouds) Env.loopFx(g, 'spores', clock + c.x, c.x, c.y - 8, 0, { w: c.R * 2.1, alpha: Math.min(.8, c.t * .5) });
   for (const b of bursts) if (b.t < b.at) { if (b.e && b.e.boss) BossFX.loop(g, 'root_tell', clock, b.x, b.y, 0, { w: b.r * 2.6, anchor: 'mid', alpha: .5 + .5 * (b.t / b.at) }); else Env.loopFx(g, 'warning', clock, b.x, b.y, 0, { w: b.r * 2.2, alpha: .55 + .4 * (b.t / b.at), sy: .55 }); }
   // everything standing in the street, back to front
   const list = [];
@@ -961,6 +960,7 @@ function render() {
   drawParts(); drawImpacts(); Env.draw(g); BossFX.drawAll(g); drawRings();
   for (const p of projs) if (p.gale) BossFX.loop(g, 'gale', p.t, p.x, p.y + 2, 0, { flip: p.vx < 0, w: 190, alpha: Math.min(1, (p.life - p.t) * 3) }); else if (p.seed) BossFX.loop(g, 'seed', p.t, p.x, p.y, p.z, { anchor: 'mid', scale: .5, rot: p.t * 8 }); else Env.loopFx(g, p.name === 'archer' ? 'arrow' : p.name === 'wisp' ? 'orb' : 'bolt', p.t, p.x, p.y, p.z, { flip: p.vx < 0 });
   g.textAlign = 'center'; for (const f of floats) { g.globalAlpha = 1 - f.t; g.fillStyle = f.col; g.font = `700 ${f.size}px sans-serif`; g.fillText(f.text, f.x, f.y - f.z - f.t * 26); } g.globalAlpha = 1;
+  drawFog();
   g.restore();   // back out of the street's zoom
   Env.drawFront(g, camX);
   { const dtA = Math.min(.05, Math.max(0, clock - lastClock)); lastClock = clock; Env.drawAir(g, clock, camX, dtA); }
@@ -968,6 +968,27 @@ function render() {
   drawScreenFx();
   if (fade > 0) { g.fillStyle = `rgba(0,0,0,${fade})`; g.fillRect(0, 0, VW, VH); }
   if (debug) { g.fillStyle = '#ddd'; g.font = '9px monospace'; g.textAlign = 'left'; g.fillText(`zone ${zoneIdx} wave ${waveIdx}/${zone.waves.length}  x ${Math.round(P.x)}  foes ${enemies.length}  state ${P.state}  seq ${P.seq}`, 6, VH - 6); }
+}
+// the spore clouds: a soft drifting fog laid over the whole patch of street they cover (drawn over the people standing in it)
+let fogImg = null;
+function fogSprite() {
+  if (fogImg) return fogImg;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(128, 64, 4, 128, 64, 126); gr.addColorStop(0, 'rgba(214,236,204,.9)'); gr.addColorStop(.45, 'rgba(196,208,228,.55)'); gr.addColorStop(1, 'rgba(176,170,222,0)');
+  x.save(); x.scale(1, .5); x.translate(0, 64); x.fillStyle = gr; x.fillRect(0, -64, 256, 256); x.restore();
+  return (fogImg = c);
+}
+function drawFog() {
+  if (!clouds.length) return;
+  const im = fogSprite();
+  for (const c of clouds) {
+    const a = Math.min(1, (c.life - c.t) * 1.6, c.t * 1.4);
+    for (let i = 0; i < 5; i++) {   // a few puffs wandering about inside the patch
+      const ph = clock * .35 + c.seed + i * 1.7, ox = Math.cos(ph) * c.R * .32 * (i ? 1 : 0), oy = Math.sin(ph * 1.3) * c.R * .1 * (i ? 1 : 0), w = c.R * (i ? 1.25 : 2.3), h = w * .5;
+      g.globalAlpha = a * (i ? .42 : .8); g.drawImage(im, c.x + ox - w / 2, c.y + oy - h / 2 - 14, w, h);
+    }
+  }
+  g.globalAlpha = 1;
 }
 function drawProp(p) {
   if (p.kind === 'pod') { if (!p.broken) drawShadow(p.x, p.y, 14); Env.podDraw(g, p, clock); }
