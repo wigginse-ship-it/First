@@ -99,7 +99,7 @@ const EDEF = {
 
 // what each attack plan does: wind-up multiplier, how long the blow is live, its motion, and its reach/damage
 // Attack timing from the new art (frames are zero-based; the clip plays at 12 fps over the attack). hit: the frames the blow is live;
-// rel: the frame a projectile leaves / a shockwave lands. Only foes on the new art use this: the classic art keeps the old fixed timings.
+// rel: the frame a projectile leaves / a shockwave lands.
 const CONTACT = {
   bandit:   { swing: { hit: [1, 2] }, pounce: { hit: [2, 3] } },
   archer:   { shoot: { rel: 2 } },

@@ -6,45 +6,75 @@
 let parts = [], impacts = [];
 let zoomP = 0, flashT = 0, flashCol = '255,255,255', slowmo = 0, hurtFlash = 0, shakeDir = 0;
 
-// what each foe sheds when it is hit: colours, and the kind of bit
+// What flies off a foe is what it is made of. Colours are sampled from the foe's own sprite (so green things shed green, stone sheds stone grey),
+// and each foe has a recipe of materials: [kind, weight]. Bits are small and mostly dull; only glass, crystal and brass catch the light.
+//   chip = angular fragment (stone, bark, hide)   splinter = thin sliver (thorns, wood)   leaf = a torn leaf bit   fibre = a thread of cloth
+//   shard = a crystal / glass sliver with a glint   goo = a droplet   pollen = a soft speck   grit = fine dust   glint = a quick sparkle
 const SHED = {
-  bandit:   { cols: ['#b8352f', '#e0584a', '#5a3a28', '#d9c79a'], kind: 'chip' },       // torn cloak and leather
-  archer:   { cols: ['#2f6fb0', '#3fb5b0', '#5a7a3a', '#d9c79a'], kind: 'leaf' },
-  boar:     { cols: ['#f08a32', '#c85a1e', '#6b7580', '#3a3f45'], kind: 'chip' },       // thorns and hide
-  slime:    { cols: ['#5fe0a0', '#9af0c0', '#ff4f9a', '#ffd8e8'], kind: 'goo' },
-  sentinel: { cols: ['#8e6bb8', '#b79ad8', '#6b7a52', '#4a4358'], kind: 'chip' },       // stone and moss
-  lantern:  { cols: ['#ffc24a', '#ffe08a', '#d89a2a', '#6aa0e0'], kind: 'spark' },      // brass and glass
-  wisp:     { cols: ['#ff7ab8', '#ffd0e4', '#ffe58a', '#b8d0ff'], kind: 'petal' },
-  golem:    { cols: ['#8a97a0', '#b8c4cc', '#3aa88c', '#e8a050'], kind: 'chip' },
-  mossback: { cols: ['#9a5a2a', '#d6502a', '#f0b43a', '#5a6a2a'], kind: 'leaf' },
+  bandit:   [['fibre', 4], ['chip', 2], ['splinter', 2], ['leaf', 1]],           // red cloak, leather and thorn-wrapped limbs
+  archer:   [['leaf', 4], ['fibre', 2], ['splinter', 2]],
+  boar:     [['splinter', 4], ['chip', 2], ['grit', 2], ['leaf', 1]],            // thorn quills and hide
+  slime:    [['goo', 6], ['pollen', 2], ['leaf', 1]],
+  sentinel: [['chip', 5], ['grit', 3], ['leaf', 2]],                             // stone with moss
+  lantern:  [['shard', 4], ['chip', 2], ['glint', 2]],                           // glass and brass
+  wisp:     [['pollen', 5], ['leaf', 3], ['glint', 2]],
+  golem:    [['chip', 5], ['grit', 3], ['leaf', 2], ['shard', 1]],               // stone, moss, a few teal crystals
+  mossback: [['splinter', 4], ['chip', 3], ['leaf', 3], ['grit', 1]],            // bark, moss and leaves
 };
-const PLAYER_SHED = { cols: ['#f0e6d0', '#c8ccd8', '#a8a0b0'], kind: 'spark' };
-
-// a burst of bits. dir = the way the blow went (they fly mostly that way, and up), power 0..2 how hard
-function burst(x, y, z, cols, n, kind, dir, power = 1) {
+const PLAYER_SHED = { cols: ['#c8ccd8', '#a8a0b0'], kind: 'grit' };
+// the colours of a foe, taken from its idle frame (opaque pixels only, the darkest and the near-white skipped), cached
+const palettes = {};
+function paletteOf(type) {
+  if (palettes[type]) return palettes[type];
+  let cols = [];
+  try {
+    const fr = Sprites.frames(type, 'idle')[0], img = fr && (fr.img || Sprites.loaded[type].img);
+    if (fr && img) {
+      const c = document.createElement('canvas'), N = 48; c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(img, fr.x, fr.y, fr.w, fr.h, 0, 0, N, N); const d = x.getImageData(0, 0, N, N).data;
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const l = (d[i] + d[i + 1] + d[i + 2]) / 3; if (l < 38 || l > 235) continue; cols.push([d[i], d[i + 1], d[i + 2]]); }
+    }
+  } catch (e) {}
+  if (cols.length < 6) cols = [[150, 150, 140], [110, 120, 100], [90, 80, 70]];
+  return (palettes[type] = cols);
+}
+const rgb = (c, v = 0) => `rgb(${clamp(c[0] + v, 0, 255) | 0},${clamp(c[1] + v, 0, 255) | 0},${clamp(c[2] + v, 0, 255) | 0})`;
+const BITS = {   // size range, gravity, life, spin
+  chip: [1.1, 2.3, 1, .55, 14], splinter: [1.6, 3, .8, .6, 9], leaf: [1.5, 2.8, .3, .8, 6], fibre: [1.6, 3, .35, .7, 8],
+  shard: [1.1, 2.2, .9, .6, 12], goo: [1.1, 2.3, .9, .6, 0], pollen: [.8, 1.5, .1, .9, 0], grit: [.5, 1.1, .7, .45, 0], glint: [1.4, 2.4, 0, .2, 0],
+};
+function addBit(x, y, z, kind, col, dir, power, speed = 1) {
+  const B = BITS[kind], sp = rand(35, 120 + 55 * power) * speed, a = rand(-.5, 1.0), up = rand(25, 90 + 50 * power);
+  parts.push({ x: x + rand(-4, 4), y: y + rand(-5, 5), z, vx: (dir || (Math.random() < .5 ? -1 : 1)) * sp * Math.cos(a) * rand(.4, 1) + rand(-24, 24), vy: rand(-14, 14), vz: up,
+    life: rand(.7, 1) * B[3] * (kind === 'glint' ? .4 : 1) + .1, max: 1, col, size: rand(B[0], B[1]) * 1.35, kind, rot: rand(0, 6.28), vr: rand(-B[4], B[4]), grav: B[2] || (kind === 'pollen' ? .12 : 1) });
+}
+// n bits from a foe, by its recipe, in its own colours
+function foeBurst(e, x, y, z, n, dir, power = 1) {
+  const R = SHED[e.type] || SHED.bandit, pal = paletteOf(e.type), tot = R.reduce((a, b) => a + b[1], 0);
   for (let i = 0; i < n; i++) {
-    const sp = rand(40, 150 + 70 * power), a = rand(-.5, 1.0), up = rand(40, 120 + 60 * power);
-    const k = kind === 'mix' ? pick(['chip', 'leaf', 'spark']) : kind;
-    parts.push({ x: x + rand(-4, 4), y: y + rand(-5, 5), z, vx: (dir || (Math.random() < .5 ? -1 : 1)) * sp * Math.cos(a) * rand(.4, 1) + rand(-30, 30), vy: rand(-18, 18), vz: up,
-      life: rand(.35, .8) * (k === 'goo' ? 1.1 : 1), max: 1, col: pick(cols), size: k === 'chip' ? rand(1.6, 3.6) : k === 'leaf' || k === 'petal' ? rand(2.4, 4.4) : k === 'goo' ? rand(1.8, 3.6) : rand(.8, 1.6),
-      kind: k, rot: rand(0, 6.28), vr: rand(-12, 12), grav: k === 'spark' ? .25 : k === 'leaf' || k === 'petal' ? .35 : 1 });
+    let r = Math.random() * tot, kind = R[0][0]; for (const [k, w] of R) { if ((r -= w) <= 0) { kind = k; break; } }
+    let col = pal[Math.floor(Math.random() * pal.length)], v = rand(-18, 18);
+    if (kind === 'glint') col = [255, 244, 214]; else if (kind === 'grit') col = [(col[0] + 150) / 2, (col[1] + 150) / 2, (col[2] + 140) / 2];
+    addBit(x, y, z, kind, kind === 'glint' ? 'rgb(255,244,214)' : rgb(col, v), dir, power);
   }
 }
+// plain bits in given colours (sparks off a wall, Corwin's own hurt)
+function burst(x, y, z, cols, n, kind, dir, power = 1) { for (let i = 0; i < n; i++) addBit(x, y, z, kind === 'spark' ? 'glint' : kind, pick(cols), dir, power, .8); }
 function dustAt(x, y, n = 5, big = 1) {
+  Env.fx('dust', x, y, 0, { w: 38 + n * 5 * big });
   for (let i = 0; i < n; i++) parts.push({ x: x + rand(-8, 8) * big, y: y + rand(-3, 3), z: rand(0, 4), vx: rand(-60, 60) * big, vy: rand(-8, 8), vz: rand(10, 50), life: rand(.35, .6), max: 1, col: '#d8c9a8', size: rand(3, 6) * big, kind: 'dust', rot: 0, vr: 0, grav: .05 });
 }
 // hit rings, slashes, flares and stars
-function impact(kind, x, y, z, o = {}) { impacts.push(Object.assign({ kind, x, y, z, t: 0, life: .2, size: 20, col: '255,244,214', ang: 0 }, o)); }
+// rings, slashes, flares and stars are now the painted effects (js/world.js): a ground ring becomes the landing burst, any other ring a small hit
+function impact(kind, x, y, z, o = {}) {
+  if (kind === 'ring') { if (o.flat) Env.fx('landing', x, y, 0, { w: (o.size || 22) * 3.2 }); else Env.fx('hit', x, y, z, { w: (o.size || 22) * 2.4 }); }
+}
 
 // everything a blow on a foe does: bits, a slash, a ring, a flare; the harder the bigger
 function hitFX(e, dir, pw, crit, m) {
-  const S = SHED[e.type] || SHED.bandit, hx = e.x - dir * e.hw * .4, hz = e.z + hhOf(e) * .55;
-  burst(hx, e.y, hz, S.cols, 6 + pw * 5 + (crit ? 6 : 0), S.kind, dir, pw);
-  burst(hx, e.y, hz, ['#fff4d6', '#ffe08a'], 3 + pw * 3, 'spark', dir, pw);
-  impact('slash', hx, e.y, hz, { life: .17, size: 22 + pw * 12, ang: rand(-.6, .6) + (m && m.launch ? -1.2 : 0), col: pw === 2 ? '255,214,120' : '255,248,230' });
-  impact('ring', hx, e.y, hz, { life: .22, size: 10 + pw * 9, col: pw === 2 ? '255,214,120' : '255,244,214' });
-  impact('flare', hx, e.y, hz, { life: .12, size: 22 + pw * 10 + (crit ? 14 : 0), col: crit ? '255,150,80' : '255,236,190' });
-  if (crit) impact('star', hx, e.y, hz, { life: .3, size: 34 + pw * 10, col: '255,120,70' });
+  const hx = e.x - dir * e.hw * .4, hz = e.z + hhOf(e) * .55;
+  foeBurst(e, hx, e.y, hz, 3 + pw * 3 + (crit ? 3 : 0), dir, pw);
+  Env.fx(crit ? 'crit' : 'hit', hx, e.y, hz, { flip: dir < 0, w: (crit ? 90 : 52) + pw * 16, rot: rand(-.25, .25) });
 }
 
 function updateFeel(dt) {
@@ -60,13 +90,20 @@ function updateFeel(dt) {
 }
 function drawParts() {
   for (const p of parts) {
-    const a = clamp(p.life / .25, 0, 1), sx = p.x, sy = p.y - p.z;
-    g.save(); g.globalAlpha = p.kind === 'dust' ? .35 * a : a; g.translate(sx, sy); g.rotate(p.rot);
-    if (p.kind === 'spark') { g.globalCompositeOperation = 'lighter'; g.strokeStyle = p.col; g.lineWidth = p.size; g.lineCap = 'round'; const l = Math.min(9, 2 + Math.hypot(p.vx, p.vz) * .03); g.rotate(-p.rot + Math.atan2(-p.vz, p.vx)); g.beginPath(); g.moveTo(-l, 0); g.lineTo(0, 0); g.stroke(); }
-    else if (p.kind === 'leaf' || p.kind === 'petal') { g.fillStyle = p.col; g.beginPath(); g.ellipse(0, 0, p.size, p.size * .5, 0, 0, TAU); g.fill(); }
-    else if (p.kind === 'goo') { g.fillStyle = p.col; g.beginPath(); g.arc(0, 0, p.size * (p.z <= 0 ? 1.4 : 1), 0, TAU); g.fill(); }
-    else if (p.kind === 'dust') { g.fillStyle = p.col; g.beginPath(); g.arc(0, 0, p.size, 0, TAU); g.fill(); }
-    else { g.fillStyle = p.col; g.fillRect(-p.size, -p.size * .7, p.size * 2, p.size * 1.4); }
+    const a = clamp(p.life / .25, 0, 1), s = p.size; if (a <= 0) continue;
+    g.save(); g.globalAlpha = p.kind === 'dust' ? .3 * a : a; g.translate(p.x, p.y - p.z); g.rotate(p.rot); g.fillStyle = p.col; g.strokeStyle = p.col;
+    switch (p.kind) {
+      case 'chip': g.beginPath(); g.moveTo(-s, -s * .5); g.lineTo(s * .8, -s * .7); g.lineTo(s, s * .6); g.lineTo(-s * .4, s); g.closePath(); g.fill(); break;
+      case 'splinter': g.lineWidth = Math.max(.6, s * .22); g.lineCap = 'round'; g.beginPath(); g.moveTo(-s, 0); g.lineTo(s, 0); g.stroke(); break;
+      case 'fibre': g.lineWidth = .7; g.lineCap = 'round'; g.beginPath(); g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * .9, s, 0); g.stroke(); break;
+      case 'leaf': g.beginPath(); g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * .8, s, 0); g.quadraticCurveTo(0, s * .8, -s, 0); g.fill(); break;
+      case 'shard': g.beginPath(); g.moveTo(-s * .5, s); g.lineTo(0, -s * 1.3); g.lineTo(s * .5, s * .8); g.closePath(); g.fill(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * .5; g.fillStyle = 'rgb(200,240,255)'; g.beginPath(); g.moveTo(0, -s * 1.3); g.lineTo(s * .2, s * .2); g.lineTo(-s * .1, s * .2); g.closePath(); g.fill(); break;
+      case 'goo': g.beginPath(); g.arc(0, 0, s * (p.z <= 0 ? 1.5 : 1), 0, TAU); g.fill(); if (p.z > 0) { g.globalAlpha = a * .5; g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(-s * .3, -s * .3, s * .3, 0, TAU); g.fill(); } break;
+      case 'pollen': g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * .7; g.beginPath(); g.arc(0, 0, s, 0, TAU); g.fill(); break;
+      case 'grit': g.fillRect(-s * .5, -s * .5, s, s); break;
+      case 'glint': g.globalCompositeOperation = 'lighter'; g.lineWidth = .7; g.lineCap = 'round'; g.beginPath(); g.moveTo(-s, 0); g.lineTo(s, 0); g.moveTo(0, -s); g.lineTo(0, s); g.stroke(); break;
+      case 'dust': g.beginPath(); g.arc(0, 0, s, 0, TAU); g.fill(); break;
+    }
     g.restore();
   }
 }

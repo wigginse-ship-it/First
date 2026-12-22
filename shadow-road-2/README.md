@@ -80,14 +80,11 @@ them in whatever order the art arrives.
 - Air attacks keep the jump's momentum and steering (they used to stop dead; a forward jump travelled 188 units, 132 with an air attack, now 186 / 184).
 - The jumping dive is bound: hold Heavy in the air (through the Falling Petal's first moments) and it becomes SR1's Falling Star, using the kit's `dive` sheet: he hangs through poses 1-2, the thrust frame throws him down (physics-driven fall), pose 4 is held until landing, and the landing bursts round him.
 
-## Classic art (Shadow Road 1's level 1)
+## Art
 
-Two looks, switchable on the title screen or with `?art=classic` / `?art=new` (remembered):
-
-- **New art** (default): the plain build. Corwin's sprites from your kits; foes are grey boxes and the backdrop is flat bands until you supply art.
-- **Classic art**: Shadow Road 1's own art for Bloomwild Vale, baked frame by frame from the original: the eight foes (Jellybloom, Thornboar, Pollen Pixie, Lantern Drone, Briar Bandit, Thorn Archer, Moss Sentinel, Mossling Golem) and Old Mossback, each with idle / walk / wind-up / hurt / down / KO and one clip per attack plan (boss: roar, emerge, phase too), and the three places (the golden-hour road, the Thornwood Hollow, the Sunken Grove) as parallax layers. Corwin stays the new sprites. Files: `art/classic/`, how it was made: `tools/classic/README.md`. Nothing in `art/atlas` or the new-art path was touched, so supplied art simply replaces it later.
-
-The state before classic art is commit `4a1b9a5` on this branch (also tagged `pre-classic-art` locally): `git checkout 4a1b9a5` gets it back.
+One art set only: the painted Level 1 (foes, boss, places, props, pickups, effects) plus Corwin's kits. The old "Classic" skin
+(Shadow Road 1's baked art) and its toggle were removed; nothing in the build depends on it. Foes come from `tools/import_enemies.py`,
+the places, scenery, props, pickups, effects and air from `tools/import_environment.py` (`art/env/`).
 
 ## Update: kit 3 (spin finish, spin flourish, fx.js)
 

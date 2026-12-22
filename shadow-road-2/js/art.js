@@ -26,6 +26,7 @@ const ART = {
       { dir: 'art/grid/corwin/', cell: [320, 256], cols: 4, count: 8, pivot: [160, 233], k: 1, files: ['walk_drawn', 'walk_sheathed'] },                 // walk, sword drawn / sheathed (halved from 640x512; 90 ms a frame)
       { dir: 'art/grid/corwin/', cell: [320, 256], cols: 4, count: 8, pivot: [160, 233], k: 1, files: ['overhead_smash'] },                              // Nightfall's overhead smash, kept as its own move (effects baked into the frames)
       { dir: 'art/grid/corwin/', cell: [480, 288], cols: 4, count: 8, pivot: [240, 267], k: 1, files: ['sword_light', 'sword_light2', 'sword_heavy'] },                 // the two ground sword attacks
+      { dir: 'art/grid/corwin/', cell: [480, 288], cols: 4, count: 8, pivot: [240, 267], k: 1, files: ['run_drawn', 'run_sheathed'] },                 // the two run cycles (double-tap a direction): sword drawn, sheathed; 8 frames, 12 fps
       { dir: 'art/grid/corwin/', cell: [480, 288], cols: 4, count: 16, pivot: [240, 267], k: 1, files: ['sword_light3', 'flourish'] },      // the spin finish and the spin flourish: 16 poses each (4x4 cells)
     ],
     pack: { kit: 'art/grid/corwin/kit.js', image: 'art/grid/corwin/extra.webp', k: 1.39 },                                                                // the twelve extra moves
@@ -34,8 +35,8 @@ const ART = {
       idle_sheathed:  { src: 'idle_sheathed',  ms: 180, loop: 1, bound: 'standing, sword sheathed' },
       walk:           { src: 'walk_drawn',     ms: 90,  loop: 1, bound: 'walking, sword drawn' },
       walk_sheathed:  { src: 'walk_sheathed',  ms: 90,  loop: 1, bound: 'walking, sword sheathed' },
-      run:            { src: 'walk_drawn',     ms: 62,  loop: 1, bound: 'running, sword drawn', standIn: 1 },   // no run set yet: the walk, quicker
-      run_sheathed:   { src: 'walk_sheathed',  ms: 62,  loop: 1, bound: 'running, sword sheathed', standIn: 1 },
+      run:            { src: 'run_drawn',      ms: 1000 / 12, loop: 1, bound: 'running, sword drawn' },
+      run_sheathed:   { src: 'run_sheathed',   ms: 1000 / 12, loop: 1, bound: 'running, sword sheathed' },
       dodge:        { src: 'dash',  ms: 49,  bound: 'Dodge (L)' },
       jump:         { src: 'jump',  ms: 100, bound: 'Jump (Space)' },
       hurt:         { src: 'hurt',  ms: 65,  bound: 'taking a hit' },
@@ -60,7 +61,7 @@ const ART = {
       victory:      { src: 'victory',     timed: 1, hold: 2, bound: 'level clear' },
     },
     // clips with no binding yet are shown in the development preview (F2) instead
-    standIns: [['run', 'the walk, quicker'], ['run_sheathed', 'the sheathed walk, quicker'], ['jump takeoff crouch', 'skipped so the jump answers at once']],
+    standIns: [['jump takeoff crouch', 'skipped so the jump answers at once']],
     need: ['idle', 'idle_sheathed', 'walk', 'walk_sheathed', 'run', 'run_sheathed', 'dodge', 'jump', 'hurt', 'ko', 'attack_light', 'attack_light2', 'attack_light3', 'attack_heavy', 'overhead_smash', 'air_light', 'air_finish', 'dive', 'getup', 'down', 'guard', 'parry', 'riposte', 'charge', 'lunge', 'flourish', 'rising_moon', 'victory'],
   },
 };
@@ -101,7 +102,7 @@ const Sprites = (() => {
       if (a.sets) { await loadSets(id, a); continue; }
       if (!a.atlas) continue;
       const dir = a.dir || 'art/atlas/';
-      if (!(await loadJs(`${dir}${a.atlas.replace(/^classic_/, '')}.js`)) || !window.ATLAS || !ATLAS[a.atlas]) continue;
+      if (!(await loadJs(`${dir}${a.atlas}.js`)) || !window.ATLAS || !ATLAS[a.atlas]) continue;
       const img = await loadImg(`${dir}${ATLAS[a.atlas].image}`);
       if (img) loaded[id] = { img, meta: ATLAS[a.atlas] };
     }
