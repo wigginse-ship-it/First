@@ -458,7 +458,32 @@ function startEntrance(e, side) {
 function updateEntrance(e, dt) {
   const k = e.enterKind; e.enterT += dt; const u = Math.min(1, e.enterT / (e.enterDur || 1)), ease = 1 - Math.pow(1 - u, 2);
   const done = () => { e.state = 'idle'; e.t = 0; e.enterKind = null; e.enterA = 1; e.cd = rand(.5, 1.1); };
-  e.facing = sgn(P.x - e.x) || e.facing;
+  if (k !== 'intro') e.facing = sgn(P.x - e.x) || e.facing;
+  if (k === 'intro') {   // he starts as a tree standing in the water, hung with offerings; when the player comes near he trembles, then surges up and the offerings fly off
+    const TREM = .95, EMD = 8 / 18;
+    e.facing = -1;
+    if (!e.introGo) {
+      e.hidden = true; e.introT += dt;
+      if ((Math.abs(P.x - e.x) < 240 && e.introT > .9) || e.introT > 7) { e.introGo = true; e.tremT = 0; sfx('charge'); }
+    } else if (!e.introUp) {
+      e.hidden = true; e.tremT += dt; const w = e.tremT / TREM; shake = Math.max(shake, 1 + 3 * w);
+      e.ripT = (e.ripT || 0) - dt; if (e.ripT <= 0) { e.ripT = .12; BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: .45 + .5 * w, alpha: .6 }); }
+      e.jingT = (e.jingT || 0) - dt; if (e.jingT <= 0) { e.jingT = rand(.07, .16); sfx('pick'); }
+      if (e.tremT >= TREM) {   // up he comes: the offerings are flung off
+        e.introUp = true; e.hidden = false; e.emT = 0; sfx('boom'); shake = Math.max(shake, 11); flashT = Math.max(flashT, .05); flashCol = '210,240,250';
+        BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: 1.6 }); dustAt(e.x, e.y, 14, 1.6); BossFX.shed(e.x, e.y, e.hh, 12, 130);
+        for (let i = 0; i < 30; i++) { const a = rand(0, TAU), v = rand(60, 220); parts.push({ x: e.x + Math.cos(a) * 30, y: e.y + Math.sin(a) * 10, z: rand(4, 30), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .4, vz: rand(180, 380), life: .9, max: .9, col: pick(['#CFE8EE', '#9CC8D6', '#FFFFFF']), size: rand(2, 4) }); }
+        for (const o of OFFER) offerFly.push({ kind: o.kind, col: o.col, x: e.x + o.dx, y: e.y + rand(-14, 14), z: -o.dy, vx: o.dx * rand(2.2, 3.6) + rand(-40, 40), vy: rand(-30, 30), vz: rand(220, 420), rot: rand(0, TAU), vr: rand(-12, 12), t: 0, bounced: false });
+      }
+    } else {
+      e.hidden = false; e.emT += dt;
+      if (e.emT >= EMD + .1) {
+        e.enterKind = null; e.state = 'roar'; e.t = 0; e.cd = 1.6; e.rumble = 0;
+        $('#bossbar').hidden = false; sfx('roar'); shake = Math.max(shake, 8); BossFX.shed(e.x, e.y, 150, 14, 120); banner(e.def.name, e.def.title, 2.6);
+      }
+    }
+    return;
+  }
   if (k === 'drop' || k === 'slam') {
     e.vz -= GRAV * dt * (k === 'slam' ? 1.3 : 1); e.z += e.vz * dt;
     if (e.z <= 0) { e.z = 0; e.vz = 0; dustAt(e.x, e.y, k === 'slam' ? 10 : 6, 1.2); impact('ring', e.x, e.y, 3, { life: .25, size: k === 'slam' ? 40 : 26, flat: 1, col: '255,236,200' }); sfx('land', e.type, 1); shake = Math.max(shake, k === 'slam' ? 6 : 2.5); e.sqy = .78; e.sqx = 1.18; done(); }
@@ -480,7 +505,11 @@ function spawnEnemy(type, side, isBoss) {
   const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VWZ - 150 : camX + (side > 0 ? VWZ + 30 : -30), y: isBoss ? 318 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
     hp: def.hp, max: def.hp, hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false, sqx: 1, sqy: 1, jit: 0, rotA: 0, spin: 0, walls: 0, jug: 0, bounces: 0 };
   if (!isBoss) startEntrance(e, side);
-  if (isBoss) { e.cd = 1.6; e.state = 'roar'; e.t = 0; setTimeout(() => sfx('roar'), 150); setTimeout(() => BossFX.shed(e.x, e.y, 150, 14, 120), 500); }
+  if (isBoss) {   // his entrance: the crown of his tree ploughs across the water, then he surges up, then he roars and the name comes up
+    const L = lockX !== null && lockX !== undefined ? lockX : camX;
+    e.cd = 1.6; e.state = 'enter'; e.t = 0; e.enterKind = 'intro'; e.enterT = 0; e.enterA = 1; e.hidden = true; e.introDone = false; e.emT = 0;
+    e.tx = L + VWZ * .62; e.x = e.tx; e.y = 306; e.facing = -1; e.introT = 0; e.introGo = false; e.introUp = false; e.tremT = 0;
+  }
   enemies.push(e); return e;
 }
 // attack timing taken from the art (new-art foes only): how long the attack clip runs, when the blow is live, when a projectile or shockwave leaves
@@ -734,7 +763,7 @@ let bannerT = 0;
 function banner(t, s, dur) { $('#bt').textContent = t; $('#bs').textContent = s || ''; $('#banner').classList.add('on'); bannerT = dur || 2.4; }
 function enterZone(i) {
   zoneIdx = i; zone = LEVEL1.zones[i]; bossReady = !zone.boss; if (zone.boss) Sprites.ensureBoss().then(() => { bossReady = true; }, () => { bossReady = true; }); else Sprites.dropBoss(); if (i > 0) retryZone = i; Env.loadZone(zone.id).then(() => { if (zone && zone === LEVEL1.zones[i]) { } }); scenery = Env.build(zone); Env.motes(zone.id);
-  BossFX.clear(); rings = []; enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
+  BossFX.clear(); rings = []; offerFly = []; enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
   props = (zone.pods || []).map((x) => ({ kind: 'pod', x, y: FLOOR_TOP + 46 + (x % 3) * 18, broken: false, t: 0 }));
   if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: k % 2 ? FLOOR_BOT - 22 : FLOOR_TOP + 24, cd: 2 + k * .8, looted: false }));
   P.x = 50; P.vx = 0; P.state = 'free'; P.move = null; camX = 0; lockX = null; waveIdx = 0; waveActive = false; bossSpawned = false; boss = null;
@@ -757,7 +786,7 @@ function updateWorld(dt) {
   }
   if (zone.boss && !bossSpawned && P.x > zone.len - VWZ * .75 && bossReady) {
     bossSpawned = true; waveActive = true; lockX = zone.len - VWZ; $('#go').hidden = true;
-    boss = spawnEnemy(zone.boss, 1, true); $('#bossname').textContent = boss.def.name; $('#bossbar').hidden = false;
+    boss = spawnEnemy(zone.boss, 1, true); $('#bossname').textContent = boss.def.name; $('#bossbar').hidden = true;   // the bar appears with his roar
   }
   for (const s of spawnQ) s.at -= dt;
   while (spawnQ.length && spawnQ[0].at <= 0) { const s = spawnQ.shift(); spawnEnemy(s.type, s.side, false); }
@@ -820,7 +849,7 @@ function update(dt) {
     updatePlayer(dt); updateWorld(dt);
     for (const e of enemies) updateEnemy(e, dt);
     enemies = enemies.filter((e) => !e.remove);
-    updateFeel(dt); Env.update(dt); BossFX.update(dt); updateRings(dt); for (const e of enemies) if (e.auraT > 0) e.auraT -= dt; updateLoot(dt); updateBursts(dt); updateProjs(dt); updateSpores(dt);
+    updateFeel(dt); Env.update(dt); BossFX.update(dt); updateRings(dt); updateOfferFly(dt); for (const e of enemies) if (e.auraT > 0) e.auraT -= dt; updateLoot(dt); updateBursts(dt); updateProjs(dt); updateSpores(dt);
     for (const p of props) if (p.broken) p.t += dt;
     for (const f of floats) f.t += dt; floats = floats.filter((f) => f.t < 1);
     for (const f of fxs) f.t += dt; fxs = fxs.filter((f) => f.t < .5);
@@ -874,7 +903,7 @@ function playerClip() {
 }
 function enemyClip(e) {
   const A = ART[e.type].clips;
-  const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 || e.walkT > 0 ? 'walk' : 'idle'), enter: e.enterKind === 'back' || e.enterKind === 'hide' ? 'walk' : 'idle', wind: 'wind', atk: A[planClip(e)] ? planClip(e) : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
+  const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 || e.walkT > 0 ? 'walk' : 'idle'), enter: e.enterKind === 'intro' ? 'emerge' : e.enterKind === 'back' || e.enterKind === 'hide' ? 'walk' : 'idle', wind: 'wind', atk: A[planClip(e)] ? planClip(e) : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
   if (e.boss && e.dead && Sprites.count(e.type, 'ko') > 0) return 'ko';   // Old Mossback: his own fall, held on the last frame
   if (e.state === 'wind' && e.plan && e.plan.windClip && A[e.plan.windClip]) return e.plan.windClip;   // the Gale's wind-up is the sac filling
   if ((e.state === 'air' || e.dead) && Sprites.count(e.type, 'down') > 0) return 'down';   // thrown or killed: the fall art (it falls on its back; the 'ko' sheet falls face first, so it is only for foes with no fall art)
@@ -910,15 +939,21 @@ function bossOverlays(e) {
   if (e.auraT > 0) { const k = e.auraT / 1.4; BossFX.loop(g, e.auraPh === 3 ? 'violet aura' : 'amber aura', 1.4 - e.auraT, 0, -hhOf(e) * .45, 0, { anchor: 'mid', scale: 1.5, add: 1, alpha: Math.min(1, k * 2) * .9 }); }
 }
 function drawEnemy(e, sx, sy) {
-  if (e.hidden && e.state === 'hunt') {   // only the crown of his tree shows, ploughing through the water
-    const hh = hhOf(e), k = e.huntT, wob = Math.sin(k * 9) * .035, fi = Math.floor(k * 18) % Math.max(1, Sprites.count(e.type, 'idle'));
+  if (e.hidden && (e.state === 'hunt' || e.enterKind === 'intro')) {   // only the crown of his tree shows, ploughing through the water
+    const hh = hhOf(e), intro = e.enterKind === 'intro', trem = intro && e.introGo ? clamp(e.tremT / .95, 0, 1) : 0, k = e.state === 'hunt' ? e.huntT : e.enterT, wob = intro ? Math.sin(k * 1.4) * .006 + Math.sin(k * 55) * .028 * trem : Math.sin(k * 9) * .035, fi = Math.floor(k * 18) % Math.max(1, Sprites.count(e.type, 'idle'));
     g.save(); g.fillStyle = 'rgba(30,60,70,.28)'; g.beginPath(); g.ellipse(sx, sy, 62, 16, 0, 0, TAU); g.fill();
     g.strokeStyle = `rgba(214,240,246,${e.locked ? .85 : .45})`; g.lineWidth = 2; for (let i = 0; i < 2; i++) { const r = (e.locked ? 40 + (e.huntT * 90 + i * 30) % 60 : 50 + i * 16 + Math.sin(k * 6 + i) * 4); g.beginPath(); g.ellipse(sx, sy, r, r / 2.6, 0, 0, TAU); g.stroke(); }
     if (e.locked) { const R = e.plan.burstAtPlayer, u = clamp(1 - (e.huntDur - e.huntT) / .6, 0, 1); g.strokeStyle = `rgba(255,120,90,${.35 + .5 * u})`; g.lineWidth = 3; g.beginPath(); g.ellipse(sx, sy, R, R / 2.2, 0, 0, TAU); g.stroke(); g.fillStyle = `rgba(255,90,70,${.08 + .12 * u})`; g.fill(); }
     g.beginPath(); g.rect(sx - 300, sy - 700, 600, 696); g.clip();
-    g.translate(sx, sy + hh * 1.12 + Math.sin(k * 7) * 2); g.rotate(wob); g.translate(-sx, -sy);
-    Sprites.draw(g, e.type, 'idle', fi, sx, sy, { flip: e.facing < 0, scale: e.shrink });
-    g.restore(); return;
+    g.translate(sx, sy + (intro ? 112 : hh * 1.12) + (intro ? 0 : Math.sin(k * 7) * 2)); g.rotate(wob); g.translate(-sx, -sy);
+    Sprites.draw(g, e.type, 'idle', intro ? 0 : fi, sx, sy, { flip: e.facing < 0, scale: e.shrink });
+    g.restore();
+    if (intro && !e.introUp) for (let i = 0; i < OFFER.length; i++) {   // the offerings hang from the branches on strings, swinging a little (and rattling when he stirs)
+      const o = OFFER[i], sw = Math.sin(k * 1.7 + i * 1.3) * (.05 + .22 * trem) + Math.sin(k * 40 + i) * .1 * trem, ax = sx + o.dx + Math.sin(k * 55) * 1.5 * trem, ay = sy + o.dy - o.len;
+      g.strokeStyle = 'rgba(70,50,30,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + Math.sin(sw) * o.len, ay + Math.cos(sw) * o.len); g.stroke();
+      drawOffering(o.kind, o.col, ax + Math.sin(sw) * (o.len + 4), ay + Math.cos(sw) * (o.len + 4) + 2, -sw, 1.15);
+    }
+    return;
   }
   if (e.hidden) { if (debug) Sprites.greybox(g, sx, sy, e.hw, 8, e.def.name, 'submerged', '#557'); return; }
   const clip = enemyClip(e), has = Sprites.count(e.type, clip) > 0; drawShadow(sx, sy, (hwOf(e) + 4) * (1 - Math.min(.5, e.z / 160)));
@@ -926,7 +961,7 @@ function drawEnemy(e, sx, sy) {
   g.save(); g.translate(sx + (e.jit > 0 ? rand(-3, 3) : 0), sy - e.z);   // jitters while the hit stop holds; thrown bodies tumble about their middle, squashed by a blow
   { const cy = -hhOf(e) * .5; g.translate(0, cy); g.rotate(e.rotA || 0); g.translate(0, -cy); g.scale(e.sqx || 1, e.sqy || 1); }
   let drew = false;
-  if (has) { const n = Sprites.count(e.type, clip), fi = clip === 'down' ? (e.z > 0 || e.vz > 0 ? (e.vz < 0 ? Math.min(1, n - 1) : 0) : (e.t - (e.landAt || 0) < .1 ? Math.min(1, n - 1) : n - 1)) : e.dead ? Math.min(n - 1, e.boss ? Math.floor(e.t * 18) : Math.floor((e.t - (e.landAt || 0)) / .35 * n)) : e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : (e.state === 'roar' || e.state === 'phase') && e.boss ? Math.min(n - 1, Math.floor(e.t / (e.state === 'roar' ? 1.4 : 1.2) * n)) : e.state === 'atk' && ART[e.type].clips[clip] && ART[e.type].clips[clip].loop ? Sprites.frameAt(e.type, clip, e.t) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
+  if (has) { const n = Sprites.count(e.type, clip), fi = e.enterKind === 'intro' ? Math.min(n - 1, Math.floor((e.emT || 0) * 18)) : clip === 'down' ? (e.z > 0 || e.vz > 0 ? (e.vz < 0 ? Math.min(1, n - 1) : 0) : (e.t - (e.landAt || 0) < .1 ? Math.min(1, n - 1) : n - 1)) : e.dead ? Math.min(n - 1, e.boss ? Math.floor(e.t * 18) : Math.floor((e.t - (e.landAt || 0)) / .35 * n)) : e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : (e.state === 'roar' || e.state === 'phase') && e.boss ? Math.min(n - 1, Math.floor(e.t / (e.state === 'roar' ? 1.4 : 1.2) * n)) : e.state === 'atk' && ART[e.type].clips[clip] && ART[e.type].clips[clip].loop ? Sprites.frameAt(e.type, clip, e.t) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
     drew = Sprites.draw(g, e.type, clip, fi, 0, 0, { flip: e.facing < 0, scale: e.shrink * (e.enterKind === 'back' ? .86 + .14 * e.enterA : 1), flash: e.flash > 0 ? .8 : 0, alpha: e.enterKind ? e.enterA : 1 }); }
   if (e.boss && drew) bossOverlays(e);
   if (!drew) {
@@ -960,7 +995,7 @@ function render() {
   drawParts(); drawImpacts(); Env.draw(g); BossFX.drawAll(g); drawRings();
   for (const p of projs) if (p.gale) BossFX.loop(g, 'gale', p.t, p.x, p.y + 2, 0, { flip: p.vx < 0, w: 190, alpha: Math.min(1, (p.life - p.t) * 3) }); else if (p.seed) BossFX.loop(g, 'seed', p.t, p.x, p.y, p.z, { anchor: 'mid', scale: .5, rot: p.t * 8 }); else Env.loopFx(g, p.name === 'archer' ? 'arrow' : p.name === 'wisp' ? 'orb' : 'bolt', p.t, p.x, p.y, p.z, { flip: p.vx < 0 });
   g.textAlign = 'center'; for (const f of floats) { g.globalAlpha = 1 - f.t; g.fillStyle = f.col; g.font = `700 ${f.size}px sans-serif`; g.fillText(f.text, f.x, f.y - f.z - f.t * 26); } g.globalAlpha = 1;
-  drawFog();
+  drawFog(); drawOfferFly();
   g.restore();   // back out of the street's zoom
   Env.drawFront(g, camX);
   { const dtA = Math.min(.05, Math.max(0, clock - lastClock)); lastClock = clock; Env.drawAir(g, clock, camX, dtA); }
@@ -969,6 +1004,28 @@ function render() {
   if (fade > 0) { g.fillStyle = `rgba(0,0,0,${fade})`; g.fillRect(0, 0, VW, VH); }
   if (debug) { g.fillStyle = '#ddd'; g.font = '9px monospace'; g.textAlign = 'left'; g.fillText(`zone ${zoneIdx} wave ${waveIdx}/${zone.waves.length}  x ${Math.round(P.x)}  foes ${enemies.length}  state ${P.state}  seq ${P.seq}`, 6, VH - 6); }
 }
+// the offerings hung in Old Mossback's branches while he is still "a tree": bells, paper charms, glass orbs, lanterns and ribbons (drawn in code)
+const OFFER = [{ dx: -96, dy: -52, kind: 'bell', col: '#E8C25A', len: 8 }, { dx: -70, dy: -90, kind: 'charm', col: '#D8483A', len: 12 }, { dx: -46, dy: -36, kind: 'orb', col: '#7FD6D0', len: 9 }, { dx: -22, dy: -72, kind: 'ribbon', col: '#E0505A', len: 15 },
+  { dx: 6, dy: -98, kind: 'bell', col: '#F0D27A', len: 8 }, { dx: 30, dy: -44, kind: 'lantern', col: '#F29A3A', len: 10 }, { dx: 54, dy: -78, kind: 'charm', col: '#F2EEDF', len: 13 }, { dx: 78, dy: -32, kind: 'orb', col: '#C99BF0', len: 8 },
+  { dx: 100, dy: -62, kind: 'bell', col: '#E8C25A', len: 9 }, { dx: -4, dy: -24, kind: 'ribbon', col: '#F2EEDF', len: 12 }];
+let offerFly = [];
+function drawOffering(kind, col, x, y, rot, sc) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(sc || 1, sc || 1); g.lineWidth = 1;
+  if (kind === 'bell') { g.fillStyle = col; g.beginPath(); g.moveTo(-5, 4); g.quadraticCurveTo(-5, -5, 0, -6); g.quadraticCurveTo(5, -5, 5, 4); g.closePath(); g.fill(); g.strokeStyle = 'rgba(80,50,10,.8)'; g.stroke(); g.fillStyle = '#5A3A10'; g.fillRect(-1, 4, 2, 3); }
+  else if (kind === 'charm') { g.fillStyle = col; g.fillRect(-3, -7, 6, 14); g.strokeStyle = 'rgba(60,20,20,.8)'; g.strokeRect(-3, -7, 6, 14); g.fillStyle = 'rgba(40,20,20,.7)'; g.fillRect(-1, -4, 2, 8); }
+  else if (kind === 'orb') { g.fillStyle = col; g.beginPath(); g.arc(0, 0, 5, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(-1.8, -1.8, 1.6, 0, TAU); g.fill(); g.strokeStyle = 'rgba(30,60,70,.7)'; g.beginPath(); g.arc(0, 0, 5, 0, TAU); g.stroke(); }
+  else if (kind === 'lantern') { g.fillStyle = 'rgba(255,190,90,.35)'; g.beginPath(); g.arc(0, 0, 11, 0, TAU); g.fill(); g.fillStyle = col; g.fillRect(-4, -6, 8, 12); g.strokeStyle = 'rgba(70,30,10,.85)'; g.strokeRect(-4, -6, 8, 12); g.fillStyle = '#FFE9A8'; g.fillRect(-2, -3, 4, 6); }
+  else { g.fillStyle = col; g.beginPath(); g.moveTo(-2, -8); g.quadraticCurveTo(5, -2, -1, 4); g.quadraticCurveTo(4, 8, 0, 12); g.lineTo(3, 12); g.quadraticCurveTo(7, 6, 2, 3); g.quadraticCurveTo(8, -3, 1, -8); g.closePath(); g.fill(); }
+  g.restore();
+}
+function updateOfferFly(dt) {
+  for (const o of offerFly) {
+    o.t += dt; o.x += o.vx * dt; o.y += o.vy * dt; o.vz -= GRAV * dt; o.z += o.vz * dt; o.rot += o.vr * dt;
+    if (o.z <= 0) { o.z = 0; if (!o.bounced && o.vz < -90) { o.bounced = true; o.vz = -o.vz * .35; o.vx *= .5; } else { o.vz = 0; o.vx *= Math.pow(.05, dt); o.vr *= Math.pow(.05, dt); } }
+  }
+  offerFly = offerFly.filter((o) => o.t < 3.2);
+}
+function drawOfferFly() { for (const o of offerFly) { g.globalAlpha = Math.min(1, (3.2 - o.t) * 1.6); drawOffering(o.kind, o.col, o.x, o.y - o.z, o.rot, 1.15); } g.globalAlpha = 1; }
 // the spore clouds: a soft drifting fog laid over the whole patch of street they cover (drawn over the people standing in it)
 let fogImg = null;
 function fogSprite() {

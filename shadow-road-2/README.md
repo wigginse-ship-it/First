@@ -101,3 +101,7 @@ His animation package (18 sheets of 640 x 512 cells at 18 fps, plus the effect s
 
 ## Parry (Rapier only)
 Dodge with **no direction held** raises a parry instead (the `parry` clip; deflect on pose 2, window about 0.05-0.27 s). A blow that lands inside it is turned aside: freeze-frame, flash, the attacker is thrown open (a boss loses its armor and is staggered), Corwin flash-steps to it and answers with the **Riposte** (guaranteed crit, ignores boss armor) straight into the **Parry Flourish** (whirling multi-hit, ends in a knockdown). He is untouchable throughout. A miss costs about 0.4 s plus a 0.25 s lockout. Hold a direction and the dodge works as before. `RAPIER.parry` switches it on, so other weapons get none until it is set for them.
+
+
+## Old Mossback's entrance
+He spawns as just the crown of a tree standing in the water, hung with offerings (bells, paper charms, glass orbs, a lantern, ribbons: `OFFER` and `drawOffering()` in `js/game.js`, drawn in code until there is art for them). When the player comes within ~240 px (or after 7 s) the tree trembles and the bells rattle for about a second; then he surges up (the `emerge` clip, splash, the offerings fly off and tumble to the ground), roars, and the name banner and boss bar come in. He cannot be hit until the roar.
