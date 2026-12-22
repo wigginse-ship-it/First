@@ -1,47 +1,54 @@
 # Old Mossback (new design): boss animation prompts for ChatGPT
 
-This replaces section 3.9 (MB1 to MB6) of `ART_PROMPTS_ENEMIES.md` with the new Old Mossback: the snapping-turtle-dragon
-with the maple tree on its shell and the yellow **air sac** on its throat. It keeps SR1's whole attack set (bite, sweep,
-roll, root eruption, submerge and emerge, roar, three phases) and adds two new attacks that use the sac:
+This replaces section 3.9 (MB1 to MB6) of `ART_PROMPTS_ENEMIES.md` with the new Old Mossback: the snapping-turtle-dragon with the maple tree on its shell and
+the yellow **air sac** on its throat. It keeps SR1's whole attack set (bite, sweep, roll, root eruption, submerge and emerge, roar, three phases) and adds:
 
 - **Gale** (`inflate` then `blow`): he fills the sac, then exhales a huge gust that shoves Corwin back (a little damage, no combo-breaking knockdown).
 - **Seed Volley** (`spit`): the sac pulses and he spits a burst of seeds at Corwin (three shots, fired on the head jerks).
+- The **Monster Hunter-style** states, wounds and extra attacks in section 8 (tired, stagger, enraged, trip, turn, stomp, charge, tail spin, broken parts).
 
-Everything is drawn from the approved design, so **attach your two approved Mossback images (the closed-mouth one and the roaring,
-sac-inflated one) as image 1 on every request**, and, after the first sheet is approved, attach it as image 2 with the line
-*"Image 2 is the approved first sheet of this creature: same design, same colours, same size."*
+**He animates at 18 frames per second, the other creatures at 12.** More in-between frames makes him heavier and more detailed and sets him apart. Every clip below
+therefore has about **1.5 times** the frames the 12 fps version needed. Every action is still a single sheet, and sheets are 4 columns wide with as many rows as the frames need.
 
-## 0. The exact asset list: 12 core character sheets (section 8 adds 6 more for the Monster Hunter-style states and wounds) and the effect sheets
+Everything is drawn from the approved design, so **attach your two approved Mossback images (the closed-mouth one and the roaring, sac-inflated one) as image 1 on every request**, and,
+after the first sheet is approved, attach it as image 2 with the line *"Image 2 is the approved first sheet of this creature: same design, same colours, same size."*
 
-Every character sheet is **4 columns wide, cells 640 x 512 px**, read left to right then top to bottom; two rows (8 cells) each, so each is 2560 x 1024.
-I cut the clips by frame count. Total **80 frames**.
+## 0. The exact asset list: 18 character sheets, about 177 frames, and the effect sheets
 
-| Sheet | File | Clips (frames) |
-|---|---|---|
-| MB1 | `mossback_1.png` | 6 idle, 2 hurt |
-| MB2 | `mossback_2.png` | 8 walk |
-| MB3 | `mossback_3.png` | 3 wind, 3 down |
-| MB4 | `mossback_4.png` | 6 ko |
-| MB5 | `mossback_5.png` | 4 roar, 3 phase |
-| MB6 | `mossback_6.png` | 4 inflate, 4 blow (Gale) |
-| MB7 | `mossback_7.png` | 4 bite, 4 spit (Seed Volley) |
-| MB8 | `mossback_8.png` | 6 sweep |
-| MB9 | `mossback_9.png` | 6 roll |
-| MB10 | `mossback_10.png` | 6 erupt |
-| MB11 | `mossback_11.png` | 6 submerge |
-| MB12 | `mossback_12.png` | 5 emerge |
+Every character sheet is **4 columns wide, cells 640 x 512 px**, read left to right then top to bottom. I cut the clips by frame count. If the generator cannot manage 12 cells or more in one image,
+split the sheet in two at a clip boundary and name the halves `mossback_<n>a.png` and `mossback_<n>b.png`; tell me.
 
-The effect sheets (all new, section 4) are on separate small sheets: Gale wind, seed projectile and its burst, the root eruption, the roll trail, leaf shedding,
-phase auras, the air-sac glow, the gale and spit telegraphs and the defeat burst.
+| Sheet | File | Clips (frames) | Rows |
+|---|---|---|---|
+| MB1 | `mossback_1.png` | 10 idle, 2 hurt | 3 (12 cells) |
+| MB2 | `mossback_2.png` | 12 walk | 3 (12 cells) |
+| MB3 | `mossback_3.png` | 4 wind, 5 down | 3 (12 cells) |
+| MB4 | `mossback_4.png` | 9 ko | 3 (12 cells) |
+| MB5 | `mossback_5.png` | 6 roar, 5 phase | 3 (12 cells) |
+| MB6 | `mossback_6.png` | 6 inflate, 6 blow | 3 (12 cells) |
+| MB7 | `mossback_7.png` | 6 bite, 6 spit | 3 (12 cells) |
+| MB8 | `mossback_8.png` | 9 sweep | 3 (12 cells) |
+| MB9 | `mossback_9.png` | 8 roll | 2 (8 cells) |
+| MB10 | `mossback_10.png` | 9 erupt | 3 (12 cells) |
+| MB11 | `mossback_11.png` | 8 submerge | 2 (8 cells) |
+| MB12 | `mossback_12.png` | 8 emerge | 2 (8 cells) |
+| MB13 | `mossback_13.png` | 6 tired, 6 stagger | 3 (12 cells) |
+| MB14 | `mossback_14.png` | 6 enrage, 6 trip | 3 (12 cells) |
+| MB15 | `mossback_15.png` | 6 turn, 6 stomp | 3 (12 cells) |
+| MB16 | `mossback_16.png` | 8 charge | 2 (8 cells) |
+| MB17 | `mossback_17.png` | 6 tailspin, 2 broken_horn, 2 broken_tree | 3 (12 cells) |
+| MB18 | `mossback_18.png` | 2 broken_shell, 2 sac_burst | 1 (4 cells) |
 
-**The three phases.** SR1's Mossback changed colour per phase (green, autumn, cursed purple). Your design is the **autumn** look. Draw the whole set once, in the
-approved colours. Then (section 5) there is one extra request for **phase variants** of a few key frames so I can recolour the rest in the game.
+The effect sheets (all new, sections 4 and 8) are on separate small sheets. I play effects at 12 to 18 fps, the boss's own frames at **18 fps**.
+
+**The three phases.** SR1's Mossback changed colour per phase (green, autumn, cursed purple). Your design is the **autumn** look. Draw the whole set once, in the approved colours. Then
+(section 5) there is one extra request for **phase variants** of a few key frames so I can recolour the rest in the game.
 
 ## 1. How to talk to it (read once)
 - **One sheet per message**, in a fresh message, with the approved design attached as image 1, then the LOCK BLOCK, then that sheet's request.
 - If a sheet comes out wrong, say "regenerate with the same layout" and repeat the exact column and row count.
 - If the tree or tail runs outside a cell, tell it: "shrink the whole creature so it is about 75% of the cell width".
-- Check that the body does not drift between frames: it must not slide, only the pose should change.
+- Check that the body does not drift between frames: it must not slide, only the pose should change. With this many frames, the **motion between neighbouring frames should be small and smooth**: ask it to "make each frame a small step from the last, never a jump".
 
 ## 2. The lock block (paste at the top of EVERY character request)
 
@@ -64,135 +71,194 @@ shared line about 6% above the bottom edge of every cell, the same size in every
 separately). Unused cells stay empty background.
 
 THE ANIMATION
-Frames are consecutive moments of one animation at about 12 frames per second. Looping clips (idle, walk, roll) end one
+Frames are consecutive moments of one animation at about 18 frames per second (smoother and more detailed than the other creatures: more in-between poses, finer secondary motion in the tree, moss, leaves and sac). Looping clips (idle, walk, roll) end one
 step before the first frame so they loop with no jump. Show weight: this is a vast, slow, heavy creature.
 ```
 
-Replace [ROWS] with 2 (every sheet below is 4 x 2).
+
+Replace [ROWS] with the row count in the request (every request says it).
 
 ---
 
 ## 3. The character sheets
 
-### MB1. Life (8 frames)
+### MB1. Life (12 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 12 frames, in order:
+IDLE (10 frames, cells 1 to 10): a slow, heavy breathing loop: the shell rises and falls, the tree sways, leaves drift, the throat sac pulses faintly; the last frame blends into the first.
+HURT (2 frames, cells 11 to 12): flinched by a blow from the left: head jerks back, mouth opens, body squashes and shifts a few pixels back.
+```
+
+### MB2. Walk (12 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 12 frames, in order:
+WALK (12 frames, cells 1 to 12): a slow, ponderous four-legged stomping walk, one diagonal pair of legs at a time, the shell rolling slightly, tail swaying, head low and forward; loops with no jump.
+```
+
+### MB3. Windup and fall (9 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 9 frames, in order:
+WIND (4 frames, cells 1 to 4): the generic attack wind-up: rears back, the shell tilting up, head drawn in and coiling, front legs braced; each frame more coiled than the last.
+DOWN (5 frames, cells 5 to 9): knocked down: staggers, the front legs buckle, he tips onto his side/back with legs scrabbling; the last frame is the resting pose on the ground.
+Cells 10 to 12 stay empty background.
+```
+
+### MB4. Defeat (9 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 9 frames, in order:
+KO (9 frames, cells 1 to 9): his defeat: he roars weakly, the legs give way, the shell slumps, the tree sheds its leaves and droops, the head sinks to the ground; the last frame is a still, dignified resting pose with a few leaves on the shell.
+Cells 10 to 12 stay empty background.
+```
+
+### MB5. Roar and phase (11 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 11 frames, in order:
+ROAR (6 frames, cells 1 to 6): an entrance roar: rears the front half up, the throat sac inflates enormously and the mouth opens wide in a thunderous bellow, leaves fly off the tree; the last frames hold the roar.
+PHASE (5 frames, cells 7 to 11): a change of power: the same roaring pose five times, each more intense (shell runes glowing, the tree thrashing, the sac taut), as if gathering a new strength.
+Cells 12 to 12 stay empty background.
+```
+
+### MB6. Sac: inflate and blow (12 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 12 frames, in order:
+INFLATE (6 frames, cells 1 to 6): inhales: the head lifts, the yellow throat sac swells from slack to a huge, glowing, tightly veined balloon; the body braces, the legs plant.
+BLOW (6 frames, cells 7 to 12): the GALE: the mouth gapes and the sac contracts as he exhales a powerful blast to the right; the head thrusts forward, the tree and moss bend back from the force, loose leaves streaming.
+```
+
+### MB7. Bite and seed spit (12 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 12 frames, in order:
+BITE (6 frames, cells 1 to 6): a lunging snap: the neck draws back (frames 1 to 2), stretches forward (3 to 4) and the beak snaps shut on frame 5, then recovers on 6; the front legs step in.
+SPIT (6 frames, cells 7 to 12): the SEED VOLLEY: the swollen sac pulses and he spits seeds forward in quick bursts; the head jerks forward on frames 2, 4 and 6, the sac visibly shrinks a little each time, mouth open, no projectiles drawn.
+```
+
+### MB8. Sweep (9 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 9 frames, in order:
+SWEEP (9 frames, cells 1 to 9): a circling sweep that hits both sides: wind-up (frames 1 to 4) he heaves one way, lowering the shoulder; the strike (frames 5 to 9) the tail whips round behind while the horned head sweeps forward in an arc, the whole body turning.
+Cells 10 to 12 stay empty background.
+```
+
+### MB9. Roll (8 frames)
 Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
 
 ```
 THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
 This sheet holds 8 frames, in order:
-IDLE (6 frames, cells 1 to 6): a slow, heavy breathing loop: the shell rises, the tree sways a little, leaves drift, the throat sac pulses faintly; the last frame blends into the first.
-HURT (2 frames, cells 7 to 8): flinched by a blow from the left: head jerks back, mouth opens, body squashes and shifts a few pixels back.
+ROLL (8 frames, cells 1 to 8): he draws in his head and legs and curls into a tight ball inside the shell, the tree tilted; then rolls: show the shell spinning through 8 successive turns (the tree rotating around the shell), spiny tail tucked in; loops.
 ```
 
-### MB2. Walk (8 frames)
+### MB10. Erupt (9 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 9 frames, in order:
+ERUPT (9 frames, cells 1 to 9): the ROOT ERUPTION: wind-up (frames 1 to 5) he rears up on his hind legs and raises his front legs high with a deep bellow, the tree glowing; the slam (frames 6 to 9) he crashes both front legs onto the ground, the whole body shuddering, leaves bursting from the tree, no roots or ground drawn.
+Cells 10 to 12 stay empty background.
+```
+
+### MB11. Submerge (8 frames)
 Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
 
 ```
 THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
 This sheet holds 8 frames, in order:
-WALK (8 frames, cells 1 to 8): a slow, ponderous four-legged stomping walk, one diagonal pair of legs at a time, shell rolling slightly, tail swaying, head low and forward; loops with no jump.
+SUBMERGE (8 frames, cells 1 to 8): he sinks downward into the ground (as if into water/earth): each frame lower than the last, the legs vanishing, then the shell, until only the tree and the top of the shell are left; show the body cut off at a straight horizontal line near the bottom of the cell, as if sinking behind the ground.
 ```
 
-### MB3. Windup and fall (6 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
-This sheet holds 6 frames, in order:
-WIND (3 frames, cells 1 to 3): the generic attack wind-up: rears back, shell tilting up, head drawn in and coiling, front legs braced; each frame more coiled than the last.
-DOWN (3 frames, cells 4 to 6): knocked down: staggers, the front legs buckle, he tips onto his side/back with legs scrabbling; the last frame is the resting pose on the ground.
-Cells 7 to 8 stay empty background.
-```
-
-### MB4. Defeat (6 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
-This sheet holds 6 frames, in order:
-KO (6 frames, cells 1 to 6): his defeat: he roars weakly, the legs give way, the shell slumps, the tree sheds its leaves and droops, the head sinks to the ground; the last frame is a still, dignified resting pose with a few leaves on the shell.
-Cells 7 to 8 stay empty background.
-```
-
-### MB5. Roar and phase (7 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
-This sheet holds 7 frames, in order:
-ROAR (4 frames, cells 1 to 4): an entrance roar: rears the front half up, the throat sac inflates enormously and the mouth opens wide in a thunderous bellow, leaves fly off the tree; the last frame holds the roar.
-PHASE (3 frames, cells 5 to 7): a change of power: the same roaring pose three times, each more intense (shell runes glowing, the tree thrashing, the sac taut), as if gathering a new strength.
-Cells 8 to 8 stay empty background.
-```
-
-### MB6. Sac: inflate and blow (8 frames)
+### MB12. Emerge (8 frames)
 Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
 
 ```
 THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
 This sheet holds 8 frames, in order:
-INFLATE (4 frames, cells 1 to 4): inhales: the head lifts, the yellow throat sac swells from slack to a huge, glowing, tightly veined balloon; the body braces, the legs plant.
-BLOW (4 frames, cells 5 to 8): the GALE: the mouth gapes and the sac contracts as he exhales a powerful blast to the right; the head thrusts forward, the tree and moss bend back from the force, loose leaves streaming.
+EMERGE (8 frames, cells 1 to 8): the reverse: he rises up out of the ground under the player, tree first, then shell, then head and legs, shaking soil and leaves off, the last frame a standing, ready pose; the body is cut off at a straight horizontal line at the ground until it has fully risen.
 ```
 
-### MB7. Bite and seed spit (8 frames)
+### MB13. Tired and stagger (12 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 12 frames, in order:
+TIRED (6 frames, cells 1 to 6): exhausted after a long fight or a missed big attack: panting heavily, head hanging low, tongue and drool, the air sac slack and wrinkled, the legs trembling and the shell sagging; a loop that ends one step before the first frame.
+STAGGER (6 frames, cells 7 to 12): a huge stagger from a big hit: the whole body rocks back, one front leg lifts, the head flung up with the mouth open, then he catches himself and sways.
+```
+
+### MB14. Enraged and trip (12 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 12 frames, in order:
+ENRAGE (6 frames, cells 1 to 6): the enraged idle, a looping heavy stance: head low, nostrils flaring, the sac pulsing hard, the tree thrashing, claws gouging the ground (show only the posture, no steam); loop.
+TRIP (6 frames, cells 7 to 12): he stumbles and crashes onto his chest after a big swing missed: the front legs fold, the chin hits the ground, the shell tips forward, the tree shakes; the last frame is the lying pose, the head low and exposed.
+```
+
+### MB15. Turn and stomp (12 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
+This sheet holds 12 frames, in order:
+TURN (6 frames, cells 1 to 6): turning around in place from facing right to facing LEFT, a slow heavy pivot: the head swings round first, then the shell and tail; the last frame faces left, so draw this clip so that it ends facing left.
+STOMP (6 frames, cells 7 to 12): a heavy stomp: one front leg lifts high with a roar (frames 1 to 3), then slams down (4 to 6); used three times in a row as a combo.
+```
+
+### MB16. Charge (8 frames)
 Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
 
 ```
 THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
 This sheet holds 8 frames, in order:
-BITE (4 frames, cells 1 to 4): a lunging snap: the neck stretches forward and the beak snaps shut on the last frame, the front legs step in.
-SPIT (4 frames, cells 5 to 8): the SEED VOLLEY: the swollen sac pulses and he spits seeds forward in quick bursts; the head jerks forward on each spit, the sac visibly shrinks a little each time, mouth open, no projectiles drawn.
+CHARGE (8 frames, cells 1 to 8): a lowered-head thundering run forward: head down, the horns forward, legs in a heavy gallop, the shell bouncing, the tree swaying wildly; loops.
 ```
 
-### MB8. Sweep (6 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
-This sheet holds 6 frames, in order:
-SWEEP (6 frames, cells 1 to 6): a circling sweep that hits both sides: wind-up (frames 1 to 3) he heaves one way, lowering the shoulder; the strike (frames 4 to 6) the tail whips round behind while the horned head sweeps forward in an arc, the whole body turning.
-Cells 7 to 8 stay empty background.
-```
-
-### MB9. Roll (6 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
+### MB17. Tail spin and first wounds (10 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 3 rows**, cells **640 x 512 px**, canvas 2560 x 1536.
 
 ```
 THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
-This sheet holds 6 frames, in order:
-ROLL (6 frames, cells 1 to 6): he draws in his head and legs and curls into a tight ball inside the shell, the tree tilted; then rolls: show the shell spinning at 6 successive turns (the tree rotating around the shell), spiny tail tucked in; loops.
-Cells 7 to 8 stay empty background.
+This sheet holds 10 frames, in order:
+TAILSPIN (6 frames, cells 1 to 6): the tail spin: planted on the front legs, he whips his spined tail in a full circle behind and around him; frames show the tail at 6 positions of the arc.
+BROKEN_HORN (2 frames, cells 7 to 8): the same standing idle pose twice, but the horn nearest the camera is snapped to a stump with a pale splintered end; frame 2 breathes slightly.
+BROKEN_TREE (2 frames, cells 9 to 10): the same standing idle pose twice, but the maple canopy is half stripped and burnt, bare branches and scattered blackened leaves, the trunk splintered at one side; frame 2 sways.
+Cells 11 to 12 stay empty background.
 ```
 
-### MB10. Erupt (6 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
-This sheet holds 6 frames, in order:
-ERUPT (6 frames, cells 1 to 6): the ROOT ERUPTION: wind-up (frames 1 to 3) he rears up on his hind legs and raises his front legs high with a deep bellow, the tree glowing; the slam (frames 4 to 6) he crashes both front legs onto the ground, the whole body shuddering, leaves bursting from the tree, no roots or ground drawn.
-Cells 7 to 8 stay empty background.
-```
-
-### MB11. Submerge (6 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
+### MB18. More wounds (4 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 1 rows**, cells **640 x 512 px**, canvas 2560 x 512.
 
 ```
 THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
-This sheet holds 6 frames, in order:
-SUBMERGE (6 frames, cells 1 to 6): he sinks downward into the ground (as if into water/earth): each frame lower than the last, the legs vanishing, then the shell, until only the tree and the top of the shell are left; show the body cut off at a straight horizontal line near the bottom of the cell, as if sinking behind the ground.
-Cells 7 to 8 stay empty background.
-```
-
-### MB12. Emerge (5 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**, canvas 2560 x 1024.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail; the head is shown closed-mouthed in the first view and roaring with the sac inflated in the second.
-This sheet holds 5 frames, in order:
-EMERGE (5 frames, cells 1 to 5): the reverse: he rises up out of the ground under the player, tree first, then shell, then head and legs, shaking soil and leaves off, the last frame a standing, ready pose; the body is cut off at a straight horizontal line at the ground until it has fully risen.
-Cells 6 to 8 stay empty background.
+This sheet holds 4 frames, in order:
+BROKEN_SHELL (2 frames, cells 1 to 2): the same standing idle pose twice, but the shell has a large cracked, shattered gap with pale flesh and glowing amber roots showing underneath, plates missing; frame 2 breathes.
+SAC_BURST (2 frames, cells 3 to 4): the same standing idle pose twice, but the throat air sac is torn and deflated, with yellow fluid and torn veins, sagging under the chin; frame 2 sags a little more.
 ```
 
 ---
@@ -270,76 +336,6 @@ attack the *parts* of the monster, wear it down, and see it change. That needs m
 
 Each fight should run about **4 to 6 minutes**: a long opening pattern, parts to break, a mid-fight transformation, an enraged finale, and a slow-motion kill.
 
-### New character sheets
-Same lock block as section 2 with **4 columns x 2 rows**, cells **640 x 512 px**. Each of these shows the creature in an everyday pose changed only by the damage or state described. 
-
-### MB13. Monster-hunter states: tired, stagger, enraged (8 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
-This sheet holds 8 frames, in order:
-TIRED (4 frames, cells 1 to 4): exhausted after a long fight or a missed big attack: panting heavily, head hanging low, tongue and drool, the air sac slack and wrinkled, the legs trembling and the shell sagging; a loop that ends one step before the first frame.
-STAGGER (4 frames, cells 5 to 8): a huge stagger from a big hit: the whole body rocks back, one front leg lifts, the head flung up with the mouth open, then he catches himself and sways; no ground contact slide.
-```
-
-
-### MB14. Enraged and trip (8 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
-This sheet holds 8 frames, in order:
-ENRAGE (4 frames, cells 1 to 4): the enraged idle, a looping heavy stance: head low, nostrils flaring, steam rising from the hide (do not draw steam, show only the posture), the sac pulsing hard, tree thrashing, claws gouging the ground; loop.
-TRIP (4 frames, cells 5 to 8): he stumbles and crashes onto his chest after a big swing missed or a trap: front legs fold, the chin hits the ground, the shell tips forward, the tree shakes; last frame is the lying pose, the head low and exposed.
-```
-
-
-### MB15. Turning and long combo (8 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
-This sheet holds 8 frames, in order:
-TURN (4 frames, cells 1 to 4): turning around in place to face LEFT (the reverse of right-facing), a slow heavy pivot: head swings round first, then the shell and tail; the last frame is facing the opposite direction, ready to use mirrored later, so draw this one clip facing LEFT at the end.
-STOMP (4 frames, cells 5 to 8): a heavy stomp: one front leg lifts high with a roar, then slams down; used three times in a row as a combo.
-```
-
-
-### MB16. Charge and tail spin (10 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
-This sheet holds 10 frames, in order:
-CHARGE (6 frames, cells 1 to 6): a lowered-head thundering run forward: head down, the horns forward, legs in a heavy gallop, the shell bouncing, the tree swaying wildly; loops.
-TAILSPIN (4 frames, cells 7 to 10): the tail spin: planted on the front legs, he whips his spined tail in a full circle behind and around him; frames show the tail at 4 positions of the arc.
-```
-
-
-### MB17. Wounds and breaks (the same creature, damaged) (4 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
-This sheet holds 4 frames, in order:
-BROKEN_HORN (2 frames, cells 1 to 2): the same standing idle pose twice, but the horn nearest the camera is snapped to a stump with a pale splintered end; frame 2 breathes slightly.
-BROKEN_TREE (2 frames, cells 3 to 4): the same standing idle pose twice, but the maple canopy is half stripped and burnt, bare branches and scattered blackened leaves, the trunk splintered at one side; frame 2 sways.
-Cells 5 to 8 stay empty background.
-```
-
-
-### MB18. More wounds (4 frames)
-Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
-
-```
-THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
-This sheet holds 4 frames, in order:
-BROKEN_SHELL (2 frames, cells 1 to 2): the same standing idle pose twice, but the shell has a large cracked, shattered gap with pale flesh and glowing amber roots showing underneath, plates missing; frame 2 breathes.
-SAC_BURST (2 frames, cells 3 to 4): the same standing idle pose twice, but the throat air sac is torn and deflated, with yellow fluid and torn veins, sagging under the chin; frame 2 sags a little more.
-Cells 5 to 8 stay empty background.
-```
-
 
 ### Extra effects (continue section 4's table and prompt)
 
@@ -352,6 +348,6 @@ Cells 5 to 8 stay empty background.
 | E17 | `boss_part_icons.png` | **Part icons**: 5 small round emblems (horn, shell, tree, sac, tail), each in an intact and a broken version | 5 columns x 2 rows, 96 x 96 | the boss's part-health display |
 | E18 | `boss_hit_sparks.png` | **Weak-spot flash**: a bright amber ring flash for hits on a vulnerable part | 4 frames, 192 x 192 | feedback that a hit was on a weak spot |
 
-Optional: `limp` walk (8 frames, same sheet format), the walk with one front leg dragging, for when he is badly wounded (MB19).
+Optional: `limp` walk (12 frames, same sheet format), the walk with one front leg dragging, for when he is badly wounded (MB19).
 
-Updated totals: **18 character sheets (about 104 frames) and 18 effect sheets.**
+Totals: **18 character sheets (about 177 frames at 18 fps) and 18 effect sheets.**
