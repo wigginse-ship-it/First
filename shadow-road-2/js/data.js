@@ -94,7 +94,7 @@ const EDEF = {
   golem:    { name: 'Mossling Golem', move: 'ground', hp: 130, spd: 36, hw: 30, hh: 76, dmg: 17, plans: ['swing', 'slam'],   wind: .75, cd: [1.6, 2.6], reach: 50, weight: .55, poise: 3, shards: [10, 14], sigil: .45 },
   mossback: { name: 'Old Mossback',   title: 'THE WALKING GROVE', boss: 1, stand: 120, move: 'ground', hp: 680, spd: 46, hw: 85, hh: 140, dmg: 16, reach: 60, wind: .7, cd: [.9, 1.7],
               ease: { wind: 1.15, hurt: .8 }, weight: .3, poise: 9,
-              p1: ['bite', 'sweep', 'roll'], p2: ['bite', 'sweep', 'roll', 'erupt'], p3: ['bite', 'sweep', 'roll', 'erupt', 'submerge'] },
+              p1: ['bite', 'sweep', 'roll', 'stomp'], p2: ['bite', 'sweep', 'roll', 'stomp', 'erupt', 'gale', 'spit', 'mcharge'], p3: ['bite', 'sweep', 'roll', 'stomp', 'erupt', 'gale', 'spit', 'mcharge', 'tailspin', 'submerge'] },   // phase 2 adds the air-sac attacks (Gale, Seed Volley); phase 3 chains Volley into Gale
 };
 
 // what each attack plan does: wind-up multiplier, how long the blow is live, its motion, and its reach/damage
@@ -109,7 +109,8 @@ const CONTACT = {
   lantern:  { shoot: { rel: 2 } },
   wisp:     { shoot: { rel: 3 } },
   golem:    { swing: { hit: [2, 3] }, slam: { rel: 4 } },
-  mossback: { bite: { hit: [1, 2] }, sweep: { hit: [3, 4] }, roll: { hit: [2, 5] }, erupt: { rel: 1 }, submerge: { rel: 0 } },
+  // Old Mossback, from his package's cues (frames are zero-based here, one-based in Claude.md): bite closes on 5, sweep strikes 5-9, erupt slams 6-9, stomp strikes 4-6, gale leaves at the start of blow, a seed on spit frames 2, 4 and 6
+  mossback: { bite: { hit: [3, 5] }, sweep: { hit: [4, 8] }, roll: { hit: [0, 7] }, erupt: { rel: 5 }, submerge: { rel: 0 }, stomp: { hit: [3, 5] }, gale: { rel: 0 }, spit: { rels: [1, 3, 5] }, mcharge: { hit: [0, 7] }, tailspin: { hit: [1, 5] } },
 };
 const PLANS = {
   swing:    { wind: 1,   live: .18, lunge: 60,  reachMul: 1,   dmgMul: 1 },
@@ -122,4 +123,10 @@ const PLANS = {
   roll:     { wind: 1.3, live: .9,  lunge: 300, reachMul: .9,  dmgMul: 1.2, run: 1 },
   erupt:    { wind: 1.6, live: .25, lunge: 0,   dmgMul: 1.3, burstAtPlayer: 70 },
   submerge: { wind: .5,  live: .25, lunge: 0,   dmgMul: 1.5, burstAtPlayer: 80, hide: 1 },
+  // Old Mossback's new moves (clip: which of his animations plays for the blow, windClip: the one that plays through the wind-up)
+  stomp:    { wind: .8,  live: .25, lunge: 60,  reachMul: 1.15, dmgMul: .8, repeat: 3, clip: 'stomp', shock: 0, crack: 1 },     // three stomps in a row, each a step forward
+  gale:     { wind: 1,   live: .2,  lunge: 0,   dmgMul: .45, gale: 1, windClip: 'inflate', clip: 'blow' },                      // fills the sac, then one long gust along the ground: light damage, a shove, no knockdown
+  spit:     { wind: .9,  live: .2,  lunge: 0,   dmgMul: .5, spit: 1, clip: 'spit', then: 'gale' },                              // three seeds; in phase 3 the Volley runs straight into a Gale
+  mcharge:  { wind: 1.1, live: .9,  lunge: 380, reachMul: .9, dmgMul: 1.3, run: 1, clip: 'charge' },
+  tailspin: { wind: 1,   live: .3,  lunge: 0,   reachMul: 1.35, dmgMul: 1.1, around: 1, clip: 'tailspin' },
 };

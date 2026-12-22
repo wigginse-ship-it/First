@@ -334,7 +334,7 @@ function strike(e, m) {
 function hurtEnemy(e, dmg, dir, m, crit) {
   // impact: how hard the blow is (0 light, 1 heavy, 2 big) sets the hit stop, the shake, the squash and the burst
   const pw = m.power === 2 || m.launch || m.launcher || m.knockDown ? 2 : m.power ? 1 : 0;
-  e.hp -= dmg; e.flash = .1; e.barT = 3; comboN++; comboT = 2.2;
+  e.hp -= dmg; e.flash = .1; e.barT = 3; if (e.boss) BossFX.shed(e.x + rand(-40, 40), e.y, e.hh * 1.05, 2, 50); comboN++; comboT = 2.2;
   hitstop = Math.max(hitstop, [.045, .075, .12][pw], crit ? .14 : 0); e.jit = hitstop + .04;
   e.sqx = 1.16 + .1 * pw; e.sqy = .86 - .06 * pw;                    // squashed flat by the blow, springs back
   shake = Math.max(shake, crit ? 5 : [1.2, 2.6, 5][pw]); shakeDir = dir;
@@ -360,6 +360,7 @@ function hurtEnemy(e, dmg, dir, m, crit) {
 function killEnemy(e, dir, m) {
   const wasLying = e.state === 'down' && e.z <= 0 && e.vz <= 0;
   e.dead = true; e.state = 'dead'; e.t = 0; e.hidden = false;
+  if (e.boss) { BossFX.spawn('death', e.x, e.y, e.hh * .55, { anchor: 'mid', scale: 1.1, hold: .8, alpha: .75 }); BossFX.shed(e.x, e.y, e.hh, 24, 130); }
   e.vx = dir * Math.max(170, ((m && m.kb) || 0) * 1.0) * (e.boss ? .3 : 1); e.vz = Math.max(e.vz, e.boss ? 160 : 210); e.spin = dir * 6 * (e.boss ? .15 : 1);   // a finishing blow throws it: up, over, off the walls
   if (wasLying) { e.vz = 0; e.vx = dir * 90; e.spin = 0; e.landAt = -1; }   // already lying: it stays lying, no second pop
   e.wallOK = false; e.walls = 0; e.bounce = false; e.bounces = 0; hitstop = Math.max(hitstop, .13); zoomP = Math.max(zoomP, .05); flashT = Math.max(flashT, .06); flashCol = '255,240,210';
@@ -395,33 +396,43 @@ function spawnEnemy(type, side, isBoss) {
   const def = EDEF[type];
   const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VWZ - 150 : camX + (side > 0 ? VWZ + 30 : -30), y: isBoss ? 296 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
     hp: def.hp, max: def.hp, hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false, sqx: 1, sqy: 1, jit: 0, rotA: 0, spin: 0, walls: 0, jug: 0, bounces: 0 };
-  if (isBoss) { e.cd = 1.6; e.state = 'roar'; e.t = 0; setTimeout(() => sfx('roar'), 150); }
+  if (isBoss) { e.cd = 1.6; e.state = 'roar'; e.t = 0; setTimeout(() => sfx('roar'), 150); setTimeout(() => BossFX.shed(e.x, e.y, 150, 14, 120), 500); }
   enemies.push(e); return e;
 }
 // attack timing taken from the art (new-art foes only): how long the attack clip runs, when the blow is live, when a projectile or shockwave leaves
+const planClip = (e) => (e.plan && e.plan.clip) || e.planName;   // the clip a plan plays (the boss's new moves name theirs)
 function artAtk(e) {
   const c = CONTACT[e.type] && CONTACT[e.type][e.planName], a = ART[e.type];
   if (!c || !a || !Sprites.has(e.type) || !e.plan) return null;
-  const n = Sprites.count(e.type, e.plan.hide ? 'emerge' : e.planName); if (!n) return null;
-  const p = e.plan, dur = p.run || p.hop ? Math.max(p.live, n / 12) : Math.max(.12, n / 12);
+  const n = Sprites.count(e.type, e.plan.hide ? 'emerge' : planClip(e)); if (!n) return null;
+  const fps = a.fps || 12, p = e.plan, dur = p.run || p.hop ? Math.max(p.live, n / fps) : Math.max(.12, n / fps);
   const h = c.hit;
-  return { n, dur, a: h ? h[0] / n * dur : 0, b: h ? (p.run ? dur : (h[1] + 1) / n * dur) : 0, rel: c.rel !== undefined ? c.rel / n * dur : 0, hasHit: !!h, hasRel: c.rel !== undefined };
+  return { n, dur, a: h ? h[0] / n * dur : 0, b: h ? (p.run ? dur : (h[1] + 1) / n * dur) : 0, rel: c.rel !== undefined ? c.rel / n * dur : 0, rels: c.rels ? c.rels.map((r) => r / n * dur) : null, hasHit: !!h, hasRel: c.rel !== undefined || !!c.rels };
 }
 function fireShot(e) { sfx('shot', e.type); projs.push({ x: e.x + e.facing * (e.hw + 6), y: e.y, z: Math.max(14, e.z + e.hh * .6), vx: e.facing * 170, dmg: e.def.dmg, t: 0, life: 2.4, name: e.type }); }
+function fireGale(e) {   // one long gust along the ground, from the mouth: light damage and a shove, no knockdown
+  sfx('roar'); shake = Math.max(shake, 3); BossFX.shed(e.x, e.y, e.hh * 1.3, 8, 90);
+  projs.push({ x: e.x + e.facing * (e.hw + 30), y: e.y, z: 0, vx: e.facing * 300, dmg: Math.max(2, Math.round(e.def.dmg * e.plan.dmgMul)), t: 0, life: 1.7, name: 'gale', gale: 1 });
+}
+function fireSeed(e) {   // a seed spat from the head, aimed at where the player stands
+  sfx('shot', e.type); const x0 = e.x + e.facing * (e.hw + 40), dy = P.y - e.y;
+  projs.push({ x: x0, y: e.y, z: 70, vx: e.facing * 240, vy: clamp(dy * 1.1, -60, 60), dmg: Math.max(2, Math.round(e.def.dmg * e.plan.dmgMul)), t: 0, life: 2.2, name: 'seed', seed: 1 });
+}
 function fireShock(e) { const p = e.plan; bursts.push({ x: e.x + e.facing * (e.hw + 24), y: e.y, r: p.shock, t: 0, at: 0, live: .25, e, dmg: Math.round(e.def.dmg * p.dmgMul), done: false }); shake = Math.max(shake, 4); sfx('boom'); }
 function planList(e) { const d = e.def; return d.boss ? d['p' + e.phase] : d.plans; }
 function dist(e) { return { dx: P.x - e.x, dy: P.y - e.y }; }
 function planReach(e, p) { return (e.def.reach || 40) * (p.reachMul || 1) * (e.shrink || 1) + hwOf(e) + 8; }
-function chooseAttack(e) {
+function chooseAttack(e, forced) {
   const list = planList(e), { dx, dy } = dist(e);
-  const opts = list.filter((n) => { const p = PLANS[n]; if (p.proj) return Math.abs(dx) < 330 && Math.abs(dx) > 70 && Math.abs(dy) < 26;
+  const opts = forced ? [forced] : list.filter((n) => { const p = PLANS[n]; if (p.gale || p.spit) return Math.abs(dx) > 110 && Math.abs(dx) < 430 && Math.abs(dy) < 50; if (p.proj) return Math.abs(dx) < 330 && Math.abs(dx) > 70 && Math.abs(dy) < 26;
     if (p.burstAtPlayer) return true; if (p.run) return Math.abs(dx) > 70 && Math.abs(dy) < 20; return Math.abs(dx) < planReach(e, p) && Math.abs(dy) < 22; });
   if (!opts.length) return false;
   e.planName = pick(opts); e.plan = PLANS[e.planName]; e.state = 'wind'; e.facing = sgn(dx || e.facing);
   const ease = e.boss && e.def.ease ? e.def.ease.wind : 1;
-  e.t = 0; e.windT = e.def.wind * e.plan.wind * ease; e.hit = false;
+  e.t = 0; e.windT = e.def.wind * e.plan.wind * ease; e.hit = false; e.rep = 1; e.relN = 0;
   const aa = artAtk(e); e.timed = aa;
   if (e.plan.hide && !aa) { e.hidden = true; }
+  if (e.plan.hide) BossFX.spawn('water_wave', e.x, e.y + 2, 0, { flip: e.facing < 0 });
   if (e.plan.burstAtPlayer) { e.tx = P.x; e.ty = P.y; if (!e.plan.hide) bursts.push({ x: P.x, y: P.y, r: e.plan.burstAtPlayer, t: 0, at: e.windT + (aa && aa.hasRel ? aa.rel : 0), live: e.plan.live, e, dmg: Math.round(e.def.dmg * e.plan.dmgMul), done: false }); }
   return true;
 }
@@ -473,23 +484,33 @@ function updateEnemy(e, dt) {
       if (e.t >= e.windT) {
         e.state = 'atk'; e.t = 0; e.hit = false; sfx('atk', e.type);
         const p = e.plan;
-        if (p.hide) { e.hidden = false; e.x = e.tx = P.x; e.y = e.ty = P.y; bursts.push({ x: e.x, y: e.y, r: p.burstAtPlayer, t: 0, at: 0, live: p.live, e, dmg: Math.round(def.dmg * p.dmgMul), done: false }); }
+        if (p.hide) { BossFX.spawn('water_wave', P.x, P.y + 2, 0, { flip: e.facing < 0 }); e.hidden = false; e.x = e.tx = P.x; e.y = e.ty = P.y; bursts.push({ x: e.x, y: e.y, r: p.burstAtPlayer, t: 0, at: 0, live: p.live, e, dmg: Math.round(def.dmg * p.dmgMul), done: false }); }
         e.vx = (p.lunge || 0) * e.facing; if (p.hop) e.vz = p.hop;
-        e.fired = false;
+        e.fired = false; e.rep = 1; e.relN = 0;
         if (!e.timed) { if (p.proj) fireShot(e); if (p.shock) fireShock(e); }   // on the new art they leave at the art's release frame, below
       }
       break; }
     case 'atk': {
       const p = e.plan, T = e.timed;
-      if (T && !e.fired && T.hasRel && e.t >= T.rel) { e.fired = true; if (p.proj) fireShot(e); if (p.shock) fireShock(e); }
-      if (!p.proj && !p.burstAtPlayer && !p.shock && !e.hit && (T ? T.hasHit && e.t >= T.a && e.t <= T.b : e.t > .02)) {
+      if (T && !e.fired && T.hasRel && !T.rels && e.t >= T.rel) { e.fired = true; if (p.proj) fireShot(e); if (p.shock) fireShock(e); if (p.gale) fireGale(e); }
+      if (T && T.rels) while (e.relN < T.rels.length && e.t >= T.rels[e.relN]) { e.relN++; if (p.spit) fireSeed(e); }
+      if (p.crack && T && !e.fired && e.t >= T.a) { e.fired = true; const cx = e.x + e.facing * (planReach(e, p) * .8); shake = Math.max(shake, 4); sfx('boom'); BossFX.spawn('ground_crack', cx, e.y + 2, 0, { flip: e.facing < 0 }); dustAt(cx, e.y, 4, 1); }
+      if (e.boss && e.planName === 'roll' && (e.rollFx = (e.rollFx || 0) - dt) <= 0) { e.rollFx = .11; BossFX.spawn('roll_trail', e.x - e.facing * 70, e.y + 2, 0, { flip: e.facing < 0, alpha: .8 }); }
+      if (!p.proj && !p.burstAtPlayer && !p.shock && !p.gale && !p.spit && !e.hit && (T ? T.hasHit && e.t >= T.a && e.t <= T.b : e.t > .02)) {
         const reach = planReach(e, p) + (p.run ? 14 : 0), ddx = (P.x - e.x) * e.facing;
         if ((p.around ? Math.abs(P.x - e.x) < reach : ddx > -hwOf(e) && ddx < reach) && Math.abs(P.y - e.y) < 24 && P.z < hhOf(e)) { e.hit = true; playerDamage(Math.round(def.dmg * p.dmgMul), e.x, e.boss || p.dmgMul > 1.2); }
       }
-      if (e.t >= (T ? T.dur : Math.max(.12, p.live))) { e.state = 'recover'; e.t = 0; }
+      if (e.t >= (T ? T.dur : Math.max(.12, p.live))) {
+        if (p.repeat && e.rep < p.repeat) { e.rep++; e.t = 0; e.hit = false; e.fired = false; e.facing = sgn(dx || e.facing); e.vx = (p.lunge || 0) * e.facing; sfx('atk', e.type); }   // the next stomp of the combo
+        else { e.state = 'recover'; e.t = 0; e.chainTo = p.then && e.phase === 3 ? p.then : null; }
+      }
       break; }
     case 'recover':
-      if (e.t > (e.boss ? .55 : .4)) { e.state = 'idle'; e.t = 0; e.plan = null; const c = def.cd; e.cd = rand(c[0], c[1]) * (e.boss && e.def.ease ? 1 : 1); }
+      if (e.t > (e.boss ? .55 : .4)) {
+        const nx = e.chainTo; e.chainTo = null;
+        if (nx && chooseAttack(e, nx)) break;   // phase 3: the Seed Volley runs straight into a Gale
+        e.state = 'idle'; e.t = 0; e.plan = null; const c = def.cd; e.cd = rand(c[0], c[1]) * (e.boss && e.def.ease ? 1 : 1);
+      }
       break;
     case 'hurt': if (e.t > .28 * (e.boss ? .8 : 1)) { e.state = 'idle'; e.t = 0; } break;
     case 'air': e.hitAir = e.hitAir || 0; break;
@@ -497,7 +518,7 @@ function updateEnemy(e, dt) {
     case 'dead': break;   // the body stays where it fell until the zone ends
   }
   // boss phases (the notches on its bar: 67% and 34%)
-  if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.state = 'phase'; e.t = 0; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; } }
+  if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.auraT = 1.4; e.auraPh = ph; BossFX.shed(e.x, e.y, e.hh, 16, 110); e.state = 'phase'; e.t = 0; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; } }
   if (e.state === 'idle' && dt > 0 && (Math.abs(e.x - x0) + Math.abs(e.y - y0)) / dt > 8) e.walkT = .18; else e.walkT = Math.max(0, (e.walkT || 0) - dt);   // on the move: play the walk
   e.y = clamp(e.y, FLOOR_TOP + 6, FLOOR_BOT);
   e.x = clamp(e.x, camX - 60, (lockX !== null ? lockX + VWZ : zone.len) + 60);
@@ -533,13 +554,16 @@ function updateLoot(dt) {
 }
 function updateBursts(dt) {
   for (const b of bursts) {
-    b.t += dt; if (b.t >= b.at && !b.done) { b.done = true; b.hitT = 0; shake = Math.max(shake, 4); sfx('boom'); Env.fx(b.e && b.e.boss ? 'eruption' : 'shockwave', b.x, b.y, 0, { w: b.r * 2.3 }); const sk = P.shrink; if (Math.abs(P.x - b.x) < b.r && Math.abs(P.y - b.y) < b.r * .5 && P.z < 30) playerDamage(b.dmg, b.x, true); }
+    b.t += dt; if (b.t >= b.at && !b.done) { b.done = true; b.hitT = 0; shake = Math.max(shake, 4); sfx('boom'); if (b.e && b.e.boss) { BossFX.spawn('roots', b.x, b.y + 4, 0, { w: b.r * 2.8 }); BossFX.spawn('root_hazard', b.x, b.y + 4, 0, { w: b.r * 2.2, t: -.45, hold: 1.2 }); BossFX.shed(b.x, b.y, 60, 5, 50); } else Env.fx('shockwave', b.x, b.y, 0, { w: b.r * 2.3 }); const sk = P.shrink; if (Math.abs(P.x - b.x) < b.r && Math.abs(P.y - b.y) < b.r * .5 && P.z < 30) playerDamage(b.dmg, b.x, true); }
   }
   bursts = bursts.filter((b) => b.t < b.at + b.live + .3);
 }
 function updateProjs(dt) {
   for (const p of projs) {
-    p.t += dt; p.x += p.vx * dt;
+    p.t += dt; p.x += p.vx * dt; if (p.vy) p.y += p.vy * dt;
+    if (p.gale) { if (!p.done && Math.abs(p.x - P.x) < 50 && Math.abs(p.y - P.y) < 26 && P.z < 50 && P.state !== 'dead') { p.done = true; playerDamage(p.dmg, p.x - sgn(p.vx), false); P.vx += sgn(p.vx) * 320; } if (p.done && p.t < p.life - .35) p.life = p.t + .35; continue; }
+    if (p.seed && (p.t > .12) && (Math.abs(p.x - P.x) < 14 && Math.abs(p.y - P.y) < 20 && p.z < 90 && P.z < p.z + 14 && P.state !== 'dead')) { playerDamage(p.dmg, p.x - sgn(p.vx), false); BossFX.spawn('seed_burst', p.x, p.y, p.z, { anchor: 'mid' }); p.t = 99; continue; }
+    if (p.seed && p.t > .9) { p.z = Math.max(0, p.z - 90 * dt); if (p.z <= 0 && p.t < 90) { BossFX.spawn('seed_burst', p.x, p.y, 0, { anchor: 'mid' }); p.t = 99; continue; } }
     if (Math.abs(p.x - P.x) < 12 && Math.abs(p.y - P.y) < 18 && p.z < 70 && P.z < p.z + 12 && P.state !== 'dead') { playerDamage(p.dmg, p.x - sgn(p.vx), false); p.t = 99; }
   }
   projs = projs.filter((p) => p.t < p.life && p.x > camX - 40 && p.x < camX + VWZ + 40);
@@ -565,7 +589,7 @@ let bannerT = 0;
 function banner(t, s, dur) { $('#bt').textContent = t; $('#bs').textContent = s || ''; $('#banner').classList.add('on'); bannerT = dur || 2.4; }
 function enterZone(i) {
   zoneIdx = i; zone = LEVEL1.zones[i]; if (i > 0) retryZone = i; Env.loadZone(zone.id).then(() => { if (zone && zone === LEVEL1.zones[i]) { } }); scenery = Env.build(zone); Env.motes(zone.id);
-  enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
+  BossFX.clear(); enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
   props = (zone.pods || []).map((x) => ({ kind: 'pod', x, y: FLOOR_TOP + 46 + (x % 3) * 18, broken: false, t: 0 }));
   if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: FLOOR_TOP + 22 + (k % 3) * 34, cd: 2 + k * .8, looted: false }));
   P.x = 50; P.vx = 0; P.state = 'free'; P.move = null; camX = 0; lockX = null; waveIdx = 0; waveActive = false; bossSpawned = false; boss = null;
@@ -651,7 +675,7 @@ function update(dt) {
     updatePlayer(dt); updateWorld(dt);
     for (const e of enemies) updateEnemy(e, dt);
     enemies = enemies.filter((e) => !e.remove);
-    updateFeel(dt); Env.update(dt); updateLoot(dt); updateBursts(dt); updateProjs(dt); updateSpores(dt);
+    updateFeel(dt); Env.update(dt); BossFX.update(dt); for (const e of enemies) if (e.auraT > 0) e.auraT -= dt; updateLoot(dt); updateBursts(dt); updateProjs(dt); updateSpores(dt);
     for (const p of props) if (p.broken) p.t += dt;
     for (const f of floats) f.t += dt; floats = floats.filter((f) => f.t < 1);
     for (const f of fxs) f.t += dt; fxs = fxs.filter((f) => f.t < .5);
@@ -703,7 +727,9 @@ function playerClip() {
 }
 function enemyClip(e) {
   const A = ART[e.type].clips;
-  const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 || e.walkT > 0 ? 'walk' : 'idle'), wind: 'wind', atk: A[e.planName] ? e.planName : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
+  const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 || e.walkT > 0 ? 'walk' : 'idle'), wind: 'wind', atk: A[planClip(e)] ? planClip(e) : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
+  if (e.boss && e.dead && Sprites.count(e.type, 'ko') > 0) return 'ko';   // Old Mossback: his own fall, held on the last frame
+  if (e.state === 'wind' && e.plan && e.plan.windClip && A[e.plan.windClip]) return e.plan.windClip;   // the Gale's wind-up is the sac filling
   if ((e.state === 'air' || e.dead) && Sprites.count(e.type, 'down') > 0) return 'down';   // thrown or killed: the fall art (it falls on its back; the 'ko' sheet falls face first, so it is only for foes with no fall art)
   if (e.plan && e.plan.hide) { if (e.state === 'wind') return 'submerge'; if (e.state === 'atk') return 'emerge'; }   // new art: sinks in, comes up under the player
   return want;
@@ -720,6 +746,16 @@ function drawPlayer(sx, sy) {
   }
   if (debug) { g.fillStyle = '#FFE08A'; g.font = '8px monospace'; g.textAlign = 'center'; g.fillText(`${clip}#${fi}`, sx, sy - P.z - 80); if (P.state === 'atk' && P.t / P.move.dur >= P.move.h[0] && P.t / P.move.dur <= P.move.h[1]) { g.strokeStyle = '#ff4466'; const x0 = P.move.around ? sx - P.move.x1 : sx; g.strokeRect(P.move.around ? x0 : (P.facing > 0 ? sx : sx - P.move.x1), sy - P.z - 40, P.move.around ? P.move.x1 * 2 : P.move.x1, 40); } }
 }
+// Old Mossback's own effects, drawn on him in his own space: the sac glow filling for the Gale (with the gust's warning on the ground), the aura of a phase change
+function bossOverlays(e) {
+  const S = BOSS_SCALE, f = e.facing < 0 ? -1 : 1;
+  if (e.state === 'wind' && e.plan && e.plan.gale) {
+    const k = clamp(e.t / e.windT, 0, 1);
+    BossFX.draw(g, 'sac_glow', BossFX.frameAt('sac_glow', clock, true), f * 136 * S, -135 * S, 0, { anchor: 'mid', scale: .3 + k * .5, add: 1, alpha: .3 + .45 * k });
+    BossFX.loop(g, 'gale_tell', clock, f * (e.hw + 150), 2, 0, { flip: f < 0, alpha: .35 + .5 * k * (.7 + .3 * Math.sin(clock * 14)) });
+  }
+  if (e.auraT > 0) { const k = e.auraT / 1.4; BossFX.loop(g, e.auraPh === 3 ? 'violet aura' : 'amber aura', 1.4 - e.auraT, 0, -hhOf(e) * .45, 0, { anchor: 'mid', scale: 1.5, add: 1, alpha: Math.min(1, k * 2) * .9 }); }
+}
 function drawEnemy(e, sx, sy) {
   if (e.hidden) { if (debug) Sprites.greybox(g, sx, sy, e.hw, 8, e.def.name, 'submerged', '#557'); return; }
   const clip = enemyClip(e), has = Sprites.count(e.type, clip) > 0; drawShadow(sx, sy, (hwOf(e) + 4) * (1 - Math.min(.5, e.z / 160)));
@@ -727,8 +763,9 @@ function drawEnemy(e, sx, sy) {
   g.save(); g.translate(sx + (e.jit > 0 ? rand(-3, 3) : 0), sy - e.z);   // jitters while the hit stop holds; thrown bodies tumble about their middle, squashed by a blow
   { const cy = -hhOf(e) * .5; g.translate(0, cy); g.rotate(e.rotA || 0); g.translate(0, -cy); g.scale(e.sqx || 1, e.sqy || 1); }
   let drew = false;
-  if (has) { const n = Sprites.count(e.type, clip), fi = clip === 'down' ? (e.z > 0 || e.vz > 0 ? (e.vz < 0 ? Math.min(1, n - 1) : 0) : (e.t - (e.landAt || 0) < .1 ? Math.min(1, n - 1) : n - 1)) : e.dead ? Math.min(n - 1, Math.floor((e.t - (e.landAt || 0)) / .35 * n)) : e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
+  if (has) { const n = Sprites.count(e.type, clip), fi = clip === 'down' ? (e.z > 0 || e.vz > 0 ? (e.vz < 0 ? Math.min(1, n - 1) : 0) : (e.t - (e.landAt || 0) < .1 ? Math.min(1, n - 1) : n - 1)) : e.dead ? Math.min(n - 1, e.boss ? Math.floor(e.t * 18) : Math.floor((e.t - (e.landAt || 0)) / .35 * n)) : e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : (e.state === 'roar' || e.state === 'phase') && e.boss ? Math.min(n - 1, Math.floor(e.t / (e.state === 'roar' ? 1.4 : 1.2) * n)) : e.state === 'atk' && ART[e.type].clips[clip] && ART[e.type].clips[clip].loop ? Sprites.frameAt(e.type, clip, e.t) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
     drew = Sprites.draw(g, e.type, clip, fi, 0, 0, { flip: e.facing < 0, scale: e.shrink, flash: e.flash > 0 ? .8 : 0, alpha: 1 }); }
+  if (e.boss && drew) bossOverlays(e);
   if (!drew) {
     const col = { wind: '#F0B050', atk: '#E8546A', hurt: '#fff', air: '#fff', down: '#88a', dead: '#666', roar: '#F0B050', phase: '#F0B050' }[e.state] || '#9fc4d8';
         Sprites.greybox(g, 0, 0, hwOf(e), hhOf(e) * (e.state === 'down' || e.state === 'dead' ? .4 : 1), e.def.name, e.state + (e.planName && (e.state === 'wind' || e.state === 'atk') ? ':' + e.planName : ''), e.flash > 0 ? '#fff' : col);
@@ -749,7 +786,7 @@ function render() {
   Env.drawDecals(g, scenery, zone, camX);
   // clouds of spores, and the warning rings that mark where a blow will land
   for (const c of clouds) Env.loopFx(g, 'spores', clock + c.x, c.x, c.y - 8, 0, { w: c.R * 2.1, alpha: Math.min(.8, c.t * .5) });
-  for (const b of bursts) if (b.t < b.at) Env.loopFx(g, 'warning', clock, b.x, b.y, 0, { w: b.r * 2.2, alpha: .55 + .4 * (b.t / b.at), sy: .55 });
+  for (const b of bursts) if (b.t < b.at) { if (b.e && b.e.boss) BossFX.loop(g, 'root_tell', clock, b.x, b.y, 0, { w: b.r * 2.6, anchor: 'mid', alpha: .5 + .5 * (b.t / b.at) }); else Env.loopFx(g, 'warning', clock, b.x, b.y, 0, { w: b.r * 2.2, alpha: .55 + .4 * (b.t / b.at), sy: .55 }); }
   // everything standing in the street, back to front
   const list = [];
   for (const p of props) list.push({ y: p.y, f: () => drawProp(p) });
@@ -758,8 +795,8 @@ function render() {
   for (const e of enemies) list.push({ y: e.dead && e.z <= 0 ? e.y - 40 : e.y, f: () => drawEnemy(e, e.x, e.y) });
   list.push({ y: P.y, f: () => drawPlayer(P.x, P.y) });
   list.sort((a, b) => a.y - b.y); for (const it of list) it.f();
-  drawParts(); drawImpacts(); Env.draw(g);
-  for (const p of projs) Env.loopFx(g, p.name === 'archer' ? 'arrow' : p.name === 'wisp' ? 'orb' : 'bolt', p.t, p.x, p.y, p.z, { flip: p.vx < 0 });
+  drawParts(); drawImpacts(); Env.draw(g); BossFX.drawAll(g);
+  for (const p of projs) if (p.gale) BossFX.loop(g, 'gale', p.t, p.x, p.y + 2, 0, { flip: p.vx < 0, w: 190, alpha: Math.min(1, (p.life - p.t) * 3) }); else if (p.seed) BossFX.loop(g, 'seed', p.t, p.x, p.y, p.z, { anchor: 'mid', scale: .5, rot: p.t * 8 }); else Env.loopFx(g, p.name === 'archer' ? 'arrow' : p.name === 'wisp' ? 'orb' : 'bolt', p.t, p.x, p.y, p.z, { flip: p.vx < 0 });
   g.textAlign = 'center'; for (const f of floats) { g.globalAlpha = 1 - f.t; g.fillStyle = f.col; g.font = `700 ${f.size}px sans-serif`; g.fillText(f.text, f.x, f.y - f.z - f.t * 26); } g.globalAlpha = 1;
   g.restore();   // back out of the street's zoom
   Env.drawFront(g, camX);

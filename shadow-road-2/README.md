@@ -93,3 +93,7 @@ the places, scenery, props, pickups, effects and air from `tools/import_environm
 - **Spin flourish** replaces the old six-pose row everywhere it was used (L,L,L,L Flourish; Heavy then Light Moulinet; Heavy in the air Falling Petal). `js/fx.js` is the updated streak file and draws a 'spin flourish' streak on it.
 - Chain branch points, step-in on follow-ups and the sword streaks follow the reference; dash/hurt/jump/KO, idle, walks and the other extra moves were unchanged in this kit.
 - Prompt for a dedicated Balestra (the second Heavy, which is currently the heavy cut): `ART_PROMPTS_CHATGPT.md` section H4. Put the sheet at the top of your next kit zip as `balestra.png`.
+
+## Old Mossback (art/boss)
+
+His animation package (18 sheets of 640 x 512 cells at 18 fps, plus the effect sheets) is imported by `tools/import_mossback.py` into `art/boss/` and read by the sprite engine (`bosssets` in `js/art.js`); `js/boss.js` draws his effects. Moves: bite, sweep, roll, erupt, submerge/emerge, stomp (x3), charge, tail spin, and the air-sac pair Gale (inflate, blow) and Seed Volley (spit). Phase 2 adds the sac moves; phase 3 chains Volley into Gale. Not built yet from the package: tired, stagger, enrage, trip, turn, the part-break swaps and the part icons.

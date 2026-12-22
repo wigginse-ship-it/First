@@ -90,6 +90,16 @@ for (const id in NEWFOE_SCALE) {
   for (const c of a.need) if (!a.clips[c]) a.clips[c] = { src: c };
 }
 
+// Old Mossback: his own animation package (art/boss/, tools/import_mossback.py): 640 x 512 cells, pivot (320, 481), 18 fps, effects on their own sheets.
+// The clip names are the package's (clips.json); the game's attack plans pick the ones they need (see PLANS in data.js).
+const BOSS_SCALE = 0.5, BOSS_FPS = 18;
+{
+  const a = ART.mossback; a.atlas = null; a.bosssets = true; a.scale = BOSS_SCALE; a.fps = BOSS_FPS; a.clips = {};
+  const LOOPS = ['idle', 'walk', 'roll', 'tired', 'enrage', 'charge'];
+  for (const n of ['idle', 'hurt', 'walk', 'wind', 'down', 'ko', 'roar', 'phase', 'inflate', 'blow', 'bite', 'spit', 'sweep', 'roll', 'erupt', 'submerge', 'emerge', 'tired', 'stagger', 'enrage', 'trip', 'turn', 'stomp', 'charge', 'tailspin', 'broken_horn', 'broken_tree', 'broken_shell', 'sac_burst'])
+    a.clips[n] = { src: n, ms: 1000 / BOSS_FPS, loop: LOOPS.includes(n) ? 1 : 0 };
+}
+
 // ---------- the sprite engine ----------
 const Sprites = (() => {
   const loaded = {};     // id -> { img, meta }
@@ -100,6 +110,7 @@ const Sprites = (() => {
     for (const id in ART) {
       const a = ART[id];
       if (a.sets) { await loadSets(id, a); continue; }
+      if (a.bosssets) { await loadBoss(id, a); continue; }
       if (!a.atlas) continue;
       const dir = a.dir || 'art/atlas/';
       if (!(await loadJs(`${dir}${a.atlas}.js`)) || !window.ATLAS || !ATLAS[a.atlas]) continue;
@@ -118,6 +129,19 @@ const Sprites = (() => {
       if (K && K.active[f]) for (const c of Object.values(a.clips)) if (c.src === f && !c.active) c.active = K.active[f];
     }
     if (K) { const img = await loadImg(a.pack.image); if (!img) return; for (const n in K.extra.clips) clips[n] = K.extra.clips[n].map(r => Object.assign({ img, k: a.pack.k }, r)); }
+    loaded[id] = { img: null, meta: { clips } };
+  }
+  // the boss's package: one image per sheet; every clip is a run of cells inside a sheet (start + count, 4 columns). The effect sheets load here too (BossFX reads bossImg).
+  const bossImg = {};
+  async function loadBoss(id, a) {
+    if (!(await loadJs('art/boss/meta.js')) || !window.BOSS_META) return;
+    const M = BOSS_META;
+    await Promise.all(Object.keys(M.sheets).map(async (f) => { bossImg[f] = await loadImg('art/boss/' + M.sheets[f].image); }));
+    const clips = {};
+    for (const n in M.clips) {
+      const c = M.clips[n], im = bossImg[c.file]; if (!im) continue;
+      clips[n] = Array.from({ length: c.count }, (_, i) => { const k = c.start + i; return { img: im, x: (k % c.cols) * c.cell[0], y: Math.floor(k / c.cols) * c.cell[1], w: c.cell[0], h: c.cell[1], pivot: M.pivot, k: 1 }; });
+    }
     loaded[id] = { img: null, meta: { clips } };
   }
   const has = (id) => !!loaded[id];
@@ -172,5 +196,5 @@ const Sprites = (() => {
     g.fillStyle = col || '#cde'; g.font = '700 9px sans-serif'; g.textAlign = 'center'; g.fillText(label, x, y - hh - 11); g.fillStyle = '#9ab'; g.font = '8px sans-serif'; g.fillText(sub, x, y - hh - 2);
     g.restore();
   }
-  return { loadAll, has, frames, count, frameAt, frameAtMs, msList, totalMs, spanMs, strikeFrame, draw, greybox, loaded };
+  return { loadAll, bossImg, has, frames, count, frameAt, frameAtMs, msList, totalMs, spanMs, strikeFrame, draw, greybox, loaded };
 })();
