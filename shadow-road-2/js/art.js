@@ -77,6 +77,18 @@ for (const id in EDEF) {
   ART[id] = { name: d.name, atlas: null, scale: 1, clips: {}, need: Object.keys(need), needFrames: need, boss: !!d.boss };
 }
 
+// the new Level 1 art (art/atlas/<foe>.webp + .js, from tools/import_enemies.py): every foe's clips from the supplied sheets, played at 12 fps.
+// scale = world units per atlas pixel, one per foe. Idle, walk and hop loop; the rest play once as the game drives them. Flyers and the slime have no walk: they idle.
+const NEWFOE_SCALE = {"bandit": 0.3305, "archer": 0.3469, "boar": 0.2784, "slime": 0.1841, "sentinel": 0.4082, "lantern": 0.2218, "wisp": 0.2321, "golem": 0.332, "mossback": 0.8017};
+for (const id in NEWFOE_SCALE) {
+  const a = ART[id], d = EDEF[id]; if (!a) continue;
+  a.atlas = id; a.scale = NEWFOE_SCALE[id];
+  const loopOnly = d.move === 'fly' || d.move === 'hop';
+  a.clips = { idle: { src: 'idle', ms: 1000 / 12, loop: 1 }, walk: loopOnly ? { src: 'idle', ms: 1000 / 12, loop: 1 } : { src: 'walk', ms: 1000 / 12, loop: 1 } };
+  if (d.move === 'hop') a.clips.hop = { src: 'hop', ms: 1000 / 12, loop: 1 };
+  for (const c of a.need) if (!a.clips[c]) a.clips[c] = { src: c };
+}
+
 // ---------- the sprite engine ----------
 const Sprites = (() => {
   const loaded = {};     // id -> { img, meta }
