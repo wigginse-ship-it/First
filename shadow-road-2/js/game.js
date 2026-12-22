@@ -222,7 +222,7 @@ function updatePlayer(dt) {
     P.vz -= GRAV * dt; P.z += P.vz * dt;
     if (P.z <= 0) { if (P.state === 'atk' && P.move && P.move.dive && P.diveGo) diveLand(P.move); P.z = 0; P.vz = 0; P.airN = 0; P.landT = .1; P.jvx = 0; if (P.state === 'atk' && P.move && /^(A|JH|DA)/.test(P.move.key)) { P.state = 'free'; P.move = null; } }
   }
-  P.y = clamp(P.y, FLOOR_TOP + 6, FLOOR_BOT); P.x = clamp(P.x, camX + 14, lockX !== null ? lockX + VW - 14 : zone.len - 14);
+  P.y = clamp(P.y, FLOOR_TOP + 6, FLOOR_BOT); P.x = clamp(P.x, camX + 14, lockX !== null ? lockX + VWZ - 14 : zone.len - 14);
 }
 
 // ---------- hits ----------
@@ -316,7 +316,7 @@ function playerDamage(dmg, fromX, big) {
 // ---------- enemies ----------
 function spawnEnemy(type, side, isBoss) {
   const def = EDEF[type];
-  const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VW - 150 : camX + (side > 0 ? VW + 30 : -30), y: isBoss ? 296 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
+  const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VWZ - 150 : camX + (side > 0 ? VWZ + 30 : -30), y: isBoss ? 296 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
     hp: def.hp, max: def.hp, hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false };
   if (isBoss) { e.cd = 1.6; e.state = 'roar'; e.t = 0; }
   enemies.push(e); return e;
@@ -396,8 +396,8 @@ function updateEnemy(e, dt) {
   // boss phases (the notches on its bar: 67% and 34%)
   if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.state = 'phase'; e.t = 0; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; } }
   e.y = clamp(e.y, FLOOR_TOP + 6, FLOOR_BOT);
-  e.x = clamp(e.x, camX - 60, (lockX !== null ? lockX + VW : zone.len) + 60);
-  if (lockX !== null && e.state !== 'dead' && e.t > 1) e.x = clamp(e.x, lockX + 10, lockX + VW - 10);
+  e.x = clamp(e.x, camX - 60, (lockX !== null ? lockX + VWZ : zone.len) + 60);
+  if (lockX !== null && e.state !== 'dead' && e.t > 1) e.x = clamp(e.x, lockX + 10, lockX + VWZ - 10);
   if (e.state === 'idle' && e.def.move !== 'fly' && e.z > 0 && !e.vz) e.z = 0;
 }
 
@@ -424,7 +424,7 @@ function updateProjs(dt) {
     p.t += dt; p.x += p.vx * dt;
     if (Math.abs(p.x - P.x) < 12 && Math.abs(p.y - P.y) < 18 && p.z < 70 && P.z < p.z + 12 && P.state !== 'dead') { playerDamage(p.dmg, p.x - sgn(p.vx), false); p.t = 99; }
   }
-  projs = projs.filter((p) => p.t < p.life && p.x > camX - 40 && p.x < camX + VW + 40);
+  projs = projs.filter((p) => p.t < p.life && p.x > camX - 40 && p.x < camX + VWZ + 40);
 }
 function updateSpores(dt) {
   if (!zone.mech) return;
@@ -455,7 +455,7 @@ function enterZone(i) {
   if (zone.title) banner(zone.title, zone.sub, 2.6);
 }
 function beginWave() {
-  waveActive = true; lockX = clamp(camX, 0, zone.len - VW); $('#go').hidden = true;
+  waveActive = true; lockX = clamp(camX, 0, zone.len - VWZ); $('#go').hidden = true;
   const wave = LEVEL1.waves[zone.waves[waveIdx]];
   wave.forEach((t, j) => spawnQ.push({ type: t, side: j % 2 ? -1 : 1, at: j * .8 }));
 }
@@ -468,8 +468,8 @@ function updateWorld(dt) {
       if (P.x > zone.len - 90) { fadeDir = 1; nextZone = zoneIdx + 1; }
     }
   }
-  if (zone.boss && !bossSpawned && P.x > zone.len - VW * .75) {
-    bossSpawned = true; waveActive = true; lockX = zone.len - VW; $('#go').hidden = true;
+  if (zone.boss && !bossSpawned && P.x > zone.len - VWZ * .75) {
+    bossSpawned = true; waveActive = true; lockX = zone.len - VWZ; $('#go').hidden = true;
     boss = spawnEnemy(zone.boss, 1, true); $('#bossname').textContent = boss.def.name; $('#bossbar').hidden = false;
   }
   for (const s of spawnQ) s.at -= dt;
@@ -542,7 +542,7 @@ function update(dt) {
     if (winT > 0 && P.state === 'free' && P.z <= 0) { P.state = 'victory'; P.t = 0; P.inv = 9; P.vx = 0; }
     if (winT > 0) { winT -= dt; if (winT <= 0) { fadeDir = 1; nextZone = 99; } }
     // the camera only ever moves on, as in the original
-    if (lockX !== null) camX += (lockX - camX) * Math.min(1, dt * 6); else camX = Math.max(camX, clamp(P.x - VW * .4, 0, zone.len - VW));
+    if (lockX !== null) camX += (lockX - camX) * Math.min(1, dt * 6); else camX = Math.max(camX, clamp(P.x - VWZ * .4, 0, zone.len - VWZ));
   }
 }
 
@@ -613,6 +613,7 @@ function render() {
   if (dev.on) { devDraw(); return; }
   if (!P) { drawBackdrop(); return; }
   g.save(); if (shake > 0) g.translate(rand(-shake, shake) * .6, rand(-shake, shake) * .6);
+  g.translate(0, VH); g.scale(ZOOM, ZOOM); g.translate(0, -VH);   // zoom in, keeping the bottom of the street where it was
   g.translate(-Math.round(camX), 0); const cx = camX; drawBackdrop2(cx);
   // clouds of spores (flat shapes until their art is supplied)
   for (const c of clouds) { g.fillStyle = `rgba(210,150,240,${Math.min(.28, c.t * .12)})`; g.beginPath(); g.ellipse(c.x, c.y, c.R, c.R * .5, 0, 0, TAU); g.fill(); }
