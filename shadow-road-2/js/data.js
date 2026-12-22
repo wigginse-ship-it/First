@@ -92,8 +92,8 @@ const EDEF = {
   lantern:  { name: 'Lantern Drone',  move: 'fly',    hp: 24,  spd: 70, hw: 14, hh: 18, dmg: 8,  plans: ['shoot'],           wind: .65, cd: [1.5, 2.5], ranged: 1, hover: 50, weight: 1.2, shards: [4, 7] },
   wisp:     { name: 'Pollen Pixie',   move: 'fly',    hp: 24,  spd: 64, hw: 12, hh: 22, dmg: 8,  plans: ['shoot'],           wind: .7,  cd: [1.6, 2.6], ranged: 1, hover: 46, weight: 1.2, shards: [4, 7] },
   golem:    { name: 'Mossling Golem', move: 'ground', hp: 130, spd: 36, hw: 30, hh: 76, dmg: 17, plans: ['swing', 'slam'],   wind: .75, cd: [1.6, 2.6], reach: 50, weight: .55, poise: 3, shards: [10, 14], sigil: .45 },
-  mossback: { name: 'Old Mossback',   title: 'THE WALKING GROVE', boss: 1, stand: 132, move: 'ground', hp: 680, spd: 46, hw: 94, hh: 155, dmg: 16, reach: 60, wind: .7, cd: [.9, 1.7],
-              ease: { wind: 1.15, hurt: .8 }, weight: .3, poise: 9,
+  mossback: { name: 'Old Mossback',   title: 'THE WALKING GROVE', boss: 1, stand: 132, move: 'ground', hp: 520, spd: 46, hw: 94, hh: 155, dmg: 24, reach: 60, wind: .7, cd: [.9, 1.7],
+              ease: { wind: 1.15, hurt: .8 }, weight: .3, poise: 12,
               p1: ['bite', 'sweep', 'roll', 'stomp'], p2: ['bite', 'sweep', 'roll', 'stomp', 'erupt', 'gale', 'spit', 'mcharge'], p3: ['bite', 'sweep', 'roll', 'stomp', 'erupt', 'gale', 'spit', 'mcharge', 'tailspin', 'submerge'] },   // phase 2 adds the air-sac attacks (Gale, Seed Volley); phase 3 chains Volley into Gale
 };
 

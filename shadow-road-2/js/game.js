@@ -345,6 +345,7 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   if (e.hp <= 0) { killEnemy(e, dir, m); return; }
   const heavy = m.power === 2 || m.launch || m.launcher;
   e.facing = -dir;
+  if (e.boss && ((e.state === 'wind' || e.state === 'atk' || e.state === 'hunt') || e.armorT > 0)) { e.vx += dir * (m.kb || 0) * e.def.weight * .1; e.poiseL -= heavy ? 1 : .5; if (e.state === 'idle' || e.state === 'recover' || e.poiseL > 0 || e.armorT > 0) return; }   // armoured: mid-attack, or just after a stagger, blows do not interrupt him: you have to dodge, not mash
   if (e.def.poise || e.boss) { e.poiseL -= heavy ? 2 : 1; if (e.poiseL > 0 && !m.launch) { e.vx += dir * (m.kb || 0) * e.def.weight * .35; return; } e.poiseL = e.def.poise; }
   if (m.noStun && !e.boss && e.state !== 'wind') { e.vx += dir * (m.kb || 0) * .5 / e.def.weight; return; }
   if (e.state === 'wind' && !heavy && !m.launch && !e.boss && Math.random() < .4) { e.vx += dir * 20; return; } // some foes shrug a light blow off mid wind-up
@@ -355,7 +356,7 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, e.jug > 10 ? -100 : 140); e.state = 'air'; e.spin = dir * (2 + pw) * (e.boss ? .2 : 1); }   // juggled: held up by every hit
   else if (m.far && !e.boss) { e.vz = 170 * clamp(e.def.weight, .75, 1.2); e.state = 'air'; e.t = 0; e.spin = dir * 4; e.bounce = true; }   // sent flying: round the screen, off the walls
   else if (m.knockDown || (m.power === 2 && !m.noDown)) { e.state = 'down'; e.t = 0; e.vz = 170; e.bounce = !e.boss; e.vx = dir * Math.max(Math.abs(e.vx), 170); }   // thrown down: a short skid
-  else { e.state = 'hurt'; e.t = 0; }
+  else { e.state = 'hurt'; e.t = 0; if (e.boss) e.armorT = 1.7; }
 }
 function killEnemy(e, dir, m) {
   const wasLying = e.state === 'down' && e.z <= 0 && e.vz <= 0;
@@ -510,7 +511,7 @@ function chooseAttack(e, forced) {
   return true;
 }
 function updateEnemy(e, dt) {
-  e.t += dt; e.animT += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.barT = Math.max(0, e.barT - dt);
+  e.t += dt; e.animT += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; if (e.armorT > 0) e.armorT -= dt; e.barT = Math.max(0, e.barT - dt);
   if (e.shrinkT > 0) e.shrinkT -= dt; e.shrink += ((e.shrinkT > 0 ? .6 : 1) - e.shrink) * Math.min(1, dt * 8);
   const def = e.def, sk = e.shrink, { dx, dy } = dist(e); const x0 = e.x, y0 = e.y;
   // body physics
