@@ -321,6 +321,17 @@ function spawnEnemy(type, side, isBoss) {
   if (isBoss) { e.cd = 1.6; e.state = 'roar'; e.t = 0; }
   enemies.push(e); return e;
 }
+// attack timing taken from the art (new-art foes only): how long the attack clip runs, when the blow is live, when a projectile or shockwave leaves
+function artAtk(e) {
+  const c = CONTACT[e.type] && CONTACT[e.type][e.planName], a = ART[e.type];
+  if (!c || !a || a.classic || !Sprites.has(e.type) || !e.plan) return null;
+  const n = Sprites.count(e.type, e.plan.hide ? 'emerge' : e.planName); if (!n) return null;
+  const p = e.plan, dur = p.run || p.hop ? Math.max(p.live, n / 12) : Math.max(.12, n / 12);
+  const h = c.hit;
+  return { n, dur, a: h ? h[0] / n * dur : 0, b: h ? (p.run ? dur : (h[1] + 1) / n * dur) : 0, rel: c.rel !== undefined ? c.rel / n * dur : 0, hasHit: !!h, hasRel: c.rel !== undefined };
+}
+function fireShot(e) { projs.push({ x: e.x + e.facing * (e.hw + 6), y: e.y, z: Math.max(14, e.z + e.hh * .6), vx: e.facing * 170, dmg: e.def.dmg, t: 0, life: 2.4, name: e.type }); sfx('swing'); }
+function fireShock(e) { const p = e.plan; bursts.push({ x: e.x + e.facing * (e.hw + 24), y: e.y, r: p.shock, t: 0, at: 0, live: .25, e, dmg: Math.round(e.def.dmg * p.dmgMul), done: false }); shake = Math.max(shake, 4); sfx('boom'); }
 function planList(e) { const d = e.def; return d.boss ? d['p' + e.phase] : d.plans; }
 function dist(e) { return { dx: P.x - e.x, dy: P.y - e.y }; }
 function planReach(e, p) { return (e.def.reach || 40) * (p.reachMul || 1) * (e.shrink || 1) + hwOf(e) + 8; }
@@ -332,14 +343,15 @@ function chooseAttack(e) {
   e.planName = pick(opts); e.plan = PLANS[e.planName]; e.state = 'wind'; e.facing = sgn(dx || e.facing);
   const ease = e.boss && e.def.ease ? e.def.ease.wind : 1;
   e.t = 0; e.windT = e.def.wind * e.plan.wind * ease; e.hit = false;
-  if (e.plan.hide) { e.hidden = true; }
-  if (e.plan.burstAtPlayer) { e.tx = P.x; e.ty = P.y; if (!e.plan.hide) bursts.push({ x: P.x, y: P.y, r: e.plan.burstAtPlayer, t: 0, at: e.windT, live: e.plan.live, e, dmg: Math.round(e.def.dmg * e.plan.dmgMul), done: false }); }
+  const aa = artAtk(e); e.timed = aa;
+  if (e.plan.hide && !aa) { e.hidden = true; }
+  if (e.plan.burstAtPlayer) { e.tx = P.x; e.ty = P.y; if (!e.plan.hide) bursts.push({ x: P.x, y: P.y, r: e.plan.burstAtPlayer, t: 0, at: e.windT + (aa && aa.hasRel ? aa.rel : 0), live: e.plan.live, e, dmg: Math.round(e.def.dmg * e.plan.dmgMul), done: false }); }
   return true;
 }
 function updateEnemy(e, dt) {
   e.t += dt; e.animT += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.barT = Math.max(0, e.barT - dt);
   if (e.shrinkT > 0) e.shrinkT -= dt; e.shrink += ((e.shrinkT > 0 ? .6 : 1) - e.shrink) * Math.min(1, dt * 8);
-  const def = e.def, sk = e.shrink, { dx, dy } = dist(e);
+  const def = e.def, sk = e.shrink, { dx, dy } = dist(e); const x0 = e.x, y0 = e.y;
   // body physics
   if (def.move !== 'fly' || e.state === 'air' || e.dead || e.state === 'down') {
     if (e.z > 0 || e.vz > 0) { e.vz -= GRAV * dt; e.z += e.vz * dt; if (e.z <= 0) { e.z = 0; if (e.state === 'air') { e.state = 'down'; e.t = 0; e.vx *= .3; } e.vz = 0; } }
@@ -350,7 +362,7 @@ function updateEnemy(e, dt) {
     case 'phase': e.vx = 0; if (e.t > 1.2) { e.state = 'idle'; e.t = 0; e.cd = .5; } break;
     case 'idle': {
       e.facing = sgn(dx || e.facing);
-      const range = def.ranged ? 190 : (def.reach || 40) * .75, sp = def.spd * sk;
+      const range = def.ranged ? 190 : (def.stand || (def.reach || 40) * .75), sp = def.spd * sk;
       if (def.move === 'fly') {
         e.z += ((def.hover + Math.sin(e.animT * 2.2) * 8) - e.z) * Math.min(1, dt * 4);
         const want = Math.abs(dx) - range;
@@ -367,23 +379,24 @@ function updateEnemy(e, dt) {
       break; }
     case 'wind': {
       e.vx = 0;
-      if (e.plan.hide) { e.hidden = true; }
+      if (e.plan.hide) e.hidden = e.timed ? e.t > e.windT * .85 : true;   // the new art shows the boss sinking before it is gone
       if (e.t >= e.windT) {
         e.state = 'atk'; e.t = 0; e.hit = false;
         const p = e.plan;
         if (p.hide) { e.hidden = false; e.x = e.tx = P.x; e.y = e.ty = P.y; bursts.push({ x: e.x, y: e.y, r: p.burstAtPlayer, t: 0, at: 0, live: p.live, e, dmg: Math.round(def.dmg * p.dmgMul), done: false }); }
         e.vx = (p.lunge || 0) * e.facing; if (p.hop) e.vz = p.hop;
-        if (p.proj) { projs.push({ x: e.x + e.facing * (e.hw + 6), y: e.y, z: Math.max(14, e.z + e.hh * .6), vx: e.facing * 170, dmg: def.dmg, t: 0, life: 2.4, name: e.type }); sfx('swing'); }
-        if (p.shock) { bursts.push({ x: e.x + e.facing * (e.hw + 24), y: e.y, r: p.shock, t: 0, at: 0, live: .25, e, dmg: Math.round(def.dmg * p.dmgMul), done: false }); shake = Math.max(shake, 4); sfx('boom'); }
+        e.fired = false;
+        if (!e.timed) { if (p.proj) fireShot(e); if (p.shock) fireShock(e); }   // on the new art they leave at the art's release frame, below
       }
       break; }
     case 'atk': {
-      const p = e.plan; if (p.run) e.x += 0; // (the lunge speed carries it)
-      if (!p.proj && !p.burstAtPlayer && !p.shock && !e.hit && e.t > .02) {
+      const p = e.plan, T = e.timed;
+      if (T && !e.fired && T.hasRel && e.t >= T.rel) { e.fired = true; if (p.proj) fireShot(e); if (p.shock) fireShock(e); }
+      if (!p.proj && !p.burstAtPlayer && !p.shock && !e.hit && (T ? T.hasHit && e.t >= T.a && e.t <= T.b : e.t > .02)) {
         const reach = planReach(e, p) + (p.run ? 14 : 0), ddx = (P.x - e.x) * e.facing;
         if ((p.around ? Math.abs(P.x - e.x) < reach : ddx > -hwOf(e) && ddx < reach) && Math.abs(P.y - e.y) < 24 && P.z < hhOf(e)) { e.hit = true; playerDamage(Math.round(def.dmg * p.dmgMul), e.x, e.boss || p.dmgMul > 1.2); }
       }
-      if (e.t >= Math.max(.12, p.live)) { e.state = 'recover'; e.t = 0; }
+      if (e.t >= (T ? T.dur : Math.max(.12, p.live))) { e.state = 'recover'; e.t = 0; }
       break; }
     case 'recover':
       if (e.t > (e.boss ? .55 : .4)) { e.state = 'idle'; e.t = 0; e.plan = null; const c = def.cd; e.cd = rand(c[0], c[1]) * (e.boss && e.def.ease ? 1 : 1); }
@@ -395,6 +408,7 @@ function updateEnemy(e, dt) {
   }
   // boss phases (the notches on its bar: 67% and 34%)
   if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.state = 'phase'; e.t = 0; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; } }
+  if (e.state === 'idle' && dt > 0 && (Math.abs(e.x - x0) + Math.abs(e.y - y0)) / dt > 8) e.walkT = .18; else e.walkT = Math.max(0, (e.walkT || 0) - dt);   // on the move: play the walk
   e.y = clamp(e.y, FLOOR_TOP + 6, FLOOR_BOT);
   e.x = clamp(e.x, camX - 60, (lockX !== null ? lockX + VWZ : zone.len) + 60);
   if (lockX !== null && e.state !== 'dead' && e.t > 1) e.x = clamp(e.x, lockX + 10, lockX + VWZ - 10);
@@ -577,7 +591,8 @@ function playerClip() {
 }
 function enemyClip(e) {
   const A = ART[e.type].clips;
-  const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 ? 'walk' : 'idle'), wind: 'wind', atk: A[e.planName] ? e.planName : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
+  const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 || e.walkT > 0 ? 'walk' : 'idle'), wind: 'wind', atk: A[e.planName] ? e.planName : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
+  if (!ART[e.type].classic && e.plan && e.plan.hide) { if (e.state === 'wind') return 'submerge'; if (e.state === 'atk') return 'emerge'; }   // new art: sinks in, comes up under the player
   return want;
 }
 function drawShadow(x, y, w) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y, w, w * .28, 0, 0, TAU); g.fill(); }
@@ -597,7 +612,7 @@ function drawEnemy(e, sx, sy) {
   const clip = enemyClip(e), has = Sprites.count(e.type, clip) > 0; drawShadow(sx, sy, hwOf(e) + 4);
   const k = e.state === 'wind' ? e.t / e.windT : 0;
   let drew = false;
-  if (has) { const n = Sprites.count(e.type, clip), fi = e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / .35 * n)) : Sprites.frameAt(e.type, clip, e.animT);
+  if (has) { const n = Sprites.count(e.type, clip), fi = e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
     drew = Sprites.draw(g, e.type, clip, fi, sx, sy - e.z, { flip: e.facing < 0, scale: e.shrink, flash: e.flash > 0 ? .8 : 0, alpha: e.state === 'dead' ? clamp(1.3 - e.t, 0, 1) : 1 }); }
   if (!drew) {
     const col = { wind: '#F0B050', atk: '#E8546A', hurt: '#fff', air: '#fff', down: '#88a', dead: '#666', roar: '#F0B050', phase: '#F0B050' }[e.state] || '#9fc4d8';

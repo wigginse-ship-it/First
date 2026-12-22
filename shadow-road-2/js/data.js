@@ -84,20 +84,33 @@ const waveAt = (zone, i) => 520 + i * ((zone.len - 1300) / Math.max(1, zone.wave
 // move: ground | hop | fly. plans: what it does when it attacks. wind = wind-up (s), cd = rest between attacks (s).
 // hw/hh = half-width and height of its body in world units (hitboxes only: its look comes from its sprites).
 const EDEF = {
-  bandit:   { name: 'Briar Bandit',   move: 'ground', hp: 40,  spd: 76, hw: 12, hh: 62, dmg: 9,  plans: ['swing', 'pounce'], wind: .45, cd: [1.0, 1.9], reach: 42, weight: 1,    shards: [4, 7] },
-  archer:   { name: 'Thorn Archer',   move: 'ground', hp: 30,  spd: 62, hw: 12, hh: 62, dmg: 9,  plans: ['shoot'],           wind: .7,  cd: [1.5, 2.5], ranged: 1, weight: 1, shards: [4, 7] },
-  boar:     { name: 'Thornboar',      move: 'ground', hp: 46,  spd: 70, hw: 20, hh: 26, dmg: 10, plans: ['charge', 'bite'],  wind: .6,  cd: [1.4, 2.4], reach: 34, weight: 1,    shards: [4, 7] },
-  slime:    { name: 'Jellybloom',     move: 'hop',    hp: 34,  spd: 60, hw: 14, hh: 22, dmg: 8,  plans: ['pounce'],          wind: .45, cd: [1.2, 2.2], reach: 70, weight: 1.15, shards: [3, 6] },
-  sentinel: { name: 'Moss Sentinel',  move: 'ground', hp: 60,  spd: 54, hw: 14, hh: 60, dmg: 11, plans: ['swing'],           wind: .5,  cd: [1.1, 2.0], reach: 46, weight: .9,   shards: [5, 8] },
+  bandit:   { name: 'Briar Bandit',   move: 'ground', hp: 40,  spd: 76, hw: 16, hh: 72, dmg: 9,  plans: ['swing', 'pounce'], wind: .45, cd: [1.0, 1.9], reach: 42, weight: 1,    shards: [4, 7] },
+  archer:   { name: 'Thorn Archer',   move: 'ground', hp: 30,  spd: 62, hw: 14, hh: 78, dmg: 9,  plans: ['shoot'],           wind: .7,  cd: [1.5, 2.5], ranged: 1, weight: 1, shards: [4, 7] },
+  boar:     { name: 'Thornboar',      move: 'ground', hp: 46,  spd: 70, hw: 24, hh: 38, dmg: 10, plans: ['charge', 'bite'],  wind: .6,  cd: [1.4, 2.4], reach: 34, weight: 1,    shards: [4, 7] },
+  slime:    { name: 'Jellybloom',     move: 'hop',    hp: 34,  spd: 60, hw: 15, hh: 30, dmg: 8,  plans: ['pounce'],          wind: .45, cd: [1.2, 2.2], reach: 70, weight: 1.15, shards: [3, 6] },
+  sentinel: { name: 'Moss Sentinel',  move: 'ground', hp: 60,  spd: 54, hw: 20, hh: 90, dmg: 11, plans: ['swing'],           wind: .5,  cd: [1.1, 2.0], reach: 46, weight: .9,   shards: [5, 8] },
   lantern:  { name: 'Lantern Drone',  move: 'fly',    hp: 24,  spd: 70, hw: 14, hh: 18, dmg: 8,  plans: ['shoot'],           wind: .65, cd: [1.5, 2.5], ranged: 1, hover: 50, weight: 1.2, shards: [4, 7] },
   wisp:     { name: 'Pollen Pixie',   move: 'fly',    hp: 24,  spd: 64, hw: 12, hh: 22, dmg: 8,  plans: ['shoot'],           wind: .7,  cd: [1.6, 2.6], ranged: 1, hover: 46, weight: 1.2, shards: [4, 7] },
-  golem:    { name: 'Mossling Golem', move: 'ground', hp: 130, spd: 36, hw: 24, hh: 58, dmg: 17, plans: ['swing', 'slam'],   wind: .75, cd: [1.6, 2.6], reach: 50, weight: .55, poise: 3, shards: [10, 14], sigil: .45 },
-  mossback: { name: 'Old Mossback',   title: 'THE WALKING GROVE', boss: 1, move: 'ground', hp: 680, spd: 46, hw: 60, hh: 96, dmg: 16, reach: 84, wind: .7, cd: [.9, 1.7],
+  golem:    { name: 'Mossling Golem', move: 'ground', hp: 130, spd: 36, hw: 30, hh: 76, dmg: 17, plans: ['swing', 'slam'],   wind: .75, cd: [1.6, 2.6], reach: 50, weight: .55, poise: 3, shards: [10, 14], sigil: .45 },
+  mossback: { name: 'Old Mossback',   title: 'THE WALKING GROVE', boss: 1, stand: 120, move: 'ground', hp: 680, spd: 46, hw: 85, hh: 140, dmg: 16, reach: 60, wind: .7, cd: [.9, 1.7],
               ease: { wind: 1.15, hurt: .8 }, weight: .3, poise: 9,
               p1: ['bite', 'sweep', 'roll'], p2: ['bite', 'sweep', 'roll', 'erupt'], p3: ['bite', 'sweep', 'roll', 'erupt', 'submerge'] },
 };
 
 // what each attack plan does: wind-up multiplier, how long the blow is live, its motion, and its reach/damage
+// Attack timing from the new art (frames are zero-based; the clip plays at 12 fps over the attack). hit: the frames the blow is live;
+// rel: the frame a projectile leaves / a shockwave lands. Only foes on the new art use this: the classic art keeps the old fixed timings.
+const CONTACT = {
+  bandit:   { swing: { hit: [1, 2] }, pounce: { hit: [2, 3] } },
+  archer:   { shoot: { rel: 2 } },
+  boar:     { charge: { hit: [1, 4] }, bite: { hit: [1, 2] } },
+  slime:    { pounce: { hit: [2, 3] } },
+  sentinel: { swing: { hit: [1, 2] } },
+  lantern:  { shoot: { rel: 2 } },
+  wisp:     { shoot: { rel: 3 } },
+  golem:    { swing: { hit: [2, 3] }, slam: { rel: 4 } },
+  mossback: { bite: { hit: [1, 2] }, sweep: { hit: [3, 4] }, roll: { hit: [2, 5] }, erupt: { rel: 1 }, submerge: { rel: 0 } },
+};
 const PLANS = {
   swing:    { wind: 1,   live: .18, lunge: 60,  reachMul: 1,   dmgMul: 1 },
   bite:     { wind: .9,  live: .16, lunge: 90,  reachMul: 1,   dmgMul: 1 },
