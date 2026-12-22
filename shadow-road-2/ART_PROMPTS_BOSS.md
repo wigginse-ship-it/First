@@ -11,7 +11,7 @@ Everything is drawn from the approved design, so **attach your two approved Moss
 sac-inflated one) as image 1 on every request**, and, after the first sheet is approved, attach it as image 2 with the line
 *"Image 2 is the approved first sheet of this creature: same design, same colours, same size."*
 
-## 0. The exact asset list: 12 character sheets and 12 effect sheets
+## 0. The exact asset list: 12 core character sheets (section 8 adds 6 more for the Monster Hunter-style states and wounds) and the effect sheets
 
 Every character sheet is **4 columns wide, cells 640 x 512 px**, read left to right then top to bottom; two rows (8 cells) each, so each is 2560 x 1024.
 I cut the clips by frame count. Total **80 frames**.
@@ -249,3 +249,109 @@ frames to look right, keep its position and tell me the new count.
 - **Gale** (new): wind-up (`inflate` 4 frames, with the sac glow growing and the telegraph on the ground), then `blow` shoves Corwin back and deals a little damage in a long wave in front of him. Corwin can jump or dodge through it.
 - **Seed Volley** (new): `spit` fires three seeds on frames 2 to 4; each is a travelling projectile with its own burst.
 - From phase 2 he mixes Gale and Seed Volley into his sequences; in phase 3 he chains Seed Volley into Gale.
+
+---
+
+## 8. Monster Hunter fight design: more states, wounds and breaks
+
+Boss fights in SR2 should be **involved, multi-system encounters that feel like a level of their own, like Monster Hunter**: long, readable, learn-the-patterns fights where you
+attack the *parts* of the monster, wear it down, and see it change. That needs more than a bigger attack list. What I will build, and the art each part needs:
+
+| Idea | How it plays | Art it needs |
+|---|---|---|
+| **Breakable parts** | hits are counted per part (**head/horns, shell, tree canopy, air sac, tail**). Break a part and he loses an attack or takes extra damage there, and drops a reward | `BROKEN_HORN`, `BROKEN_SHELL`, `BROKEN_TREE`, `SAC_BURST` (MB17, MB18): damaged versions of his idle, which I overlay or swap in |
+| **Stagger** | enough hits to one area, or a hit on a charging boss, makes him flinch/stumble and leaves a big opening | `STAGGER`, `TRIP` (MB13, MB14) |
+| **Tired** | after long attack chains or heavy missed attacks he pants and slows for a few seconds, a safe window | `TIRED` (MB13) |
+| **Enraged** | below about 35% health, or after a part break, he gets faster, chains attacks and glows | `ENRAGE` loop (MB14), phase auras (E10), steam/embers (E13) |
+| **Visible wear** | a limp, a bleeding wound, a drooping tree, as the fight goes on | the damaged states above, plus `limp` walk (MB19 optional) |
+| **Positioning** | he turns slowly, so you can get behind him; he moves around the arena, and claims the arena (Gale blows leaves and spores across it, roots leave hazards) | `TURN` (MB15), ground hazards (E14, E15) |
+| **Combos and long attacks** | chained attacks with obvious tells: stomp, stomp, stomp; charge, turn, tail spin; Gale into Seed Volley | `STOMP`, `CHARGE`, `TAILSPIN` (MB15, MB16) |
+| **Arena as a level** | the Grove arena has water, roots and stones; some attacks use them (a wave from a submerge, roots lingering) | E14, E15 below, plus the Grove's own decals already supplied |
+
+Each fight should run about **4 to 6 minutes**: a long opening pattern, parts to break, a mid-fight transformation, an enraged finale, and a slow-motion kill.
+
+### New character sheets
+Same lock block as section 2 with **4 columns x 2 rows**, cells **640 x 512 px**. Each of these shows the creature in an everyday pose changed only by the damage or state described. 
+
+### MB13. Monster-hunter states: tired, stagger, enraged (8 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
+This sheet holds 8 frames, in order:
+TIRED (4 frames, cells 1 to 4): exhausted after a long fight or a missed big attack: panting heavily, head hanging low, tongue and drool, the air sac slack and wrinkled, the legs trembling and the shell sagging; a loop that ends one step before the first frame.
+STAGGER (4 frames, cells 5 to 8): a huge stagger from a big hit: the whole body rocks back, one front leg lifts, the head flung up with the mouth open, then he catches himself and sways; no ground contact slide.
+```
+
+
+### MB14. Enraged and trip (8 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
+This sheet holds 8 frames, in order:
+ENRAGE (4 frames, cells 1 to 4): the enraged idle, a looping heavy stance: head low, nostrils flaring, steam rising from the hide (do not draw steam, show only the posture), the sac pulsing hard, tree thrashing, claws gouging the ground; loop.
+TRIP (4 frames, cells 5 to 8): he stumbles and crashes onto his chest after a big swing missed or a trap: front legs fold, the chin hits the ground, the shell tips forward, the tree shakes; last frame is the lying pose, the head low and exposed.
+```
+
+
+### MB15. Turning and long combo (8 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
+This sheet holds 8 frames, in order:
+TURN (4 frames, cells 1 to 4): turning around in place to face LEFT (the reverse of right-facing), a slow heavy pivot: head swings round first, then the shell and tail; the last frame is facing the opposite direction, ready to use mirrored later, so draw this one clip facing LEFT at the end.
+STOMP (4 frames, cells 5 to 8): a heavy stomp: one front leg lifts high with a roar, then slams down; used three times in a row as a combo.
+```
+
+
+### MB16. Charge and tail spin (10 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
+This sheet holds 10 frames, in order:
+CHARGE (6 frames, cells 1 to 6): a lowered-head thundering run forward: head down, the horns forward, legs in a heavy gallop, the shell bouncing, the tree swaying wildly; loops.
+TAILSPIN (4 frames, cells 7 to 10): the tail spin: planted on the front legs, he whips his spined tail in a full circle behind and around him; frames show the tail at 4 positions of the arc.
+```
+
+
+### MB17. Wounds and breaks (the same creature, damaged) (4 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
+This sheet holds 4 frames, in order:
+BROKEN_HORN (2 frames, cells 1 to 2): the same standing idle pose twice, but the horn nearest the camera is snapped to a stump with a pale splintered end; frame 2 breathes slightly.
+BROKEN_TREE (2 frames, cells 3 to 4): the same standing idle pose twice, but the maple canopy is half stripped and burnt, bare branches and scattered blackened leaves, the trunk splintered at one side; frame 2 sways.
+Cells 5 to 8 stay empty background.
+```
+
+
+### MB18. More wounds (4 frames)
+Attach: the approved design (image 1). Lock block with **4 columns x 2 rows**, cells **640 x 512 px**.
+
+```
+THE CREATURE: Old Mossback: THE WALKING GROVE. A colossal ancient snapping-turtle-dragon the size of a house. Mossy, flower-dappled, scale-plated shell with a whole bonsai-like maple tree growing from its back (autumn red and orange canopy, a bare forked branch on the right), a small rune stone, wisteria and white blossoms, hanging moss. Tan wrinkled reptile hide, heavy clawed legs, a spined tail, a raptor-like horned head with a hooked golden beak and amber eye, and a big yellow, red-veined AIR SAC on its throat that swells when it breathes in. Use image 1 (the approved design) for every detail.
+This sheet holds 4 frames, in order:
+BROKEN_SHELL (2 frames, cells 1 to 2): the same standing idle pose twice, but the shell has a large cracked, shattered gap with pale flesh and glowing amber roots showing underneath, plates missing; frame 2 breathes.
+SAC_BURST (2 frames, cells 3 to 4): the same standing idle pose twice, but the throat air sac is torn and deflated, with yellow fluid and torn veins, sagging under the chin; frame 2 sags a little more.
+Cells 5 to 8 stay empty background.
+```
+
+
+### Extra effects (continue section 4's table and prompt)
+
+| ID | File | What | Frames / cell | Game use |
+|---|---|---|---|---|
+| E13 | `boss_steam.png` | **Enrage steam and embers**: hot steam puffs and glowing orange embers rising, looping | 6 frames, 256 x 256 | drawn over the hide while enraged or tired |
+| E14 | `boss_water_wave.png` | **Wave**: a rolling ripple/wave sweeping along shallow water to the right, with foam | 6 frames, 512 x 192 | the Grove's submerge/emerge and slam shockwaves |
+| E15 | `boss_root_hazard.png` | **Lingering roots**: gnarled roots left standing after an eruption, swaying and slowly withering, in 3 stages (fresh, wilting, gone) | 3 frames, 256 x 256 | damaging ground hazard that fades |
+| E16 | `boss_break.png` | **Part break burst**: shards of horn, shell, bark or leaves bursting off with a bright flash | 5 frames, 384 x 384 | when a part breaks |
+| E17 | `boss_part_icons.png` | **Part icons**: 5 small round emblems (horn, shell, tree, sac, tail), each in an intact and a broken version | 5 columns x 2 rows, 96 x 96 | the boss's part-health display |
+| E18 | `boss_hit_sparks.png` | **Weak-spot flash**: a bright amber ring flash for hits on a vulnerable part | 4 frames, 192 x 192 | feedback that a hit was on a weak spot |
+
+Optional: `limp` walk (8 frames, same sheet format), the walk with one front leg dragging, for when he is badly wounded (MB19).
+
+Updated totals: **18 character sheets (about 104 frames) and 18 effect sheets.**
