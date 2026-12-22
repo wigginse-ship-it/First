@@ -473,7 +473,7 @@ function updateEntrance(e, dt) {
         e.introUp = true; e.hidden = false; e.emT = 0; sfx('boom'); shake = Math.max(shake, 11); flashT = Math.max(flashT, .05); flashCol = '210,240,250';
         BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: 1.6 }); dustAt(e.x, e.y, 14, 1.6); BossFX.shed(e.x, e.y, e.hh, 12, 130);
         for (let i = 0; i < 30; i++) { const a = rand(0, TAU), v = rand(60, 220); parts.push({ x: e.x + Math.cos(a) * 30, y: e.y + Math.sin(a) * 10, z: rand(4, 30), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .4, vz: rand(180, 380), life: .9, max: .9, col: pick(['#CFE8EE', '#9CC8D6', '#FFFFFF']), size: rand(2, 4) }); }
-        for (const o of OFFER) offerFly.push({ kind: o.kind, col: o.col, x: e.x + o.dx, y: e.y + rand(-14, 14), z: -o.dy, vx: o.dx * rand(2.2, 3.6) + rand(-40, 40), vy: rand(-30, 30), vz: rand(220, 420), rot: rand(0, TAU), vr: rand(-12, 12), t: 0, bounced: false });
+        for (const o of OFFER) offerFly.push({ kind: o.kind, col: o.col, x: e.x + o.dx * ART.mossback.scale / .56, y: e.y + rand(-14, 14), z: -o.dy * ART.mossback.scale / .56, vx: o.dx * rand(2.2, 3.6) + rand(-40, 40), vy: rand(-30, 30), vz: rand(220, 420), rot: rand(0, TAU), vr: rand(-12, 12), t: 0, bounced: false });
       }
     } else {
       e.hidden = false; e.emT += dt;
@@ -502,7 +502,7 @@ function updateEntrance(e, dt) {
 }
 function spawnEnemy(type, side, isBoss) {
   const def = EDEF[type];
-  const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VWZ - 150 : camX + (side > 0 ? VWZ + 30 : -30), y: isBoss ? 318 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
+  const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VWZ - 150 : camX + (side > 0 ? VWZ + 30 : -30), y: isBoss ? 296 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
     hp: def.hp, max: def.hp, hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false, sqx: 1, sqy: 1, jit: 0, rotA: 0, spin: 0, walls: 0, jug: 0, bounces: 0 };
   if (!isBoss) startEntrance(e, side);
   if (isBoss) {   // his entrance: the crown of his tree ploughs across the water, then he surges up, then he roars and the name comes up
@@ -945,13 +945,13 @@ function drawEnemy(e, sx, sy) {
     g.strokeStyle = `rgba(214,240,246,${e.locked ? .85 : .45})`; g.lineWidth = 2; for (let i = 0; i < 2; i++) { const r = (e.locked ? 40 + (e.huntT * 90 + i * 30) % 60 : 50 + i * 16 + Math.sin(k * 6 + i) * 4); g.beginPath(); g.ellipse(sx, sy, r, r / 2.6, 0, 0, TAU); g.stroke(); }
     if (e.locked) { const R = e.plan.burstAtPlayer, u = clamp(1 - (e.huntDur - e.huntT) / .6, 0, 1); g.strokeStyle = `rgba(255,120,90,${.35 + .5 * u})`; g.lineWidth = 3; g.beginPath(); g.ellipse(sx, sy, R, R / 2.2, 0, 0, TAU); g.stroke(); g.fillStyle = `rgba(255,90,70,${.08 + .12 * u})`; g.fill(); }
     g.beginPath(); g.rect(sx - 300, sy - 700, 600, 696); g.clip();
-    g.translate(sx, sy + (intro ? 112 : hh * 1.12) + (intro ? 0 : Math.sin(k * 7) * 2)); g.rotate(wob); g.translate(-sx, -sy);
+    g.translate(sx, sy + (intro ? 112 * ART.mossback.scale / .56 : hh * 1.12) + (intro ? 0 : Math.sin(k * 7) * 2)); g.rotate(wob); g.translate(-sx, -sy);
     Sprites.draw(g, e.type, 'idle', intro ? 0 : fi, sx, sy, { flip: e.facing < 0, scale: e.shrink });
     g.restore();
     if (intro && !e.introUp) for (let i = 0; i < OFFER.length; i++) {   // the offerings hang from the branches on strings, swinging a little (and rattling when he stirs)
-      const o = OFFER[i], sw = Math.sin(k * 1.7 + i * 1.3) * (.05 + .22 * trem) + Math.sin(k * 40 + i) * .1 * trem, ax = sx + o.dx + Math.sin(k * 55) * 1.5 * trem, ay = sy + o.dy - o.len;
-      g.strokeStyle = 'rgba(70,50,30,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + Math.sin(sw) * o.len, ay + Math.cos(sw) * o.len); g.stroke();
-      drawOffering(o.kind, o.col, ax + Math.sin(sw) * (o.len + 4), ay + Math.cos(sw) * (o.len + 4) + 2, -sw, 1.15);
+      const IS = ART.mossback.scale / .56, o = OFFER[i], sw = Math.sin(k * 1.7 + i * 1.3) * (.05 + .22 * trem) + Math.sin(k * 40 + i) * .1 * trem, ax = sx + o.dx * IS + Math.sin(k * 55) * 1.5 * trem, ay = sy + (o.dy - o.len) * IS;
+      g.strokeStyle = 'rgba(70,50,30,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + Math.sin(sw) * o.len * IS, ay + Math.cos(sw) * o.len * IS); g.stroke();
+      drawOffering(o.kind, o.col, ax + Math.sin(sw) * (o.len + 4) * IS, ay + Math.cos(sw) * (o.len + 4) * IS + 2, -sw, 1.15);
     }
     return;
   }

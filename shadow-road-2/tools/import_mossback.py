@@ -27,8 +27,7 @@ total = 0
 for f in files:
     im = Image.open(os.path.join(src, 'alpha', f)).convert('RGBA')
     name = f.replace('.png', '.webp')
-    if f.startswith('mossback_'): im = crisp(im)   # (the effect sheets stay soft)
-    im.save(os.path.join(out, name), 'WEBP', quality=90 if f.startswith('mossback_') else 84, method=5, alpha_quality=95)
+    im.save(os.path.join(out, name), 'WEBP', quality=84, method=5, alpha_quality=92)   # (a sharpened version, crisp(), was tried and looked worse: left unused)
     sheets[f] = {'image': name, 'w': im.width, 'h': im.height}
     total += os.path.getsize(os.path.join(out, name))
 meta = {'pivot': J['pivot'], 'fps': J['bossFps'], 'sheets': sheets,
