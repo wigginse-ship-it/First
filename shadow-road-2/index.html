@@ -58,9 +58,37 @@
   #controls [data-b] { position:absolute; width:62px; height:62px; border-radius:50%; border:2px solid rgba(216,170,85,.6); background:rgba(20,14,28,.5); color:var(--gold); font:700 11px var(--label); pointer-events:auto; touch-action:none; }
   [data-b=light] { right:96px; bottom:34px; } [data-b=heavy] { right:22px; bottom:70px; } [data-b=jump] { right:96px; bottom:108px; } [data-b=dodge] { right:170px; bottom:64px; } [data-b=swap] { right:22px; bottom:150px; width:50px; height:50px; }
   .big.reset { margin-left:.6em; opacity:.8; }
+
+  /* title screen: the Vale itself, drifting behind the logo (drawn in game.js renderTitle) */
+  body.titling #hud, body.titling #controls { display:none; }
+  #title.ov { background:radial-gradient(ellipse at 50% 42%, rgba(10,8,18,0) 38%, rgba(8,6,14,.55) 100%), linear-gradient(rgba(8,6,14,.55), rgba(8,6,14,0) 34%, rgba(8,6,14,0) 62%, rgba(8,6,14,.78)); display:flex; flex-direction:column; justify-content:space-between; align-items:center; padding:5vh 4vw 5vh; animation:tfade 1.4s ease-out both; }
+  @keyframes tfade { from { opacity:0; } to { opacity:1; } }
+  .tlogo { margin-top:2vh; display:grid; justify-items:center; gap:.35em; animation:trise 1.6s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes trise { from { opacity:0; transform:translateY(-14px) scale(.98); letter-spacing:.12em; } to { opacity:1; transform:none; } }
+  .eyebrow { font:700 clamp(10px,1.5vw,15px) var(--label); letter-spacing:.5em; color:#E9D7A4; text-shadow:0 2px 6px rgba(0,0,0,.8); padding-left:.5em; }
+  h1.logo { margin:0; display:flex; align-items:baseline; gap:.28em; font:700 clamp(40px,10.5vw,112px)/1 var(--title); letter-spacing:.03em; text-transform:none;
+    background:linear-gradient(180deg,#FFF6D2 0%,#F4D989 32%,#C99A3F 58%,#7A5518 80%,#E8C46A 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 3px 0 rgba(30,16,4,.85)) drop-shadow(0 0 22px rgba(240,190,90,.45)) drop-shadow(0 10px 28px rgba(0,0,0,.7)); position:relative; }
+  h1.logo .w1, h1.logo .w2 { position:relative; }
+  h1.logo::after { content:""; position:absolute; inset:-6% -4%; background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.65) 50%,transparent 60%); mix-blend-mode:overlay; background-size:300% 100%; animation:shine 5.5s 1.8s ease-in-out infinite; pointer-events:none; -webkit-mask:linear-gradient(#000,#000); }
+  @keyframes shine { 0% { background-position:150% 0; } 55%,100% { background-position:-50% 0; } }
+  h1.logo .two { font-size:.62em; margin-left:.05em; align-self:flex-start; margin-top:.1em; background:linear-gradient(180deg,#FFF2C6,#D9585A 70%,#7A1F2A); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 0 14px rgba(230,80,90,.55)); }
+  .rule { display:flex; align-items:center; gap:.7em; width:min(520px,70vw); color:#D9B25C; }
+  .rule i { flex:1; height:1.5px; background:linear-gradient(90deg,transparent,#D9B25C 60%,#D9B25C); } .rule i:last-child { transform:scaleX(-1); }
+  .rule b { font-size:12px; text-shadow:0 0 10px rgba(240,190,90,.8); }
+  .tsub { font:700 clamp(10px,1.7vw,16px) var(--label); letter-spacing:.34em; color:#F0DDA8; text-shadow:0 2px 8px rgba(0,0,0,.85); padding-left:.34em; }
+  .tmenu { display:grid; justify-items:center; gap:10px; animation:trise 1.6s .5s cubic-bezier(.2,.7,.2,1) both; }
+  button.big.start { font-size:clamp(15px,2.2vw,22px); padding:.7em 3.2em; letter-spacing:.32em; border:1.5px solid #FFE9A6; box-shadow:0 0 0 3px rgba(20,12,4,.55), 0 0 26px rgba(240,190,90,.5), inset 0 1px 0 rgba(255,255,255,.55); animation:pulse 2.6s ease-in-out infinite; }
+  button.big.start:hover:not(:disabled) { filter:brightness(1.12); transform:translateY(-1px); }
+  @keyframes pulse { 50% { box-shadow:0 0 0 3px rgba(20,12,4,.55), 0 0 44px rgba(255,214,120,.8), inset 0 1px 0 rgba(255,255,255,.55); } }
+  .press { font:700 11px var(--label); letter-spacing:.3em; color:#E9D7A4; opacity:.85; text-shadow:0 2px 6px rgba(0,0,0,.8); }
+  .tkeys { color:#E9D7A4; font:700 11px var(--label); letter-spacing:.3em; text-align:center; }
+  .tkeys summary { cursor:pointer; padding:4px 10px; opacity:.8; list-style:none; } .tkeys summary:hover { opacity:1; }
+  .tkeys .keys { display:block; margin-top:8px; padding:12px 18px; background:rgba(14,10,22,.82); border:1px solid rgba(216,170,85,.45); border-radius:8px; letter-spacing:.02em; font:13px/1.9 var(--ui); text-align:left; }
+  #title #artStatus { font-size:10px; opacity:.55; margin:2px 0 0; max-width:60vw; }
 </style>
 </head>
-<body>
+<body class="titling">
 <canvas id="cv"></canvas>
 <div id="hud">
   <div class="l"><div class="who">CORWIN</div><div class="bar"><i id="hp"></i></div><div class="wname">FISTS</div></div>
@@ -72,16 +100,27 @@
 </div>
 <div id="controls"><div id="joy"><div id="knob"></div></div><button data-b="light">ATK</button><button data-b="heavy">HVY</button><button data-b="jump">JUMP</button><button data-b="dodge">DODGE</button><button data-b="swap">SWAP</button></div>
 
-<div class="ov" id="title"><div class="card">
-  <h1>Shadow Road 2</h1><div class="sub">BLOOMWILD VALE &middot; THE FIRST SHADOW</div>
-  <div class="keys">
-    <kbd>&larr;&uarr;&darr;&rarr;</kbd> / <kbd>WASD</kbd> move &nbsp; double-tap or <kbd>Shift</kbd> run<br>
-    <kbd>J</kbd> Attack &nbsp; <kbd>K</kbd> Heavy &nbsp; <kbd>Space</kbd> Jump &nbsp; <kbd>L</kbd> Dodge<br>
-    <kbd>Q</kbd>/<kbd>Tab</kbd> swap weapon (foes drop them) &nbsp; hold <kbd>J</kbd> launcher &nbsp; hold <kbd>K</kbd> in the air: dive &nbsp; <kbd>L</kbd> then <kbd>K</kbd> overhead smash &nbsp; <kbd>L</kbd> then <kbd>J</kbd> low lunge &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>P</kbd> pause &nbsp; <kbd>F1</kbd> hitboxes &nbsp; <kbd>F2</kbd> animation preview
+<div class="ov" id="title">
+  <div class="tlogo">
+    <div class="eyebrow">A SHADOW ROAD TALE</div>
+    <h1 class="logo"><span class="w1">Shadow</span> <span class="w2">Road</span><span class="two">II</span></h1>
+    <div class="rule"><i></i><b>&#9670;</b><i></i></div>
+    <div class="tsub">BLOOMWILD VALE &middot; THE FIRST SHADOW</div>
   </div>
-  <div id="artStatus">loading art&hellip;</div>
-  <button class="big" id="startBtn" disabled>BEGIN</button><a class="lnk" href="keyframes.html">art checklist</a>
-</div></div>
+  <div class="tmenu">
+    <button class="big start" id="startBtn" disabled>BEGIN</button>
+    <div class="press">PRESS <kbd>ENTER</kbd></div>
+    <details class="tkeys"><summary>CONTROLS</summary>
+      <div class="keys">
+        <kbd>&larr;&uarr;&darr;&rarr;</kbd> / <kbd>WASD</kbd> move &nbsp; double-tap or <kbd>Shift</kbd> run<br>
+        <kbd>J</kbd> Attack &nbsp; <kbd>K</kbd> Heavy &nbsp; <kbd>Space</kbd> Jump &nbsp; <kbd>L</kbd> Dodge<br>
+        <kbd>Q</kbd>/<kbd>Tab</kbd> swap weapon (foes drop them) &nbsp; hold <kbd>J</kbd> launcher &nbsp; hold <kbd>K</kbd> in the air: dive<br>
+        <kbd>L</kbd> then <kbd>K</kbd> heavy out of a dodge &nbsp; <kbd>L</kbd> then <kbd>J</kbd> counter &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>P</kbd> pause
+      </div>
+    </details>
+    <div id="artStatus">loading art&hellip;</div>
+  </div>
+</div>
 <div class="ov" id="over" hidden><div class="card"><h2>The road goes on without you</h2><button class="big" id="retryBtn">TRY AGAIN</button> <button class="big reset" type="button" data-reset>RESET GAME</button></div></div>
 <div class="ov" id="win" hidden><div class="card"><h2>Old Mossback is down</h2><div class="sub">THE FIRST SHADOW IS LIFTED</div><div id="winTxt" style="margin-bottom:14px"></div><button class="big" id="againBtn">WALK IT AGAIN</button> <button class="big reset" type="button" data-reset>RESET GAME</button></div></div>
 <div class="ov" id="pause" hidden><div class="card"><h2>Paused</h2><button class="big" id="resumeBtn">RESUME</button> <button class="big reset" type="button" data-reset>RESET GAME</button></div></div>

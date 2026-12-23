@@ -131,6 +131,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'F1') { debug = !debug; e.preventDefault(); return; }
   if (e.code === 'KeyM') { muted = !muted; return; }
+  if (mode === 'title' && (e.code === 'Enter' || e.code === 'NumpadEnter') && !$('#startBtn').disabled) { startGame(); e.preventDefault(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); return; }
   if (KEYMAP[e.code]) { setBtn(KEYMAP[e.code], true); e.preventDefault(); return; }
   if (/^(Arrow|Key[WASD])/.test(e.code)) {
@@ -961,7 +962,7 @@ const nextZoneBusy = () => fadeDir !== 0 || nextZone >= 0;
 function resetRun() { buf = null; P = newPlayer(); comboN = 0; runShards = 0; }
 function startGame() {
   Inv.owned = { fists: true }; Inv.weapon = 'fists'; $('.wname').textContent = 'FISTS';
-  $('#title').hidden = true; $('#over').hidden = true; $('#win').hidden = true; mode = 'play'; resetRun();
+  $('#title').hidden = true; document.body.classList.remove('titling'); $('#over').hidden = true; $('#win').hidden = true; mode = 'play'; resetRun();
   const zi = Math.min(2, Math.max(0, +(/[?&]zone=(\d)/.exec(location.search) || [0, 0])[1]));
   enterZone(zi); if (zi === 0) banner(LEVEL1.name, LEVEL1.sub, 2.6);
   persist();
@@ -1098,6 +1099,7 @@ function playerClip() {
     default:
       if (P.z > 0 || P.vz > 0) return ['jump', clamp(2 + Math.floor((JUMP - P.vz) / (2 * JUMP) * 5), 2, 6)];       // rise, apex, fall
       if (P.landT > 0) return ['jump', 7];
+      if (P.w === 'rapier' && P.running && (input.mx || input.my) && Sprites.has('corwin')) return ['f_rrun', Sprites.frameAt('corwin', 'f_rrun', P.animT)];   // the rapier-in-hand run (from the reactions pack)
       { const sfx = P.armed ? '' : '_sheathed';     // same animT either way, so the stride carries on when he draws or sheathes
         if (P.running && (input.mx || input.my)) return ['run' + sfx, Sprites.frameAt('corwin', 'run' + sfx, P.animT)];
         if (input.mx || input.my) return ['walk' + sfx, Sprites.frameAt('corwin', 'walk' + sfx, P.animT)];
@@ -1187,7 +1189,11 @@ function drawEnemy(e, sx, sy) {
 function render() {
   g.setTransform(K, 0, 0, K, 0, 0); g.clearRect(0, 0, VW, VH); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   if (dev.on) { devDraw(); return; }
-  if (!P) { Env.drawBack(g, 0, 'bloom'); return; }
+  if (!P) {   // the title screen: the Vale drifting slowly behind the logo, motes in the air
+    const tx = 40 + 70 * (1 + Math.sin(clock * .07)); Env.drawBack(g, tx, 'bloom');
+    { const dtA = Math.min(.05, Math.max(0, clock - lastClock)); lastClock = clock; try { Env.drawAir(g, clock, tx, dtA); } catch (err) {} }
+    return;
+  }
   g.save(); if (shake > 0) g.translate(shakeDir * rand(0, shake) * .38 + rand(-shake, shake) * .2, rand(-shake, shake) * .25);   // the shake leans the way the blow went
   if (zoomP > 0) { g.translate(VW / 2, VH); g.scale(1 + zoomP, 1 + zoomP); g.translate(-VW / 2, -VH); }   // a quick punch-in on a big hit
   Env.drawBack(g, camX);   // sky, far, mid, floor: each magnified and scrolled on its own
