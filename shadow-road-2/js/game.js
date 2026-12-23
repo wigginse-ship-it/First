@@ -1261,8 +1261,8 @@ function drawShadow(x, y, w, h = 0) {
   g.save(); g.translate(x, y); g.scale(1, .28); const c = g.createRadialGradient(0, 0, 0, 0, 0, w * .85); c.addColorStop(0, `rgba(4,3,10,${Math.min(.75, a * 1.5)})`); c.addColorStop(1, 'rgba(4,3,10,0)'); g.fillStyle = c; g.beginPath(); g.arc(0, 0, w * .85, 0, TAU); g.fill(); g.restore();   // the dark core right under him
 }
 function drawDashFx() {
-  for (const d of dashGhosts) { const k = d.t / d.max; Sprites.draw(g, 'corwin', d.clip, d.fi, d.x, d.y - d.z, { flip: d.facing < 0, scale: d.scale, flash: d.pale ? .55 : .85, flashCol: d.pale ? '190,205,255' : '48,30,92', alpha: d.a * k, noLight: 1 }); }
-  for (const s of dashStreaks) { const k = s.t / s.max, x0 = s.x - s.dir * (1 - k) * 18; g.save(); g.globalAlpha = .55 * k; g.strokeStyle = '#E8E4FF'; g.lineWidth = 1.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, s.y - s.z); g.lineTo(x0 - s.dir * s.len * (.5 + .5 * k), s.y - s.z); g.stroke(); g.restore(); }
+  for (const d of dashGhosts) { const k = d.t / d.max; Sprites.draw(g, 'corwin', d.clip, d.fi, d.x, d.y - d.z, { flip: d.facing < 0, scale: d.scale, flash: d.pale ? .55 : .85, flashCol: d.pale ? '120,124,140' : '8,6,12', alpha: d.a * k, noLight: 1 }); }
+  for (const s of dashStreaks) { const k = s.t / s.max, x0 = s.x - s.dir * (1 - k) * 18; g.save(); g.globalAlpha = .55 * k; g.strokeStyle = '#2A2630'; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, s.y - s.z); g.lineTo(x0 - s.dir * s.len * (.5 + .5 * k), s.y - s.z); g.stroke(); g.restore(); }
 }
 function drawPlayer(sx, sy) {
   if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
