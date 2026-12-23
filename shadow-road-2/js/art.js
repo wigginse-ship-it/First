@@ -15,6 +15,8 @@
 // the walk sheets' frame order: as drawn, frame 7 has his arm further forward than frame 0, so the arm swung forward, back a little, then forward again (a stutter).
 // Playing 0, 7, 1... gives one smooth swing; the legs' step sizes stay the same.
 const WALK_ORDER = [0, 7, 1, 2, 3, 4, 5, 6];
+// Whirlwind Kick (UL4): cells 5-12 were drawn out of turn (turning away, then back and forth); this is the order that turns the body through one smooth spin
+const FIST_ORDER = { UL4: [0, 1, 2, 3, 5, 8, 4, 6, 9, 7, 10, 11, 12, 13, 14, 15] };
 const ART = {
   // Corwin, from two supplied kits (art/sheets/nightfall and art/sheets/corwin-kit; tools/import_grid.py and import_corwin_kit.py
   // turn them into the images below, and kit.js carries Corwin.json's numbers: per-frame timings, active frames, rectangles).
@@ -135,7 +137,8 @@ const Sprites = (() => {
     const F = (await loadJs('art/grid/corwin/fists.js')) ? window.FISTS_KIT : null;
     if (F) await Promise.all(Object.keys(F.clips).map(async (id) => {
       const c = F.clips[id], img = await loadImg('art/grid/corwin/' + c.file), n = 'f_' + id.toLowerCase(); if (!img) return;
-      clips[n] = Array.from({ length: c.count }, (_, i) => ({ img, x: (i % F.cols) * F.cell, y: Math.floor(i / F.cols) * F.cell, w: F.cell, h: F.cell, pivot: F.pivot, k: 1, ms: c.ms[i], lift: c.airShift || 0 }));
+      const ord = FIST_ORDER[id];   // a sheet whose cells were drawn out of turn plays in the order below (cell numbers, zero-based); the frame times stay with the position
+      clips[n] = Array.from({ length: c.count }, (_, k) => { const i = ord ? ord[k] : k; return ({ img, x: (i % F.cols) * F.cell, y: Math.floor(i / F.cols) * F.cell, w: F.cell, h: F.cell, pivot: F.pivot, k: 1, ms: c.ms[k], lift: c.airShift || 0 }); });
       a.clips[n] = { src: n, timed: 1, active: [Math.min(...c.active), Math.max(...c.active)] };
     }));
     if (K) { const img = await loadImg(a.pack.image); if (!img) return; for (const n in K.extra.clips) clips[n] = K.extra.clips[n].map(r => Object.assign({ img, k: a.pack.k }, r)); }
