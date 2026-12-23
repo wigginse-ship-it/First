@@ -728,6 +728,7 @@ function updateEnemy(e, dt) {
     const L = camX + 16, R = camX + VWZ - 16;
     if ((e.x < L && e.vx < -150) || (e.x > R && e.vx > 150)) {
       e.vx = -e.vx * .55; e.vz = Math.max(e.vz, 200); e.walls++; e.wallOK = e.walls < 2; e.spin = -e.spin; shake = Math.max(shake, 6); hitstop = Math.max(hitstop, .06);
+      if (!e.dead && !e.boss) { e.state = 'air'; e.t = 0; e.jug = Math.max(0, (e.jug || 0) - 3); }   // off the wall and still alive: back up in the air, open to another hit and the juggle goes on
       burst(e.x, e.y, e.z + 20, ['#fff4d6'], 4, 'glint', Math.sign(e.vx), 1); impact('ring', e.x, e.y, e.z + 20, { life: .25, size: 30, col: '255,240,200' }); sfx('wall', e.type, 1);
     }
   }
@@ -866,7 +867,7 @@ function pushOutOfScenery(o, r, thrown) {
     if (px <= 0 || py <= 0) continue;
     if (px * .55 < py) {   // out along x
       o.x += (dx < 0 ? -1 : 1) * px;
-      const v = o.vx || 0; if (thrown && Math.abs(v) > 70 && Math.sign(v) !== Math.sign(dx)) { o.vx = -v * .5; o.walls = (o.walls || 0) + 1; shake = Math.max(shake, 3); sfx('wall', o.type || 'bandit', 1); dustAt(o.x, o.y, 5, 1); }
+      const v = o.vx || 0; if (thrown && Math.abs(v) > 70 && Math.sign(v) !== Math.sign(dx)) { o.vx = -v * .5; o.walls = (o.walls || 0) + 1; if (o.def && !o.dead && !o.boss && o.state !== 'air') { o.state = 'air'; o.t = 0; o.vz = Math.max(o.vz || 0, 170); o.jug = Math.max(0, (o.jug || 0) - 3); } shake = Math.max(shake, 3); sfx('wall', o.type || 'bandit', 1); dustAt(o.x, o.y, 5, 1); }
       else if (!thrown && o.vx !== undefined && Math.sign(o.vx) !== Math.sign(dx)) o.vx = 0;
     } else {
       o.y += (dy < 0 ? -1 : 1) * py;
