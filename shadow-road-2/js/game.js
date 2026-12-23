@@ -899,9 +899,9 @@ function updateEnemy(e, dt) {
       const p = e.plan; e.vx = 0; e.hidden = true; e.huntT += dt;
       const lo = camX + 50, hi = camX + VWZ - 50;
       if (!e.locked) {
-        const sp = 220 + 45 * e.phase;
+        const sp = 105 + 20 * e.phase;
         e.x = clamp(e.x + clamp(P.x - e.x, -sp * dt, sp * dt), lo, hi); e.y = clamp(e.y + clamp(P.y - e.y, -sp * .55 * dt, sp * .55 * dt), FLOOR_TOP + 8, FLOOR_BOT);
-        if (e.huntT > e.huntDur - .6) { e.locked = true; e.facing = sgn(P.x - e.x) || e.facing; sfx('charge'); }
+        if (e.huntT > e.huntDur - .75) { e.locked = true; e.facing = sgn(P.x - e.x) || e.facing; sfx('charge'); }
       }
       if ((e.ripT -= dt) <= 0) { e.ripT = e.locked ? .09 : .16; BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: .55, alpha: .65 }); }
       if (e.huntT >= e.huntDur) {   // up he comes: a splash that hits everything round the spot
@@ -1359,7 +1359,7 @@ function drawEnemy(e, sx, sy) {
     const hh = hhOf(e), intro = e.enterKind === 'intro', IB = intro ? 1.6 : 1, trem = intro && e.introGo ? clamp(e.tremT / .95, 0, 1) : 0, k = e.state === 'hunt' ? e.huntT : e.enterT, wob = intro ? Math.sin(k * 1.4) * .006 + Math.sin(k * 55) * .028 * trem : Math.sin(k * 9) * .035, fi = Math.floor(k * 18) % Math.max(1, Sprites.count(e.type, 'idle'));
     g.save(); g.fillStyle = 'rgba(30,60,70,.28)'; g.beginPath(); g.ellipse(sx, sy, 62, 16, 0, 0, TAU); g.fill();
     g.strokeStyle = `rgba(214,240,246,${e.locked ? .85 : .45})`; g.lineWidth = 2; for (let i = 0; i < 2; i++) { const r = (e.locked ? 40 + (e.huntT * 90 + i * 30) % 60 : 50 + i * 16 + Math.sin(k * 6 + i) * 4); g.beginPath(); g.ellipse(sx, sy, r, r / 2.6, 0, 0, TAU); g.stroke(); }
-    if (e.locked) { const R = e.plan.burstAtPlayer, u = clamp(1 - (e.huntDur - e.huntT) / .6, 0, 1); g.strokeStyle = `rgba(255,120,90,${.35 + .5 * u})`; g.lineWidth = 3; g.beginPath(); g.ellipse(sx, sy, R, R / 2.2, 0, 0, TAU); g.stroke(); g.fillStyle = `rgba(255,90,70,${.08 + .12 * u})`; g.fill(); }
+    if (e.locked) { const R = e.plan.burstAtPlayer, u = clamp(1 - (e.huntDur - e.huntT) / .75, 0, 1); g.strokeStyle = `rgba(255,120,90,${.35 + .5 * u})`; g.lineWidth = 3; g.beginPath(); g.ellipse(sx, sy, R, R / 2.2, 0, 0, TAU); g.stroke(); g.fillStyle = `rgba(255,90,70,${.08 + .12 * u})`; g.fill(); }
     g.beginPath(); g.rect(sx - 300, sy - 700, 600, 696); g.clip();
     g.translate(sx, sy + (intro ? 112 * ART.mossback.scale / .56 * IB : hh * 1.12) + (intro ? 0 : Math.sin(k * 7) * 2)); g.rotate(wob); g.translate(-sx, -sy);
     Sprites.draw(g, e.type, 'idle', intro ? 0 : fi, sx, sy, { flip: e.facing < 0, scale: e.shrink * IB });
