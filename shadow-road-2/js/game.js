@@ -925,7 +925,7 @@ function updateEnemy(e, dt) {
         if ((p.around ? Math.abs(P.x - e.x) < reach : ddx > -hwOf(e) && ddx < reach) && Math.abs(P.y - e.y) < 24 && P.z < hhOf(e)) { e.hit = true; e.hitAt = e.t; playerDamage(Math.round(def.dmg * p.dmgMul), e.x, e.boss || p.dmgMul > 1.2); }
       }
       if (!(p.far && e.boss) && e.t >= (T ? T.dur : Math.max(.12, p.live))) {
-        if (p.repeat && e.rep < p.repeat) { e.rep++; e.t = 0; e.hit = false; e.fired = false; e.facing = sgn(dx || e.facing); e.vx = (p.lunge || 0) * e.facing; sfx('atk', e.type); }   // the next stomp of the combo
+        if (p.repeat && e.rep < p.repeat) { e.rep++; e.t = 0; e.hit = false; e.fired = false; e.relN = 0; e.facing = sgn(dx || e.facing); e.vx = (p.lunge || 0) * e.facing; sfx('atk', e.type); }   // the next stomp of the combo
         else { e.state = 'recover'; e.t = 0; e.chainTo = p.then && e.phase === 3 ? p.then : null; }
       }
       break; }
