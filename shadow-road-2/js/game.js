@@ -269,30 +269,61 @@ function gainWeapon(id) {
 // a weapon pickup, drawn in code (placeholder until it has art): the weapon itself, lying on the street at an angle with a soft glow and a short label.
 // Each weapon has a drawing in WEAPON_ICON (drawn pointing right, centred, about 44 units long); a weapon without one shows a plain mote.
 const WEAPON_ICON = {
-  rapier(g) {
-    g.lineCap = 'round';
-    g.strokeStyle = '#5A6070'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(-6, 0); g.lineTo(23, 0); g.stroke();         // the blade's dark edge
-    g.strokeStyle = '#D8DEEA'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-6, 0); g.lineTo(22, 0); g.stroke();         // the steel
-    g.strokeStyle = '#FFFFFF'; g.lineWidth = .8; g.beginPath(); g.moveTo(-5, -.5); g.lineTo(21, -.5); g.stroke();      // the glint down it
-    g.fillStyle = '#D8DEEA'; g.beginPath(); g.moveTo(22, -1.4); g.lineTo(26, 0); g.lineTo(22, 1.4); g.closePath(); g.fill();   // the point
-    g.strokeStyle = '#B88A2E'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-8, -6.5); g.quadraticCurveTo(-3, 0, -8, 6.5); g.stroke();   // the swept guard
-    g.beginPath(); g.ellipse(-8, 0, 3.4, 5.4, 0, Math.PI * .55, Math.PI * 1.45); g.stroke();
-    g.strokeStyle = '#3A2A24'; g.lineWidth = 3; g.beginPath(); g.moveTo(-9, 0); g.lineTo(-17, 0); g.stroke();         // the grip
-    g.strokeStyle = '#6A4A38'; g.lineWidth = .7; for (let x = -10.5; x > -17; x -= 2.2) { g.beginPath(); g.moveTo(x, -1.4); g.lineTo(x - 1, 1.4); g.stroke(); }
-    g.fillStyle = '#E8C060'; g.beginPath(); g.arc(-18.5, 0, 2.2, 0, TAU); g.fill();                                      // the pommel
+  rapier(g) {   // painted at high resolution once (see weaponSprite): lit from the upper left, pointing right, about 46 units long
+    const lg = (x0, y0, x1, y1, st) => { const r = g.createLinearGradient(x0, y0, x1, y1); st.forEach(([t, c]) => r.addColorStop(t, c)); return r; };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    // the blade: a long tapering diamond section, the upper facet bright and the lower in shade, with a centre ridge, a fuller (groove) and a bevelled edge
+    const blade = (a, b, c) => { g.beginPath(); g.moveTo(-5, a); g.lineTo(21, b); g.lineTo(28, 0); g.lineTo(21, c); g.lineTo(-5, -a * -1); g.closePath(); };
+    g.beginPath(); g.moveTo(-5, -2.1); g.lineTo(21, -.9); g.lineTo(28.5, 0); g.lineTo(21, .9); g.lineTo(-5, 2.1); g.closePath(); g.fillStyle = '#3C4252'; g.fill();           // the dark edge all round
+    g.beginPath(); g.moveTo(-5, -1.7); g.lineTo(21, -.7); g.lineTo(28, 0); g.lineTo(-5, 0); g.closePath(); g.fillStyle = lg(-5, 0, 28, 0, [[0, '#B8C2D6'], [.35, '#F2F6FF'], [.7, '#DCE4F2'], [1, '#FFFFFF']]); g.fill();    // the lit facet
+    g.beginPath(); g.moveTo(-5, 0); g.lineTo(28, 0); g.lineTo(21, .7); g.lineTo(-5, 1.7); g.closePath(); g.fillStyle = lg(-5, 0, 28, 0, [[0, '#586078'], [.5, '#7C86A0'], [1, '#B4BED2']]); g.fill();       // the facet in shade
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = .28; g.beginPath(); g.moveTo(-4, -1.35); g.lineTo(20.5, -.55); g.stroke();                                                                  // the bright bevel along the top edge
+    g.strokeStyle = 'rgba(30,36,52,.5)'; g.lineWidth = .22; g.beginPath(); g.moveTo(-4, .1); g.lineTo(26, 0); g.stroke();                                                                                // the ridge
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = .3; g.beginPath(); g.moveTo(2, -.6); g.lineTo(14, -.3); g.stroke();                                                                          // a glint
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(26.4, -.1, .5, 0, TAU); g.fill();                                                                                                        // the point catching the light
+    // the ricasso and a swept cup guard in gilt, with an arm curling round
+    g.fillStyle = lg(-6.6, 0, -4.6, 0, [[0, '#8A6A24'], [1, '#E8C65E']]); g.fillRect(-6.8, -2.3, 2.4, 4.6);
+    const gold = lg(0, -8, 0, 8, [[0, '#FFF0A8'], [.35, '#E2B648'], [.7, '#A87A22'], [1, '#6A4A12']]);
+    g.strokeStyle = '#4A3208'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-6, -8.2); g.bezierCurveTo(-2.5, -3, -2.5, 3, -6, 8.2); g.stroke();
+    g.strokeStyle = gold; g.lineWidth = 1.7; g.beginPath(); g.moveTo(-6, -8.2); g.bezierCurveTo(-2.5, -3, -2.5, 3, -6, 8.2); g.stroke();                                                                  // the quillon bar
+    g.strokeStyle = '#4A3208'; g.lineWidth = 2.1; g.beginPath(); g.moveTo(-5.4, -1.9); g.bezierCurveTo(-14, -6.4, -14, 6.4, -5.4, 1.9); g.stroke();
+    g.strokeStyle = gold; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-5.4, -1.9); g.bezierCurveTo(-14, -6.4, -14, 6.4, -5.4, 1.9); g.stroke();                                                         // the knuckle guard
+    g.strokeStyle = 'rgba(255,248,200,.85)'; g.lineWidth = .35; g.beginPath(); g.moveTo(-6, -7.6); g.bezierCurveTo(-3.2, -3, -3.2, 0, -4.3, 1); g.stroke();
+    for (const [x, y] of [[-6, -8.2], [-6, 8.2]]) { g.fillStyle = lg(x - 1.4, y - 1.4, x + 1.4, y + 1.4, [[0, '#FFF0A8'], [1, '#8A6A24']]); g.beginPath(); g.arc(x, y, 1.5, 0, TAU); g.fill(); }
+    // the grip: leather over a wire wrap, shaded round its barrel
+    g.fillStyle = lg(0, -2, 0, 2, [[0, '#6A4838'], [.4, '#3E2A22'], [1, '#1E1412']]); g.beginPath(); g.moveTo(-9.6, -1.5); g.lineTo(-19.5, -1.35); g.lineTo(-19.5, 1.35); g.lineTo(-9.6, 1.5); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(210,180,110,.85)'; g.lineWidth = .32; for (let x = -10.4; x > -19.2; x -= 1.1) { g.beginPath(); g.moveTo(x, -1.5); g.lineTo(x - .7, 1.5); g.stroke(); }
+    g.strokeStyle = 'rgba(255,230,190,.3)'; g.lineWidth = .3; g.beginPath(); g.moveTo(-10, -1.1); g.lineTo(-19, -1); g.stroke();
+    // the pommel: a faceted gilt ball with a specular dot
+    const pg = g.createRadialGradient(-21.3, -1, .2, -20.8, 0, 3); pg.addColorStop(0, '#FFF6C0'); pg.addColorStop(.45, '#E2B648'); pg.addColorStop(1, '#5A3E0E'); g.fillStyle = pg; g.beginPath(); g.arc(-20.8, 0, 2.7, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(60,40,8,.55)'; g.lineWidth = .25; g.beginPath(); g.arc(-20.8, 0, 2.7, 0, TAU); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(-21.6, -1, .5, 0, TAU); g.fill();
   },
 };
+const WSPR = 7, WSPR_W = 72, WSPR_H = 30, weaponCache = {};
+function weaponSprite(id) {
+  if (weaponCache[id]) return weaponCache[id];
+  const cv = document.createElement('canvas'); cv.width = WSPR_W * WSPR; cv.height = WSPR_H * WSPR; const c = cv.getContext('2d'); c.scale(WSPR, WSPR); c.translate(WSPR_W / 2 - 3, WSPR_H / 2);
+  c.save(); c.translate(1.2, 2.2); c.globalAlpha = .35; c.filter = 'blur(1.2px) brightness(0)'; WEAPON_ICON[id](c); c.restore();   // a soft dark edge shadow cast on the stone below it, built in
+  c.save(); c.filter = 'brightness(0) opacity(.85)'; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]]) { c.save(); c.translate(dx * 1.1, dy * 1.1); WEAPON_ICON[id](c); c.restore(); } c.restore();   // a dark outline all round, so it stands out from the stones
+  WEAPON_ICON[id](c);
+  return (weaponCache[id] = cv);
+}
 function drawWeaponPickup(l) {
-  const bob = Math.sin(l.t * 3.2) * 1.6 + 7, x = l.x, y = l.y - l.z - bob, a = .7 + .3 * Math.sin(l.t * 6), ic = WEAPON_ICON[l.weapon];
-  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(l.x, l.y, 24, 4.5, 0, 0, TAU); g.fill();
+  const bob = Math.sin(l.t * 3.2) * 1.4 + 6, x = l.x, y = l.y - l.z - bob, a = .7 + .3 * Math.sin(l.t * 6), ic = WEAPON_ICON[l.weapon], lift = bob / 12;
+  // the shadow on the ground: long, soft, thinner as it floats up, and thrown to the lower right with the rest of the street's shadows
+  g.save(); g.translate(l.x + 6, l.y + 1); g.scale(1, .17); let sg = g.createRadialGradient(0, 0, 0, 0, 0, 34); sg.addColorStop(0, `rgba(8,6,16,${.62 - lift * .3})`); sg.addColorStop(.6, `rgba(8,6,16,${.3 - lift * .12})`); sg.addColorStop(1, 'rgba(8,6,16,0)'); g.fillStyle = sg; g.beginPath(); g.arc(0, 0, 34, 0, TAU); g.fill(); g.restore();
   g.save(); g.globalCompositeOperation = 'lighter';
-  const gr = g.createRadialGradient(x, y, 0, x, y, 34); gr.addColorStop(0, `rgba(255,236,180,${.5 * a})`); gr.addColorStop(.5, `rgba(240,196,106,${.18 * a})`); gr.addColorStop(1, 'rgba(240,196,106,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 34, 0, TAU); g.fill();
+  const gr = g.createRadialGradient(x, y, 0, x, y, 38); gr.addColorStop(0, `rgba(255,236,180,${.7 * a})`); gr.addColorStop(.5, `rgba(240,196,106,${.28 * a})`); gr.addColorStop(1, 'rgba(240,196,106,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 38, 0, TAU); g.fill();
+  const bm = g.createLinearGradient(0, y - 70, 0, y); bm.addColorStop(0, 'rgba(255,236,170,0)'); bm.addColorStop(1, `rgba(255,236,170,${.22 * a})`); g.fillStyle = bm; g.fillRect(x - 9, y - 70, 18, 70);   // a faint shaft of light rising from it
   g.restore();
   if (l.hold > 0) { g.strokeStyle = '#FFF4D0'; g.lineWidth = 2.4; g.beginPath(); g.ellipse(l.x, l.y, 28, 8, 0, -Math.PI / 2, -Math.PI / 2 + TAU * l.hold / WEAPON_HOLD); g.stroke(); }   // filling while he stands over it
-  g.save(); g.translate(x, y); g.rotate(-.32 + Math.sin(l.t * 2.2) * .05); g.scale(1.25, 1.25);
-  if (ic) ic(g); else { g.fillStyle = '#FFF4D0'; g.beginPath(); g.moveTo(0, -8); g.lineTo(4, 0); g.lineTo(0, 8); g.lineTo(-4, 0); g.closePath(); g.fill(); }
+  g.save(); g.translate(x, y); g.rotate(-.3 + Math.sin(l.t * 2.2) * .04);
+  if (ic) { const im = weaponSprite(l.weapon), k = 1.55; g.drawImage(im, -(WSPR_W / 2 - 3) * k, -WSPR_H / 2 * k, WSPR_W * k, WSPR_H * k); }
+  else { g.fillStyle = '#FFF4D0'; g.beginPath(); g.moveTo(0, -8); g.lineTo(4, 0); g.lineTo(0, 8); g.lineTo(-4, 0); g.closePath(); g.fill(); }
   g.restore();
-  g.font = '700 7px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#F0C46A'; g.fillText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 24);
+  g.save(); g.globalCompositeOperation = 'lighter'; const sp = (l.t * .9) % 1; g.fillStyle = `rgba(255,255,255,${.9 * Math.sin(sp * Math.PI)})`; const sx = x + (-12 + sp * 40) * Math.cos(-.3), sy = y + (-12 + sp * 40) * Math.sin(-.3) - 1; g.fillRect(sx - 3, sy - .4, 6, .8); g.fillRect(sx - .4, sy - 3, .8, 6); g.restore();   // a glint running up the blade
+  g.font = '700 8px sans-serif'; g.textAlign = 'center'; g.lineWidth = 2.4; g.strokeStyle = 'rgba(20,12,6,.9)'; g.strokeText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 30); g.fillStyle = '#FFE08A'; g.fillText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 30);
 }
 // keep an attack's forward motion from carrying him through a foe straight ahead in his lane (it stops a body's width short)
 function stopAtFoe(prevX) {
