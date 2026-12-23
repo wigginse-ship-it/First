@@ -119,6 +119,8 @@ function sfx(kind, type, pw = 1) {
         case 'kill': { const big = pw >= 2; if (bareHands()) { punchSfx(2, false, type === 'slime' ? 'goo' : 'flesh'); } else play(M.hit[0], .6, big ? .7 : .85); thump(big ? .55 : .3, big ? 90 : 120, big ? .3 : .18);
           const v = M.voice ? M.voice : ['cloth', 1, 1]; play(big ? 'ogre' : v[0], big ? .9 : .6, big ? .7 : v[1] * .85, { delay: .05, gap: 0 }); if (type === 'slime') play('bubble', .45, 1, { delay: .08 }); return; }
         case 'hurt': play('mail', .6, 1); play('cloth', .45, .9, { gap: 0 }); thump(.3 + .15 * pw, 100, .2); return;
+        case 'spore': noiseBurst(.17, 520, 170, .42, 'lowpass', .5); noiseBurst(.045, 1900, 800, .2, 'bandpass', .8); thump(.1, 120, .1); return;   // a mushroom's spore puff: a soft muffled breath of air, nothing like a voice
+        case 'sporepop': noiseBurst(.15, 950, 280, .16, 'lowpass', .5); thump(.14, 170, .08); return;
         case 'pick': play('coin', .4, rand(.95, 1.2), { gap: .05 }); return;
         case 'break': play('wood', .6, rand(.85, 1.05)); play('cloth', .3, 1, { gap: 0 }); thump(.18, 160, .1); return;
         case 'boom': thump(.6, 80, .35); play('giant', .6, .6, { gap: .2 }); play('clash', .35, .5, { gap: 0 }); return;
@@ -638,7 +640,7 @@ function killEnemy(e, dir, m) {
   if (e.boss) { winT = 2.4; $('#bossbar').hidden = true; }
 }
 function hitProp(p) {
-  if (p.kind === 'shroom') { if (p.looted) return; p.looted = true; p.flash = .12; const n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) loot.push({ kind: 'shard', x: p.x, y: p.y, z: 30, vz: rand(100, 200), vx: rand(-60, 60), val: 3, t: 0 }); if (Math.random() < .2) loot.push({ kind: 'heal', x: p.x, y: p.y, z: 30, vz: 180, vx: 0, val: 20, t: 0 }); sfx('pick'); return; }
+  if (p.kind === 'shroom') { if (p.looted) return; p.looted = true; p.flash = .12; const n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) loot.push({ kind: 'shard', x: p.x, y: p.y, z: 30, vz: rand(100, 200), vx: rand(-60, 60), val: 3, t: 0 }); if (Math.random() < .2) loot.push({ kind: 'heal', x: p.x, y: p.y, z: 30, vz: 180, vx: 0, val: 20, t: 0 }); sfx('sporepop'); sfx('pick'); return; }
   p.broken = true; p.t = 0; sfx('break'); hitstop = Math.max(hitstop, .04);
   const n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) loot.push({ kind: 'shard', x: p.x, y: p.y, z: 20, vz: rand(120, 240), vx: rand(-70, 70), val: 2, t: 0 });
   if (Math.random() < .25) loot.push({ kind: 'heal', x: p.x, y: p.y, z: 20, vz: 200, vx: 0, val: 20, t: 0 });
@@ -1013,13 +1015,20 @@ function updateBursts(dt) {
   }
   bursts = bursts.filter((b) => b.t < b.at + b.live + .3);
 }
+// a shot reaching the player: it strikes, unless he is slipping it (dodging: it flies on through him, and the dodge is credited once) or is otherwise untouchable (it then passes, not vanishes)
+function projHit(p) {
+  if (p.slip) return false;
+  if (P.state === 'dodge') { p.slip = true; playerDamage(p.dmg, p.x - sgn(p.vx), false); return false; }
+  if (P.inv > 0 || P.state === 'down' || (P.state === 'hurt' && P.knocked)) return false;
+  playerDamage(p.dmg, p.x - sgn(p.vx), false); return true;
+}
 function updateProjs(dt) {
   for (const p of projs) {
     p.t += dt; p.x += p.vx * dt; if (p.vy) p.y += p.vy * dt;
-    if (p.gale) { if (!p.done && Math.abs(p.x - P.x) < 50 && Math.abs(p.y - P.y) < 26 && P.z < 50 && P.state !== 'dead') { p.done = true; playerDamage(p.dmg, p.x - sgn(p.vx), false); P.vx += sgn(p.vx) * 320; } if (p.done && p.t < p.life - .35) p.life = p.t + .35; continue; }
-    if (p.seed && (p.t > .12) && (Math.abs(p.x - P.x) < 14 && Math.abs(p.y - P.y) < 20 && p.z < 90 && P.z < p.z + 14 && P.state !== 'dead')) { playerDamage(p.dmg, p.x - sgn(p.vx), false); BossFX.spawn('seed_burst', p.x, p.y, p.z, { anchor: 'mid' }); p.t = 99; continue; }
+    if (p.gale) { if (!p.done && Math.abs(p.x - P.x) < 50 && Math.abs(p.y - P.y) < 26 && P.z < 50 && P.state !== 'dead') { if (projHit(p)) { p.done = true; P.vx += sgn(p.vx) * 320; } } if (p.done && p.t < p.life - .35) p.life = p.t + .35; continue; }
+    if (p.seed && (p.t > .12) && (Math.abs(p.x - P.x) < 14 && Math.abs(p.y - P.y) < 20 && p.z < 90 && P.z < p.z + 14 && P.state !== 'dead')) { if (projHit(p)) { BossFX.spawn('seed_burst', p.x, p.y, p.z, { anchor: 'mid' }); p.t = 99; } continue; }
     if (p.seed && p.t > .9) { p.z = Math.max(0, p.z - 90 * dt); if (p.z <= 0 && p.t < 90) { BossFX.spawn('seed_burst', p.x, p.y, 0, { anchor: 'mid' }); p.t = 99; continue; } }
-    if (Math.abs(p.x - P.x) < 12 * (p.sk || 1) && Math.abs(p.y - P.y) < 18 * (p.sk || 1) && p.z < 70 && P.z < p.z + 12 && P.state !== 'dead') { playerDamage(p.dmg, p.x - sgn(p.vx), false); p.t = 99; }
+    if (Math.abs(p.x - P.x) < 12 * (p.sk || 1) && Math.abs(p.y - P.y) < 18 * (p.sk || 1) && p.z < 70 && P.z < p.z + 12 && P.state !== 'dead') { if (projHit(p)) p.t = 99; }
   }
   projs = projs.filter((p) => p.t < p.life && p.x > camX - 40 && p.x < camX + VWZ + 40);
 }
@@ -1028,7 +1037,7 @@ function updateSpores(dt) {
   for (const s of props) if (s.kind === 'shroom') {
     s.cd -= dt; s.flash = Math.max(0, (s.flash || 0) - dt); s.puff = Math.max(0, (s.puff || 0) - dt);
     const near = Math.abs(P.x - s.x) < 195 || enemies.some((e) => !e.dead && Math.abs(e.x - s.x) < 150);
-    if (s.cd <= 0 && near) { s.cd = rand(3.6, 4.4); s.puff = .5; clouds.push({ x: s.x, y: s.y, R: 88, t: 4.4, life: 4.4, seed: Math.random() * 9 }); sfx('boom'); shake = Math.max(shake, 3); }
+    if (s.cd <= 0 && near) { s.cd = rand(3.6, 4.4); s.puff = .5; clouds.push({ x: s.x, y: s.y, R: 88, t: 4.4, life: 4.4, seed: Math.random() * 9 }); sfx('spore'); shake = Math.max(shake, 3); }
   }
   for (const c of clouds) {
     c.t -= dt;
