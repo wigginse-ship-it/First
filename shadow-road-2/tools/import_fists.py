@@ -17,11 +17,15 @@ out = os.path.join(root, 'fists'); os.makedirs(out, exist_ok=True)
 M = json.load(open(os.path.join(src, 'moves.json')))
 C = round(384 * SHRINK); PIV = [round(192 * SHRINK), round(357 * SHRINK)]
 kit = {'cell': C, 'pivot': PIV, 'cols': 4, 'clips': {}}
+kitfile = os.path.join(root, 'fists.js')
+if os.path.exists(kitfile):   # a later pack (the reactions) merges into the clips already there, by id
+    kit = json.loads(open(kitfile).read().split('=', 1)[1].strip().rstrip(';'))
+adir = os.path.join(src, 'alpha') if os.path.isdir(os.path.join(src, 'alpha')) else src   # sheets may sit beside moves.json
 done = {}
 for cid, c in M['clips'].items():
     f = c['file']
     if f not in done:
-        im = Image.open(os.path.join(src, 'alpha', f)).convert('RGBA')
+        im = Image.open(os.path.join(adir, f)).convert('RGBA')
         im = im.resize((round(im.width * SHRINK), round(im.height * SHRINK)), Image.LANCZOS)
         name = os.path.splitext(f)[0] + '.webp'
         im.save(os.path.join(out, name), quality=86, alpha_quality=92, method=5)
@@ -35,6 +39,9 @@ for cid, c in M['clips'].items():
     air = [v for v in clear if v > 4]
     shift = round(sum(air) / len(air)) if (len(air) >= n * .6 and cid.startswith('UA')) else 0     # an airborne clip: most frames have clearance under the feet
     kit['clips'][cid] = {'name': c['name'], 'file': 'fists/' + name, 'count': n, 'ms': c['ms'], 'active': c['activeZeroBased'], 'hits': c['hits'], 'airShift': shift}
+    if cid in ('UJUMP', 'UDOWN'): kit['clips'][cid]['lifts'] = clear   # the lift baked into each frame (the clearance under his feet), so the game can seat him on the jump's own height
+    if c.get('loop'): kit['clips'][cid]['loop'] = 1
+    if c.get('holdLast'): kit['clips'][cid]['holdLast'] = 1
     print(cid, c['name'], n, 'frames', 'airShift', shift)
 open(os.path.join(root, 'fists.js'), 'w').write('window.FISTS_KIT = ' + json.dumps(kit) + ';\n')
 tot = sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out)) // 1024

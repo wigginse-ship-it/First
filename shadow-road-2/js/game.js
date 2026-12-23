@@ -402,7 +402,7 @@ function updatePlayer(dt) {
       break;
     case 'hurt':
       P.t -= dt; P.x += P.vx * dt; P.vx *= Math.pow(.01, dt);
-      if (P.t <= 0 && P.z <= 0) { if (P.knocked) { P.state = 'down'; P.t = .7; P.knocked = false; } else P.state = 'free'; }
+      if (P.t <= 0 && P.z <= 0) { if (P.knocked) { P.state = 'down'; P.t = P.w === 'fists' ? FD_T : .7; P.knocked = false; } else P.state = 'free'; }
       break;
     case 'down':
       P.t -= dt; if (P.t <= 0) { P.state = 'free'; P.inv = Math.max(P.inv, 1); }
@@ -1063,7 +1063,25 @@ function flurryPose() {
   const [a, b] = Sprites.spanMs('corwin', clip, r[0], r[1]), T = a + ph * (b - a);
   return [clip, Sprites.frameAtMs('corwin', clip, T), T];
 }
+// bare-handed: the weaponless reaction art (the Reactions pack): hurt, knockdown, get up, KO, dodge, victory, jump and run. The sword's frames show a sword, so Fists never use them.
+const FD_T = .95;   // a Fists knockdown: the art knocks him down in 420 ms, he lies a moment, then gets up in 640 ms (the sword's is .7)
+function fistsReaction() {
+  const ms = (c, t) => ['f_' + c, Sprites.frameAtMs('corwin', 'f_' + c, t)];
+  switch (P.state) {
+    case 'hurt': return P.knocked ? ['f_udown', pf(1 - P.t / P.hurtT0, 4)] : ['f_uhurt', pf(1 - P.t / P.hurtT0, 4)];   // knocked: launch, airborne, falling, impact (frames 1-4 of the knockdown)
+    case 'down': { const el = (FD_T - P.t) * 1000, up = FD_T * 1000 - 640; return el < 70 ? ['f_udown', 4] : el < up ? ['f_udown', 5] : ms('ugetup', el - up); }
+    case 'dead': return ms('uko', (1.6 - P.t) * 1000);
+    case 'dodge': return ms('udodge', (.28 - P.t) * 1000);
+    case 'victory': return ms('uvictory', P.t * 1000);
+    case 'free':
+      if (P.z > 0 || P.vz > 0) return ['f_ujump', clamp(1 + Math.round((JUMP - P.vz) / (2 * JUMP) * 4), 1, 5)];   // takeoff, rise, apex, fall
+      if (P.landT > 0) return ['f_ujump', 6];
+      if (P.running && (input.mx || input.my)) return ['f_urun', Sprites.frameAt('corwin', 'f_urun', P.animT)];
+  }
+  return null;
+}
 function playerClip() {
+  if (P.w === 'fists') { const r = fistsReaction(); if (r) return r; }
   const m = P.move;
   flurryT = -1;
   switch (P.state) {
@@ -1384,4 +1402,4 @@ Promise.all([Sprites.loadAll(), Env.boot()]).then(() => {
   if (/[?&]autostart=1/.test(location.search)) startGame();
 });
 requestAnimationFrame(frame);
-window.SR2 = { get scenery() { return scenery; }, solids, fireBramble, get rings() { return rings; }, get dbg() { return { hitstop, slowmo, paused, mode, dtLast: last, clock, shake, zoomP, flashT, camX, lockX, impacts: impacts.length, parts: parts.length, fxs: fxs.length, projs: projs.length, bursts: bursts.length, hazards: typeof hazards !== 'undefined' ? hazards.length : -1 }; }, dev, devToggle, bindTimings, RAPIER, WEAPONS, Inv, setWeapon, gainWeapon, begin, get loot() { return loot; }, get buf() { return buf; }, get P() { return P; }, get enemies() { return enemies; }, get zone() { return zone; }, get mode() { return mode; }, get boss() { return boss; }, enterZone, startGame, spawnEnemy, get camX() { return camX; } };
+window.SR2 = { get scenery() { return scenery; }, solids, playerDamage, fireBramble, get rings() { return rings; }, get dbg() { return { hitstop, slowmo, paused, mode, dtLast: last, clock, shake, zoomP, flashT, camX, lockX, impacts: impacts.length, parts: parts.length, fxs: fxs.length, projs: projs.length, bursts: bursts.length, hazards: typeof hazards !== 'undefined' ? hazards.length : -1 }; }, dev, devToggle, bindTimings, RAPIER, WEAPONS, Inv, setWeapon, gainWeapon, begin, get loot() { return loot; }, get buf() { return buf; }, get P() { return P; }, get enemies() { return enemies; }, get zone() { return zone; }, get mode() { return mode; }, get boss() { return boss; }, enterZone, startGame, spawnEnemy, get camX() { return camX; } };

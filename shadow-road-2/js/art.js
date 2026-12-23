@@ -138,8 +138,8 @@ const Sprites = (() => {
     if (F) await Promise.all(Object.keys(F.clips).map(async (id) => {
       const c = F.clips[id], img = await loadImg('art/grid/corwin/' + c.file), n = 'f_' + id.toLowerCase(); if (!img) return;
       const ord = FIST_ORDER[id];   // a sheet whose cells were drawn out of turn plays in the order below (cell numbers, zero-based); the frame times stay with the position
-      clips[n] = Array.from({ length: c.count }, (_, k) => { const i = ord ? ord[k] : k; return ({ img, x: (i % F.cols) * F.cell, y: Math.floor(i / F.cols) * F.cell, w: F.cell, h: F.cell, pivot: F.pivot, k: 1, ms: c.ms[k], lift: c.airShift || 0 }); });
-      a.clips[n] = { src: n, timed: 1, active: [Math.min(...c.active), Math.max(...c.active)] };
+      clips[n] = Array.from({ length: c.count }, (_, k) => { const i = ord ? ord[k] : k; return ({ img, x: (i % F.cols) * F.cell, y: Math.floor(i / F.cols) * F.cell, w: F.cell, h: F.cell, pivot: F.pivot, k: 1, ms: c.ms[k], lift: c.lifts ? Math.max(0, c.lifts[k]) : c.airShift || 0 }); });
+      a.clips[n] = c.active.length ? { src: n, timed: 1, active: [Math.min(...c.active), Math.max(...c.active)] } : { src: n, timed: 1, ...(c.loop ? { loop: 1, fps: 12 } : {}) };   // (a reaction clip, hurt / down / get up / jump / run, has no live poses)
     }));
     if (K) { const img = await loadImg(a.pack.image); if (!img) return; for (const n in K.extra.clips) clips[n] = K.extra.clips[n].map(r => Object.assign({ img, k: a.pack.k }, r)); }
     loaded[id] = { img: null, meta: { clips } };
