@@ -675,7 +675,7 @@
     hitMin: 300, bounce: .78, bounceMin: 90, YK: .62 };
   const LOCO = ['idle', 'walk', 'run'];
   const speedE = () => Math.hypot(CUR.vx, CUR.vy / T.YK); // speed, depth counted as the screen draws it
-  const spd = () => (W_SPEED[P.w] || 1) * (P.shrink || 1) * (pw('haste') ? 1.3 : 1) * (1 + gearStat('speed')) * (typeof roomSlow !== 'undefined' ? roomSlow : 1);
+  const spd = () => (W_SPEED[P.w] || 1) * (P.shrink || 1) * (pw('haste') ? 1.45 : 1) * (1 + gearStat('speed')) * (typeof roomSlow !== 'undefined' ? roomSlow : 1);
   const rightEdge = () => lockX !== null ? lockX + VW - 14 : stage.len - 14;
   function fling(dx, dy) {
     let d = Math.hypot(dx, dy);

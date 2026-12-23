@@ -1,11 +1,11 @@
 // ---------- powerups: rare drops that last a few seconds, so they are worth grabbing before the wave is done ----------
 // Each shows on the prince while it lasts, flickers as it runs out, and goes out with a puff and a word.
 const POWERS = {
-  haste:   { name: 'QUICKSILVER', col: '#BFE8FF', rgb: '191,232,255', dur: 8, desc: 'faster feet and quicker strikes' },
-  might:   { name: 'EMBER STRENGTH', col: '#FF9A5A', rgb: '255,154,90', dur: 8, desc: 'hits land harder' },
-  ward:    { name: 'STONE SKIN', col: '#EED48A', rgb: '238,212,138', dur: 8, desc: 'blows only half hurt' },
-  leech:   { name: 'BLOODTHIRST', col: '#E0566E', rgb: '224,86,110', dur: 8, desc: 'every hit heals a little' },
-  fortune: { name: 'GILDED HAND', col: '#F2D27A', rgb: '242,210,122', dur: 10, desc: 'foes drop twice the shards' },
+  haste:   { name: 'QUICKSILVER', col: '#BFE8FF', rgb: '191,232,255', dur: 8, desc: 'much faster feet and strikes' },
+  might:   { name: 'EMBER STRENGTH', col: '#FF9A5A', rgb: '255,154,90', dur: 8, desc: 'hits land 60% harder' },
+  ward:    { name: 'STONE SKIN', col: '#EED48A', rgb: '238,212,138', dur: 8, desc: 'blows hurt a third as much' },
+  leech:   { name: 'BLOODTHIRST', col: '#E0566E', rgb: '224,86,110', dur: 8, desc: 'every hit heals you' },
+  fortune: { name: 'GILDED HAND', col: '#F2D27A', rgb: '242,210,122', dur: 10, desc: 'foes drop three times the shards' },
 };
 const POWER_ORDER = Object.keys(POWERS);
 let PW = {}; // what is active: kind -> seconds left

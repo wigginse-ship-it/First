@@ -78,7 +78,7 @@ function updatePlayer(dt) {
     P.z += P.vz * dt;
     if (P.z <= 0) { P.z = 0; P.vz = 0; onLand(); }
   }
-  const mx = input.mx, my = input.my, sp = (W_SPEED[P.w] || 1) * (P.shrink || 1) * (pw('haste') ? 1.3 : 1) * (1 + gearStat('speed')) * roomSlow; // tiny, he covers ground in proportion to his size: a small man takes small steps (and some armor is light on its feet)
+  const mx = input.mx, my = input.my, sp = (W_SPEED[P.w] || 1) * (P.shrink || 1) * (pw('haste') ? 1.45 : 1) * (1 + gearStat('speed')) * roomSlow; // tiny, he covers ground in proportion to his size: a small man takes small steps (and some armor is light on its feet)
   if (pressed.trump && !['dead', 'down'].includes(P.state)) playTrump(); // the card can be played whatever else he is doing
   switch (P.state) {
     case 'idle': case 'walk': case 'run': {
@@ -207,7 +207,7 @@ function onLand() {
   else if (P.state === 'hurt' && P.knocked) { P.state = 'down'; P.t = .6; shakeMag = Math.max(shakeMag, 3); }
 }
 function runMove(dt) {
-  let m = P.move; P.t += dt * (pw('haste') ? 1.2 : 1); const k = P.t / m.dur;
+  let m = P.move; P.t += dt * (pw('haste') ? 1.35 : 1); const k = P.t / m.dur;
   if (P.hopQ && k >= m.h[0] * .8) { P.vz = P.hopQ; P.hopQ = 0; dust(P.x, P.y, 5); }
   const carried = m.airCarry && (P.z > 0 || P.vz > 0); // a leap that keeps the run's speed: only a light drag while he is in the air (stopped dead by the landing: onLand)
   P.x += P.vx * dt; P.vx *= Math.pow(carried ? .4 : P.dodgeCarry && m.key === 'R' ? .3 : m.lunge > 300 ? .05 : .004, dt);
@@ -284,7 +284,7 @@ function startDodge() {
   if (WEAPONS[P.w].parry && P.z <= 0 && Math.abs(dy) <= Math.abs(dx) * 1.2 && Math.sign(dx) !== P.facing) { startParry(); return; } // a fencer parries instead
   const d = Math.hypot(dx, dy) || 1;
   const quick = 1 - gearStat('dodgeFast'); // the wayfarer's set: the same dodge, over sooner
-  P.state = 'dodge'; P.dodgeDur = P.t = .34 * quick; P.dq = false; const tiny = Math.sqrt(P.shrink || 1); const dv = Math.max(300, RUN * (W_SPEED[P.w] || 1) * (pw('haste') ? 1.3 : 1) * (1 + gearStat('speed')) * 1.3) * (typeof roomSlow !== 'undefined' ? roomSlow : 1); P.dvx = dx / d * dv / quick * tiny; P.dvy = dy / d * dv * .5 / quick * tiny; P.inv = Math.max(P.inv, .36 + gearStat('iframes')); P.seq = ''; // (shrunk, his dodge carries him a shorter way)
+  P.state = 'dodge'; P.dodgeDur = P.t = .34 * quick; P.dq = false; const tiny = Math.sqrt(P.shrink || 1); const dv = Math.max(300, RUN * (W_SPEED[P.w] || 1) * (pw('haste') ? 1.45 : 1) * (1 + gearStat('speed')) * 1.3) * (typeof roomSlow !== 'undefined' ? roomSlow : 1); P.dvx = dx / d * dv / quick * tiny; P.dvy = dy / d * dv * .5 / quick * tiny; P.inv = Math.max(P.inv, .36 + gearStat('iframes')); P.seq = ''; // (shrunk, his dodge carries him a shorter way)
   // the dash depends on its direction: a low lunge forward, a hopping backstep that keeps you facing the enemy,
   // or a quick sidestep up or down the street
   P.dk = Math.abs(dy) > Math.abs(dx) * 1.2 ? 'side' : Math.sign(dx) === P.facing ? 'fwd' : 'back';
@@ -376,8 +376,8 @@ function strike(e, base, dir, m, echo) {
     // usual and its flight is scaled down with it (updateWorld), so two small fighters trade blows at their own scale
     if (!(P.shrink < .8)) { m = Object.assign({}, m, { kb: (m.kb || 0) * 2.4 + 120, launch: (m.launch || 0) * 1.5 + 140 }); e.punted = true; } }
   if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * .75)); // and a shrunken prince hits softer
-  if (pw('might') && !m.trump) dmg = Math.round(dmg * 1.3);
-  if (pw('leech') && !m.trump && !e.boss) P.hp = Math.min(maxHp(), P.hp + 1 + dmg * .03);
+  if (pw('might') && !m.trump) dmg = Math.round(dmg * 1.6);
+  if (pw('leech') && !m.trump) P.hp = Math.min(maxHp(), P.hp + (e.boss ? .5 : 1) * (2 + dmg * .08)); // (half as much from a boss)
   if (!m.trump && P.hp > 0 && gearStat('leech')) { P.leechAcc = (P.leechAcc || 0) + dmg * gearStat('leech'); if (P.leechAcc >= 1) { const h = Math.floor(P.leechAcc); P.leechAcc -= h; P.hp = Math.min(maxHp(), P.hp + h); } } // armor that drinks
   { const n0 = nums.length; hurtEnemy(e, dmg, dir, m, crit); if (guardPips) iconNums(n0, 'guard', guardPips); } // (a guarded blow: the guard's diamonds beside the number)
   if (P.specialHit && (m === P.move || (P.move && m.key === P.move.key))) learnedFirstHit(e, dir);
@@ -541,7 +541,7 @@ function dropLoot(e) {
   // richer pickings deeper in: each world drops more, and an armored elite drops a lot more
   maybeDropPower(e); maybeDropArrow(e); maybeDropGear(e);
   if (e.champ) { if (Math.random() < .5) loot.push(makeLoot('sigil', e.x, e.y, 1)); loot.push(makeLoot('heal', e.x, e.y, 30)); } // a champion pays: always in life, sometimes in ink
-  const n = Math.round(rand(a, b) * (pw('fortune') ? 2 : 1) * (1 + gearStat('shards')) * (1 + .2 * save.cycle) * [.47, .77, 1.1, 1.45, 1.62, 1.8][Math.min(stageIdx, 5)] * (e.elite ? 2 : 1)), pieces = Math.min(n, 8);
+  const n = Math.round(rand(a, b) * (pw('fortune') ? 3 : 1) * (1 + gearStat('shards')) * (1 + .2 * save.cycle) * [.47, .77, 1.1, 1.45, 1.62, 1.8][Math.min(stageIdx, 5)] * (e.elite ? 2 : 1)), pieces = Math.min(n, 8);
   for (let i = 0; i < pieces; i++) loot.push(makeLoot('shard', e.x, e.y, Math.ceil(n / pieces)));
   // sigils, the ink for Trump cards, are rare: a boss gives one or two, an elite now and then, anything else seldom (a little less rarely round the road again)
   if (e.boss) for (let i = 0; i < 1 + (stageIdx >= 3 ? 1 : 0); i++) loot.push(makeLoot('sigil', e.x, e.y, 1));
@@ -584,7 +584,7 @@ function playerDamage(dmg, fromX, big) {
   if (tryReflect()) return; // prism scale: the shot goes back the way it came
   if (boss && !boss.dead && bossEase(boss) && bossEase(boss).hurt && dmg > 1) dmg = Math.max(1, Math.round(dmg * bossEase(boss).hurt)); // (everything in the first lords' fights hits a little softer)
   const raw = dmg;
-  if (pw('ward')) dmg = Math.max(1, Math.round(dmg * .5));
+  if (pw('ward')) dmg = Math.max(1, Math.round(dmg * .33));
   dmg = armorDamage(dmg); thornsBack(raw); P.hurtT = 0;
   if (stageIdx === 7) dmg = Math.min(dmg, Math.max(1, Math.round(maxHp() * .75))); // Lorraine hits hard, but nothing there takes him from full in one blow (75% at most) // armor turns part of every blow aside (gear.js)
   if (P.noKO && P.hp > 1) dmg = Math.min(dmg, P.hp - 1); // (a blow marked noKO can bring him to his last breath, never past it)
