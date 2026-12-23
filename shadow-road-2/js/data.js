@@ -246,7 +246,7 @@ const EDEF = {
   golem:    { name: 'Mossling Golem', move: 'ground', hp: 130, spd: 36, hw: 30, hh: 76, dmg: 17, plans: ['swing', 'slam'],   wind: .75, cd: [1.6, 2.6], reach: 50, weight: .55, poise: 3, shards: [10, 14], sigil: .45 },
   mossback: { name: 'Old Mossback',   title: 'THE WALKING GROVE', boss: 1, stand: 173, move: 'ground', hp: 520, spd: 46, hw: 122, hh: 201, dmg: 24, reach: 80, wind: .7, cd: [.6, 1.2],
               ease: { wind: 1.15, hurt: .8 }, weight: .3, poise: 18,
-              p1: ['bite', 'sweep', 'roll', 'stomp', 'spit', 'spit'], p2: ['bite', 'sweep', 'roll', 'stomp', 'erupt', 'gale', 'gale', 'spit', 'spit', 'spit', 'mcharge'], p3: ['bite', 'sweep', 'roll', 'stomp', 'erupt', 'gale', 'gale', 'spit', 'spit', 'spit', 'mcharge', 'tailspin', 'submerge'] },   // phase 2 adds the air-sac attacks (Gale, Seed Volley); phase 3 chains Volley into Gale
+              p1: ['bite', 'sweep', 'roll', 'stomp', 'spit', 'spit'], p2: ['bite', 'sweep', 'roll', 'stomp', 'erupt', 'gale', 'gale', 'spit', 'spit', 'spit', 'bellow', 'mcharge'], p3: ['bite', 'sweep', 'roll', 'stomp', 'erupt', 'gale', 'gale', 'spit', 'spit', 'spit', 'bellow', 'bellow', 'mcharge', 'tailspin', 'submerge'] },   // phase 2 adds the air-sac attacks (Gale, Seed Volley); phase 3 chains Volley into Gale
 };
 
 // what each attack plan does: wind-up multiplier, how long the blow is live, its motion, and its reach/damage
@@ -278,8 +278,9 @@ const PLANS = {
   // Old Mossback's new moves (clip: which of his animations plays for the blow, windClip: the one that plays through the wind-up)
   stomp:    { wind: .8,  live: .25, lunge: 60,  reachMul: 1.15, dmgMul: .8, repeat: 3, clip: 'stomp', shock: 0, crack: 1 },     // three stomps in a row, each a step forward
   gale:     { wind: 1,   live: .2,  lunge: 0,   dmgMul: .45, gale: 1, windClip: 'inflate', clip: 'blow' },                      // fills the sac, then one long gust along the ground: light damage, a shove, no knockdown
-  spit:     { wind: .9,  live: .2,  lunge: 0,   dmgMul: .5, spit: 1, repeat: 2, clip: 'spit', then: 'gale' },                              // three seeds; in phase 3 the Volley runs straight into a Gale
+  spit:     { wind: .9,  live: .2,  lunge: 0,   dmgMul: .5, spit: 1, repeat: 2, windClip: 'inflate', clip: 'spit', then: 'gale' },                              // three seeds; in phase 3 the Volley runs straight into a Gale
   mcharge:  { wind: 1.1, live: .9,  lunge: 380, reachMul: .9, dmgMul: 1.3, run: 1, clip: 'charge' },
+  bellow:   { wind: 1.1, live: .5, lunge: 0, dmgMul: .8, roar: 1, windClip: 'inflate', clip: 'roar' },   // breathes in and fills the sac, then roars: a shockwave that shoves you away
   tailspin: { wind: 1,   live: .3,  lunge: 0,   reachMul: 1.35, dmgMul: 1.1, around: 1, clip: 'tailspin' },
   // his close-range burst (SR1's brambles): not on his list, it fires when the player stays up against him. Three rings of thorns spread out, one narrow gap runs through them all; jumping them also works
   // his other close-range burst: he rears up, leaps over the player's head and comes down on the spot marked on the street (a ground burst all round the landing)

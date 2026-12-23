@@ -774,6 +774,12 @@ function fireSeed(e) {   // a seed spat from the head, aimed at where the player
 }
 // the close-range burst: rings of thorns spread out from the boss; one narrow gap runs through all three (the original's bramble)
 let rings = [];
+// the roar: he has breathed in, and now bellows. A ring goes out, and anyone near is hurt and thrown back
+function fireRoar(e) {
+  const p = e.plan; shake = Math.max(shake, 11); sfx('roar'); impact('ring', e.x, e.y, 3, { life: .55, size: 230, flat: 1, col: '255,236,200' }); impact('ring', e.x, e.y, e.hh * .5, { life: .4, size: 120, col: '255,224,160' }); dustAt(e.x + e.facing * hwOf(e), e.y, 14, 1.8); BossFX.shed(e.x, e.y, e.hh, 12, 120);
+  const dx = P.x - e.x;
+  if (P.state !== 'dead' && Math.abs(dx) < hwOf(e) + 230 && Math.abs(P.y - e.y) < 50) { playerDamage(Math.round(e.def.dmg * p.dmgMul), e.x, true); P.vx += sgn(dx || e.facing) * 420; }
+}
 function fireBramble(e) {
   const gap = e.bgap !== undefined ? e.bgap : Math.atan2((P.y - e.y) * 2.2, P.x - e.x) + rand(-1.2, 1.2), hw = hwOf(e); e.bgap = undefined;
   for (let i = 0; i < 3; i++) rings.push({ x: e.x, y: e.y, r: 20, R: hw + 40 + i * 55, delay: i * .28, gap: gap + rand(-.12, .12), t: 0, hit: false, popped: false, dmg: Math.round(e.def.dmg * e.plan.dmgMul), seed: Math.random() * 6 });
@@ -820,7 +826,7 @@ function dist(e) { return { dx: P.x - e.x, dy: P.y - e.y }; }
 function planReach(e, p) { return (e.def.reach || 40) * (p.reachMul || 1) * (e.shrink || 1) + hwOf(e) + 8; }
 function chooseAttack(e, forced) {
   const list = planList(e), { dx, dy } = dist(e);
-  const opts = forced ? [forced] : list.filter((n) => { const p = PLANS[n]; if (p.gale || p.spit) return Math.abs(dx) > 110 && Math.abs(dx) < 430 && Math.abs(dy) < 50; if (p.proj) return Math.abs(dx) < 330 && Math.abs(dx) > 70 && Math.abs(dy) < 26;
+  const opts = forced ? [forced] : list.filter((n) => { const p = PLANS[n]; if (p.roar) return Math.abs(dx) < 330 && Math.abs(dy) < 50; if (p.gale || p.spit) return Math.abs(dx) > 110 && Math.abs(dx) < 430 && Math.abs(dy) < 50; if (p.proj) return Math.abs(dx) < 330 && Math.abs(dx) > 70 && Math.abs(dy) < 26;
     if (p.burstAtPlayer) return true; if (p.run) return Math.abs(dx) > 70 && Math.abs(dy) < 20; return Math.abs(dx) < planReach(e, p) && Math.abs(dy) < 22; });
   if (!opts.length) return false;
   e.planName = pick(opts); e.plan = PLANS[e.planName]; e.state = 'wind'; e.facing = sgn(dx || e.facing);
@@ -928,10 +934,11 @@ function updateEnemy(e, dt) {
         } else if (e.t > 5) { e.bnc = 0; e.state = 'recover'; e.t = 0; break; }
       }
       if (T && !e.fired && T.hasRel && !T.rels && e.t >= T.rel) { e.fired = true; if (p.proj) fireShot(e); if (p.shock) fireShock(e); if (p.gale) fireGale(e); if (p.bramble) fireBramble(e); }
+      if (p.roar && !e.fired && e.t >= .12) { e.fired = true; fireRoar(e); }
       if (T && T.rels) while (e.relN < T.rels.length && e.t >= T.rels[e.relN]) { e.relN++; if (p.spit) fireSeed(e); }
       if (p.crack && T && !e.fired && e.t >= T.a) { e.fired = true; const cx = e.x + e.facing * (planReach(e, p) * .8); shake = Math.max(shake, 4); sfx('boom'); BossFX.spawn('ground_crack', cx, e.y + 2, 0, { flip: e.facing < 0 }); dustAt(cx, e.y, 4, 1); }
       if (e.boss && e.planName === 'roll' && (e.rollFx = (e.rollFx || 0) - dt) <= 0) { e.rollFx = .11; BossFX.spawn('roll_trail', e.x - e.facing * 70, e.y + 2, 0, { flip: e.facing < 0, alpha: .8 }); }
-      if (!p.proj && !p.burstAtPlayer && !p.shock && !p.gale && !p.spit && !p.bramble && !e.hit && (p.far && e.boss ? true : T ? T.hasHit && e.t >= T.a && e.t <= T.b : e.t > .02)) {
+      if (!p.proj && !p.burstAtPlayer && !p.shock && !p.gale && !p.spit && !p.bramble && !p.roar && !e.hit && (p.far && e.boss ? true : T ? T.hasHit && e.t >= T.a && e.t <= T.b : e.t > .02)) {
         const reach = planReach(e, p) + (p.run ? 14 : 0), ddx = (P.x - e.x) * e.facing;
         if ((p.around ? Math.abs(P.x - e.x) < reach : ddx > -hwOf(e) && ddx < reach) && Math.abs(P.y - e.y) < 24 && P.z < hhOf(e)) { e.hit = true; e.hitAt = e.t; playerDamage(Math.round(def.dmg * p.dmgMul), e.x, e.boss || p.dmgMul > 1.2); }
       }
@@ -1300,10 +1307,10 @@ function drawPlayer(sx, sy) {
 // Old Mossback's own effects, drawn on him in his own space: the sac glow filling for the Gale (with the gust's warning on the ground), the aura of a phase change
 function bossOverlays(e) {
   const S = BOSS_SCALE, f = e.facing < 0 ? -1 : 1;
-  if (e.state === 'wind' && e.plan && e.plan.gale) {
+  if (e.state === 'wind' && e.plan && (e.plan.gale || e.plan.spit || e.plan.roar)) {
     const k = clamp(e.t / e.windT, 0, 1);
     BossFX.draw(g, 'sac_glow', BossFX.frameAt('sac_glow', clock, true), f * 136 * S, -135 * S, 0, { anchor: 'mid', scale: .3 + k * .5, add: 1, alpha: .3 + .45 * k });
-    BossFX.loop(g, 'gale_tell', clock, f * (e.hw + 150), 2, 0, { flip: f < 0, alpha: .35 + .5 * k * (.7 + .3 * Math.sin(clock * 14)) });
+    if (e.plan.gale) BossFX.loop(g, 'gale_tell', clock, f * (e.hw + 150), 2, 0, { flip: f < 0, alpha: .35 + .5 * k * (.7 + .3 * Math.sin(clock * 14)) });
   }
   if (e.state === 'wind' && e.plan && e.plan.bramble) {   // the ground cracks in rings round him, leaving the gap unbroken
     const k = clamp(e.t / e.windT, 0, 1); if (e.bgap === undefined) e.bgap = Math.atan2((P.y - e.y) * 2.2, P.x - e.x) + rand(-1.2, 1.2);
