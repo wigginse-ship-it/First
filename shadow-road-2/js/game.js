@@ -665,7 +665,19 @@ function updateRings(dt) {
   rings = rings.filter((h) => h.t < 1.7);
 }
 function drawRings() {
-  return;   // the little code-drawn thorn triangles that rose along each ring are retired; the ring still damages, and the roots art still erupts where it ends
+  // the thorn triangles are retired. Each ring is now a subtle ripple on the ground: a thin pale-green wave that travels out and fades, broken at the safe gap so the gap stays readable
+  for (const h of rings) {
+    if (h.delay > 0) continue;
+    const fade = Math.min(1, h.t / .25) * Math.min(1, (1.7 - h.t) * 2.2), gapHalf = .3;
+    g.save(); g.lineCap = 'round';
+    for (const [lw, al, off] of [[5, .12, 0], [2.2, .42, 0], [1, .55, -1]]) {
+      g.strokeStyle = `rgba(190,232,170,${al * fade})`; g.lineWidth = lw;
+      g.beginPath(); g.ellipse(h.x, h.y + off, h.r, h.r / 2.2, 0, h.gap + gapHalf, h.gap + TAU - gapHalf); g.stroke();   // the arc that is not the gap
+    }
+    g.strokeStyle = `rgba(255,255,230,${.22 * fade})`; g.lineWidth = .8; g.beginPath(); g.ellipse(h.x, h.y - 1, h.r - 4, (h.r - 4) / 2.2, 0, h.gap + gapHalf + .1, h.gap + TAU - gapHalf - .1); g.stroke();
+    g.restore();
+  }
+  return;
   for (const h of rings) {
     if (h.delay > 0) continue;
     const fade = Math.min(1, h.t / .4) * Math.min(1, (1.7 - h.t) * 3);
@@ -1372,4 +1384,4 @@ Promise.all([Sprites.loadAll(), Env.boot()]).then(() => {
   if (/[?&]autostart=1/.test(location.search)) startGame();
 });
 requestAnimationFrame(frame);
-window.SR2 = { get scenery() { return scenery; }, solids, get dbg() { return { hitstop, slowmo, paused, mode, dtLast: last, clock, shake, zoomP, flashT, camX, lockX, impacts: impacts.length, parts: parts.length, fxs: fxs.length, projs: projs.length, bursts: bursts.length, hazards: typeof hazards !== 'undefined' ? hazards.length : -1 }; }, dev, devToggle, bindTimings, RAPIER, WEAPONS, Inv, setWeapon, gainWeapon, begin, get loot() { return loot; }, get buf() { return buf; }, get P() { return P; }, get enemies() { return enemies; }, get zone() { return zone; }, get mode() { return mode; }, get boss() { return boss; }, enterZone, startGame, spawnEnemy, get camX() { return camX; } };
+window.SR2 = { get scenery() { return scenery; }, solids, fireBramble, get rings() { return rings; }, get dbg() { return { hitstop, slowmo, paused, mode, dtLast: last, clock, shake, zoomP, flashT, camX, lockX, impacts: impacts.length, parts: parts.length, fxs: fxs.length, projs: projs.length, bursts: bursts.length, hazards: typeof hazards !== 'undefined' ? hazards.length : -1 }; }, dev, devToggle, bindTimings, RAPIER, WEAPONS, Inv, setWeapon, gainWeapon, begin, get loot() { return loot; }, get buf() { return buf; }, get P() { return P; }, get enemies() { return enemies; }, get zone() { return zone; }, get mode() { return mode; }, get boss() { return boss; }, enterZone, startGame, spawnEnemy, get camX() { return camX; } };
