@@ -16,7 +16,7 @@
 // Playing 0, 7, 1... gives one smooth swing; the legs' step sizes stay the same.
 const WALK_ORDER = [0, 7, 1, 2, 3, 4, 5, 6];
 // Whirlwind Kick (UL4): cells 5-12 were drawn out of turn (turning away, then back and forth); this is the order that turns the body through one smooth spin
-const WEAPON_KS = { gs: .89, hm: .84, bs: .97 };   // per weapon: each stance is sized so his standing height matches the rapier's (87) in the idle pose
+const WEAPON_KS = { gs: .89, hm: .84, bs: 1.02 };   // per weapon: each stance is sized so his standing height matches the rapier's (87) in the idle pose
 const WEAPON_K = .8;   // the weapon pack's figure, to the standing height of the other sets (tune here)
 const FIST_ORDER = { UL4: [0, 1, 2, 3, 5, 8, 4, 6, 9, 7, 10, 11, 12, 13, 14, 15] };
 const ART = {
