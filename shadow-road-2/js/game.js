@@ -823,7 +823,7 @@ function updateEnemy(e, dt) {
     case 'dead': break;   // the body stays where it fell until the zone ends
   }
   // boss phases (the notches on its bar: 67% and 34%)
-  if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.auraT = 1.4; e.auraPh = ph; BossFX.shed(e.x, e.y, e.hh, 16, 110); e.state = 'phase'; e.t = 0; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; } }
+  if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.auraT = 1.4; e.auraPh = ph; BossFX.shed(e.x, e.y, e.hh, 16, 110); e.state = 'phase'; e.t = 0; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; for (let i = 0; i < 7; i++) loot.push({ kind: 'shard', x: e.x + rand(-60, 60), y: e.y + rand(-14, 14), z: 40, vz: rand(160, 300), vx: rand(-90, 90), val: 2, t: 0 }); loot.push({ kind: 'heal', x: e.x + rand(-40, 40), y: e.y + 4, z: 40, vz: 240, vx: rand(-40, 40), val: 15, t: 0 }); } }   // a breather between phases: shards and a little health shake loose }
   if (e.state === 'idle' && dt > 0 && (Math.abs(e.x - x0) + Math.abs(e.y - y0)) / dt > 8) e.walkT = .18; else e.walkT = Math.max(0, (e.walkT || 0) - dt);   // on the move: play the walk
   if (!e.boss && !e.hidden && e.state !== 'enter' && !e.enterKind) pushOutOfScenery(e, Math.max(8, hwOf(e) * .5), e.state === 'air' || e.state === 'down' || e.state === 'hurt' || e.dead);
   e.y = clamp(e.y, FLOOR_TOP + 6, FLOOR_BOT);
