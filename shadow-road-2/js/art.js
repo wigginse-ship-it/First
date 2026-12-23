@@ -16,6 +16,7 @@
 // Playing 0, 7, 1... gives one smooth swing; the legs' step sizes stay the same.
 const WALK_ORDER = [0, 7, 1, 2, 3, 4, 5, 6];
 // Whirlwind Kick (UL4): cells 5-12 were drawn out of turn (turning away, then back and forth); this is the order that turns the body through one smooth spin
+const WEAPON_KS = { gs: .89, hm: .84, bs: .97 };   // per weapon: each stance is sized so his standing height matches the rapier's (87) in the idle pose
 const WEAPON_K = .8;   // the weapon pack's figure, to the standing height of the other sets (tune here)
 const FIST_ORDER = { UL4: [0, 1, 2, 3, 5, 8, 4, 6, 9, 7, 10, 11, 12, 13, 14, 15] };
 const ART = {
@@ -147,7 +148,7 @@ const Sprites = (() => {
     const WK = (await loadJs('art/grid/corwin/weapons.js')) ? window.WEAPONS_KIT : null;
     if (WK) await Promise.all(Object.keys(WK.clips).map(async (n) => {
       const c = WK.clips[n], img = await loadImg('art/grid/corwin/' + c.file); if (!img) return;
-      clips[n] = Array.from({ length: c.count }, (_, i) => ({ img, x: (i % WK.cols) * WK.cell[0], y: Math.floor(i / WK.cols) * WK.cell[1], w: WK.cell[0], h: WK.cell[1], pivot: WK.pivot, k: WEAPON_K, ms: c.ms[i], lift: c.lifts ? Math.max(0, c.lifts[i]) : c.airShift || 0 }));
+      clips[n] = Array.from({ length: c.count }, (_, i) => ({ img, x: (i % WK.cols) * WK.cell[0], y: Math.floor(i / WK.cols) * WK.cell[1], w: WK.cell[0], h: WK.cell[1], pivot: WK.pivot, k: WEAPON_KS[n.slice(0, 2)] || WEAPON_K, ms: c.ms[i], lift: c.lifts ? Math.max(0, c.lifts[i]) : c.airShift || 0 }));
       const slot = n.slice(n.indexOf('_') + 1);
       if (slot === 'idle' || slot === 'walk' || slot === 'run') a.clips[n] = { src: n, loop: 1, fps: 1000 / c.ms[0], timed: 1 };
       else if (c.active.length) a.clips[n] = { src: n, timed: 1, active: [Math.min(...c.active), Math.max(...c.active)], holdFrame: c.holdFrame, loopFrames: c.loopFrames };
