@@ -106,9 +106,17 @@ const BSX = (() => {
     stagger: () => { noise(.12, .16, 240, .7); noise(.3, .14, 900, .7, .05); thump(84, 32, .32, .28); tone(150, .4, 'sawtooth', .03, 70); },
     death: () => { noise(.9, .18, 380, .6); tone(90, 1, 'sawtooth', .05, 30); thump(62, 24, .8, .3); noise(.15, .12, 230, .7, .3); noise(.15, .08, 230, .7, .6); },
   };
-  // the Drake's wing-rakes: its whoosh fired every frame of the pass, a long rattling brrrrrr of claws on stone
-  // (once a bug in the first pass, now on purpose for both)
-  V.ty2.rake = () => { noise(.16, .13, 260, .7); noise(.12, .06, 700, .7, .02); }; // (its own wingbeat whoosh, fired as fast as it may: a low mechanical rattle)
+  // the Drake's wing-rakes: one long harsh rasp held the length of the pass, level and full to the end, then cut off:
+  // looping noise through bandpasses tuned to a note and its overtones, driven hard through a tanh waveshaper
+  const rasp = (f, dur, vol, drive, q, air) => { const t0 = actx.currentTime, sh = actx.createWaveShaper(), c = new Float32Array(1024), v = vol * VOLK;
+    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; c[i] = Math.tanh(x * drive) / Math.tanh(drive); } sh.curve = c;
+    const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + .01); g.gain.setValueAtTime(v, t0 + dur - .012); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800; sh.connect(lp).connect(g).connect(bus());
+    const src = actx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    [[1, 1], [2, .7], [3, .45], [4, .3]].forEach(([h, a0]) => { const bp = actx.createBiquadFilter(), a = actx.createGain(); bp.type = 'bandpass'; bp.Q.value = q; bp.frequency.value = f * h * PIT; a.gain.value = a0 * q * .9; src.connect(bp).connect(a).connect(sh); });
+    const bp = actx.createBiquadFilter(), a = actx.createGain(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1; a.gain.value = air; src.connect(bp).connect(a).connect(sh);
+    src.start(t0, Math.random() * .2); src.stop(t0 + dur + .02); };
+  V.ty2.rake = () => rasp(205, .95, .11, 8, 7, .6); // (held a full second, so quieter at its peak than the roar's)
   V.ty3 = {
     intro: () => { [98, 147, 196.5, 233].forEach((f, i) => tone(f * R(.99, 1.01), .8, 'sawtooth', .02, f * .9, i * .03)); noise(.7, .1, 700, .6); thump(64, 30, .5, .22); beat(392, .6, .008, 3.5, 'sine', 0, .1); },
     roar: () => { [104, 156, 208.5].forEach((f, i) => tone(f * R(.98, 1.02), .55, 'sawtooth', .022, f * .88, i * .025)); noise(.45, .1, 760, .6); thump(70, 32, .32, .18); },
@@ -293,7 +301,7 @@ const BSX = (() => {
     return null;
   };
   // how often each may sound (seconds): the hurt grunt at most every .6, calls never on top of each other
-  const GAP = { rake: .06, blink: .15, slash: .1, split: .5, shatter: .05, intro: 2, roar: .4, tell: .3, slam: .08, whoosh: .06, swing: .05, charge: .12, crunch: .08, shoot: .05, hurt: .6, stagger: .5, death: 2 };
+  const GAP = { rake: .4, blink: .15, slash: .1, split: .5, shatter: .05, intro: 2, roar: .4, tell: .3, slam: .08, whoosh: .06, swing: .05, charge: .12, crunch: .08, shoot: .05, hurt: .6, stagger: .5, death: 2 };
   const UNDER = { intro: 1, roar: .7, tell: .45, stagger: .5, death: 1.1 }; // (the corrupted lord's undertone, and how long)
   // each sound's level, set by rendering them all offline (sfxboss.cjs) against the core set: calls and deaths no louder
   // than the core roar and slam (about -10 dBFS at peak), wind-up cues near -19, hurt grunts near -20
