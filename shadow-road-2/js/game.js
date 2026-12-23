@@ -612,7 +612,7 @@ function killEnemy(e, dir, m) {
   e.vy = sideKick(e, m) * 1.2;
   if (wasLying) { e.vz = 0; e.vx = dir * 90; e.spin = 0; e.landAt = -1; }   // already lying: it stays lying, no second pop
   if (m && m.kill && !e.boss && Sprites.count(e.type, 'idle') > 0) {   // the weapon decides how it is left: cut in two, flattened into the street, or folded up
-    e.corpse = m.kill; e.cdir = dir; e.vz = 0; e.spin = 0; e.landAt = -1; e.rotA = 0; e.vy *= .3; e.vx = m.kill === 'smush' ? 0 : dir * (m.kill === 'halve' ? 30 : 60); e.bounce = false; e.wallOK = false;
+    e.corpse = m.kill; e.cdir = dir; e.vz = 0; e.spin = 0; e.landAt = -1; e.rotA = 0; e.vy = 0; e.vx = 0; e.z = 0; e.bounce = false; e.wallOK = false;   // it stays exactly where it was cut (the drawing does the flinging)
     if (m.kill === 'halve') { burst(e.x, e.y, e.z + hhOf(e) * .5, ['#FFFFFF', '#FFE9A8', '#BFE6FF'], 14, 'glint', dir, 1.3); sfx('crit', e.type, 2); }
     else if (m.kill === 'smush') { dustAt(e.x, e.y, 14, 1.8); impact('ring', e.x, e.y, 3, { life: .4, size: 46 + e.hw, flat: 1, col: '255,236,200' }); shake = Math.max(shake, 8); sfx('break'); }
     else { sfx('crit', e.type, 1); burst(e.x, e.y, e.z + hhOf(e) * .5, ['#FFFFFF', '#E8D8A8'], 8, 'glint', dir, 1); }
