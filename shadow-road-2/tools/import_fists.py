@@ -39,7 +39,7 @@ for cid, c in M['clips'].items():
     air = [v for v in clear if v > 4]
     shift = round(sum(air) / len(air)) if (len(air) >= n * .6 and cid.startswith('UA')) else 0     # an airborne clip: most frames have clearance under the feet
     kit['clips'][cid] = {'name': c['name'], 'file': 'fists/' + name, 'count': n, 'ms': c['ms'], 'active': c['activeZeroBased'], 'hits': c['hits'], 'airShift': shift}
-    if cid in ('UHURT','UDOWN','UGETUP','UKO','UJUMP','UDODGE','UVICTORY','URUN','RRUN'): kit['clips'][cid]['k'] = .7 if cid == 'UDODGE' else .74   # (the dodge's crouch reads bigger, so .7); the reactions pack draws the figure about 28% larger than the idle art (113 px against 88), so they play at .8
+    if cid in ('UHURT','UDOWN','UGETUP','UKO','UJUMP','UDODGE','UVICTORY','URUN','RRUN'): kit['clips'][cid]['k'] = .7 if cid == 'UDODGE' else .82 if cid in ('URUN', 'RRUN') else .74   # (the dodge's crouch reads bigger, so .7); the reactions pack draws the figure about 28% larger than the idle art (113 px against 88), so they play at .8
     if cid in ('UJUMP', 'UDOWN'): kit['clips'][cid]['lifts'] = clear   # the lift baked into each frame (the clearance under his feet), so the game can seat him on the jump's own height
     if c.get('loop'): kit['clips'][cid]['loop'] = 1
     if c.get('holdLast'): kit['clips'][cid]['holdLast'] = 1
