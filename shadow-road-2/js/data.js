@@ -82,6 +82,7 @@ const FISTS = {
 };
 for (const k in FISTS.tree) FISTS.tree[k].key = k;
 const WEAPONS = { fists: FISTS, rapier: RAPIER }, WEAPON_ORDER = ['fists', 'rapier'];
+const WEAPON_HOLD = .9;   // seconds he must stand over a dropped weapon to take it
 const WEAPON_DROP = .15;   // the chance that a foe drops a weapon you do not have yet (high for now)
 // TIMED_ATTACKS: a move whose animation comes with its own per-frame times (the art decides how long it takes and when it can hit)
 // takes its length (dur) and live window (h) from that art; the numbers above are what it had before, kept in dur0/h0.

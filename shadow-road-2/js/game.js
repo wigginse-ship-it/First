@@ -254,6 +254,7 @@ function drawWeaponPickup(l) {
   g.save(); g.globalCompositeOperation = 'lighter';
   const gr = g.createRadialGradient(x, y, 0, x, y, 20); gr.addColorStop(0, `rgba(255,236,180,${.9 * a})`); gr.addColorStop(.4, `rgba(240,196,106,${.35 * a})`); gr.addColorStop(1, 'rgba(240,196,106,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 20, 0, TAU); g.fill();
   g.restore();
+  if (l.hold > 0) { g.strokeStyle = '#FFF4D0'; g.lineWidth = 2.4; g.beginPath(); g.arc(x, y, 14, -Math.PI / 2, -Math.PI / 2 + TAU * l.hold / WEAPON_HOLD); g.stroke(); }   // filling while he stands over it
   g.fillStyle = '#FFF4D0'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 4, y); g.lineTo(x, y + 8); g.lineTo(x - 4, y); g.closePath(); g.fill();
   g.font = '700 7px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#F0C46A'; g.fillText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 14);
 }
@@ -770,9 +771,13 @@ function updateLoot(dt) {
   for (const l of loot) {
     l.t += dt; l.x += l.vx * dt; l.vx *= Math.pow(.2, dt);
     if (l.z > 0 || l.vz > 0) { l.vz -= GRAV * dt; l.z += l.vz * dt; if (l.z < 0) { l.z = 0; l.vz = 0; } }
-    if (l.t > .35 && P.state !== 'dead' && Math.abs(l.x - P.x) < 26 && Math.abs(l.y - P.y) < 20) {
+    if (l.kind === 'weapon') {   // a weapon is not grabbed in passing: stand over it for a moment (the ring fills; step off and it drains)
+      const on = l.t > .35 && l.z <= 0 && P.state !== 'dead' && Math.abs(l.x - P.x) < 24 && Math.abs(l.y - P.y) < 18;
+      l.hold = clamp((l.hold || 0) + (on ? dt : -dt * 1.5), 0, WEAPON_HOLD);
+      if (l.hold >= WEAPON_HOLD) { l.got = true; sfx('pick'); gainWeapon(l.weapon); }
+    } else if (l.t > .35 && P.state !== 'dead' && Math.abs(l.x - P.x) < 26 && Math.abs(l.y - P.y) < 20) {
       l.got = true; sfx('pick');
-      if (l.kind === 'weapon') gainWeapon(l.weapon); else if (l.kind === 'shard') { save.shards += l.val; runShards += l.val; } else if (l.kind === 'sigil') save.sigils += l.val; else if (l.kind === 'heal') { P.hp = Math.min(MAX_HP, P.hp + l.val); floatText(P.x, P.y, 80, '+' + l.val, '#7EC2B0', 12); }
+      if (l.kind === 'shard') { save.shards += l.val; runShards += l.val; } else if (l.kind === 'sigil') save.sigils += l.val; else if (l.kind === 'heal') { P.hp = Math.min(MAX_HP, P.hp + l.val); floatText(P.x, P.y, 80, '+' + l.val, '#7EC2B0', 12); }
     }
   }
   loot = loot.filter((l) => !l.got && l.t < (l.kind === 'weapon' ? 120 : 40));
