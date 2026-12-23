@@ -1656,7 +1656,7 @@
   function plantCrutch(e, i, hpK, grow) {
     const [fx, fy] = CRUTCH_FEET[i], c = spawnEnemy('w6crutch', 1, false);
     c.x = clamp(e.x + fx, leftWall() + 20, rightWall() - 20); c.y = FLOOR_TOP + fy; c.z = 0; c.facing = 1; c.w6i = i; c.elite = false; c.guard = c.guardMax = 0;
-    c.hp = c.maxHp = Math.round(c.def.hp * (1 + .5 * save.cycle) * worldDiff().hp * hpK * (save.cycle | 0 ? 1 : .7)); // (never armored: these are props, not fighters)
+    c.hp = c.maxHp = Math.round(c.def.hp * (1 + .5 * save.cycle) * worldDiff().hp * hpK * (save.cycle | 0 ? NG_HP_K : .7)); // (never armored: these are props, not fighters)
     if (!grow) { c.ent = null; c.state = 'w6crutch'; } else { c.ent = { kind: 'w6sprout', t: 0, max: 1.1 }; c.state = 'enter'; }
     const [ax, ay] = anchorAt(e, i); c.w6top = [ax - c.x, ay - c.y]; B.crutches.push(c); return c;
   }

@@ -180,7 +180,7 @@ function spawnEnemy(type, side, isBoss) {
   let forceElite = false;
   if (!isBoss && type.endsWith('*')) { type = type.slice(0, -1); forceElite = stageIdx >= 1; }
   const def = isBoss ? BOSSES[type] : EDEF[type];
-  const wd = worldDiff(), hp = Math.round(scaleStat(def.hp, .8) * ngPow() * (isBoss ? wd.boss * (stageIdx <= 1 ? 1 + .5 * Math.min(5, save.cycle || 0) : 1) * (stageIdx === 0 && save.cycle ? .85 : 1) : wd.hp * (stageIdx <= 1 && save.cycle ? 1.3 : 1) * (save.cycle ? (stageIdx < 5 ? 1.25 : stageIdx === 7 ? 1.12 : 1) : 1)) * (!isBoss && def.ranged && !def.poise ? .65 : 1)); // (in New Game+ the first two worlds' bosses, built for a fresh start, get +50% health a cycle on top) shooters are fragile: close the gap and they drop fast (the armored tank isn't)
+  const wd = worldDiff(), hp = Math.round(scaleStat(def.hp, .8) * ngPow() * (save.cycle | 0 ? NG_HP_K : 1) * (isBoss ? wd.boss * (stageIdx <= 1 ? 1 + .5 * Math.min(5, save.cycle || 0) : 1) * (stageIdx === 0 && save.cycle ? .85 : 1) : wd.hp * (stageIdx <= 1 && save.cycle ? 1.3 : 1) * (save.cycle ? (stageIdx < 5 ? 1.25 : stageIdx === 7 ? 1.12 : 1) : 1)) * (!isBoss && def.ranged && !def.poise ? .65 : 1)); // (in New Game+ the first two worlds' bosses, built for a fresh start, get +50% health a cycle on top) shooters are fragile: close the gap and they drop fast (the armored tank isn't)
   // (in New Game+ bosses hit harder still: +30% a cycle, in dmg below)
   const e = { type, def, boss: !!isBoss, x: side > 0 ? camX + VW + 40 : camX - 40, y: isBoss ? 300 : rand(FLOOR_TOP + 14, FLOOR_BOT - 6),
     z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side, hp, maxHp: hp, hw: def.hw, hh: def.hh,
@@ -408,6 +408,7 @@ function wind(e, t) {
 }
 // each new cycle every foe has that much more health again (on top of its own increase)
 const ngPow = () => 1 + .5 * (save.cycle || 0);
+const NG_HP_K = .8; // (New Game+ and later: every foe and lord a fifth less health than the cycle's scaling alone would give)
 const ngCd = () => Math.max(.72, 1 - .09 * (save.cycle || 0)); // in later cycles foes press their attacks sooner
 function recover(e, t) { e.state = 'recover'; e.t = t; e.cd = (bossEase(e) && bossEase(e).cd || 1) * rand(e.def.cd[0], e.def.cd[1]) * worldDiff().cd * ngCd() * (save.cycle && !e.boss && (stageIdx < 5 || stageIdx === 7) ? .85 : 1); } // (New Game+ foes, fewer at once, come back at him quicker; the Trump worlds were tuned on their own, Lorraine aside)
 // extension points: other files can add attack plans (PLAN_FX[plan](e)), their tells (TELL_FX[plan](e, t, k)) and hazard kinds
