@@ -233,10 +233,16 @@ function begin(m) {
   if (m.launcher) P.holdUsed = true;
   sfx('swing'); P.running = false;
 }
+// the dodge's whoosh (as in SR1): dark afterimages of him left along the dash, fading, and a few speed streaks off his back
+const dashGhosts = [], dashStreaks = [], dashFx = { t: 0 };
+function dashGhost(pale) { if (dashGhosts.length > 24) dashGhosts.shift(); const [clip, fi] = playerClip(); dashGhosts.push({ x: P.x, y: P.y, z: P.z, facing: P.facing, clip, fi, scale: P.shrink, t: pale ? .22 : .3, max: pale ? .22 : .3, a: pale ? .32 : .5, pale }); }
+function dashStreak(dir) { for (let i = 0; i < 3; i++) dashStreaks.push({ x: P.x - dir * rand(0, 14), y: P.y, z: rand(8, 58), len: rand(26, 56), dir, t: .2, max: .2 }); }
+function dashFxTick(dt) { for (const a of [dashGhosts, dashStreaks]) for (let i = a.length - 1; i >= 0; i--) { a[i].t -= dt; if (a[i].t <= 0) a.splice(i, 1); } }
 function startDodge() {
-  if (weaponNow().parry && !input.mx && !input.my && (P.parryCd || 0) <= 0) { startParry(); return; }   // no direction held: a parry, not a dodge
+  if (weaponNow().parry && !input.mx && !input.my && (P.parryCd || 0) <= 0) { dashGhost(true); startParry(); return; }   // no direction held: a parry, not a dodge
   const dx = input.mx || P.facing, dy = input.my;
   P.state = 'dodge'; sfx('dodge'); P.t = .28; P.seq = ''; P.dvx = dx * 330; P.dvy = dy * 150; if (Math.abs(dx) > 0) P.facing = sgn(dx); P.inv = Math.max(P.inv, .3); P.running = false;
+  P.dashGT = 0; dashGhost(); dashStreak(P.facing); dashFx.t = 0;
 }
 // ----- the parry: raise the blade in place; a blow landing inside the window is turned aside and answered with the Riposte -> Parry Flourish
 function startParry() {
@@ -405,7 +411,7 @@ function stopAtFoe(prevX) {
 function updatePlayer(dt) {
   // the sword is drawn while a foe is about (or one is coming) and for a few seconds after a fight; otherwise he walks sheathed
   P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.some((e) => !e.dead) || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.w === 'rapier';   // the Rapier stays drawn the whole time it is equipped (the drawn idle, walk and run); bare-handed there is no sword
-  P.animT += dt; P.edge = Math.max(0, (P.edge || 0) - dt); P.dodgeFx = Math.max(0, (P.dodgeFx || 0) - dt); P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
+  dashFxTick(dt); P.animT += dt; P.edge = Math.max(0, (P.edge || 0) - dt); P.dodgeFx = Math.max(0, (P.dodgeFx || 0) - dt); P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
   if (P.z <= 0 && P.vz <= 0) P.hopFlag = false;
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
   if (P.seqT > 0) { P.seqT -= dt; if (P.seqT <= 0) P.seq = ''; }
@@ -475,6 +481,7 @@ function updatePlayer(dt) {
     case 'pwait': updatePwait(dt); break;
     case 'dodge':
       P.t -= dt; P.x += P.dvx * dt; P.y += P.dvy * dt; P.dvx *= Math.pow(.15, dt);
+      if ((P.dashGT = (P.dashGT || 0) - dt) <= 0 && P.t > .03) { P.dashGT = .03; dashGhost(); if (Math.random() < .55) dashStreak(P.facing); }
       if (P.t < .2 && want('light')) { begin(weaponNow().tree.R); break; }
       if (P.t < .2 && want('heavy')) { begin(weaponNow().tree.RH); break; }               // Heavy out of a dodge: the overhead smash
       if (P.t <= 0) P.state = 'free';
@@ -1031,7 +1038,7 @@ function floatText(x, y, z, text, col, size) { floats.push({ x, y, z, text, col,
 let bannerT = 0;
 function banner(t, s, dur) { $('#bt').textContent = t; $('#bs').textContent = s || ''; $('#banner').classList.add('on'); bannerT = dur || 2.4; }
 function enterZone(i) {
-  zoneIdx = i; zone = LEVEL1.zones[i]; bossReady = !zone.boss; if (zone.boss) Sprites.ensureBoss().then(() => { bossReady = true; }, () => { bossReady = true; }); else Sprites.dropBoss(); if (i > 0) retryZone = i; Env.loadZone(zone.id).then(() => { if (zone && zone === LEVEL1.zones[i]) { } }); scenery = Env.build(zone); Env.motes(zone.id);
+  zoneIdx = i; zone = LEVEL1.zones[i]; setZoom(zone.boss ? 1.0 : 1.3); bossReady = !zone.boss; if (zone.boss) Sprites.ensureBoss().then(() => { bossReady = true; }, () => { bossReady = true; }); else Sprites.dropBoss(); if (i > 0) retryZone = i; Env.loadZone(zone.id).then(() => { if (zone && zone === LEVEL1.zones[i]) { } }); scenery = Env.build(zone); Env.motes(zone.id);
   BossFX.clear(); rings = []; offerFly = []; enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
   props = (zone.pods || []).map((x) => ({ kind: 'pod', x, y: FLOOR_TOP + 46 + (x % 3) * 18, broken: false, t: 0 }));
   if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: k % 2 ? FLOOR_BOT - 22 : FLOOR_TOP + 24, cd: 2 + k * .8, looted: false }));
@@ -1248,6 +1255,10 @@ function drawShadow(x, y, w, h = 0) {
   g.restore();
   g.save(); g.translate(x, y); g.scale(1, .28); const c = g.createRadialGradient(0, 0, 0, 0, 0, w * .85); c.addColorStop(0, `rgba(4,3,10,${Math.min(.75, a * 1.5)})`); c.addColorStop(1, 'rgba(4,3,10,0)'); g.fillStyle = c; g.beginPath(); g.arc(0, 0, w * .85, 0, TAU); g.fill(); g.restore();   // the dark core right under him
 }
+function drawDashFx() {
+  for (const d of dashGhosts) { const k = d.t / d.max; Sprites.draw(g, 'corwin', d.clip, d.fi, d.x, d.y - d.z, { flip: d.facing < 0, scale: d.scale, flash: d.pale ? .55 : .85, flashCol: d.pale ? '190,205,255' : '48,30,92', alpha: d.a * k, noLight: 1 }); }
+  for (const s of dashStreaks) { const k = s.t / s.max, x0 = s.x - s.dir * (1 - k) * 18; g.save(); g.globalAlpha = .55 * k; g.strokeStyle = '#E8E4FF'; g.lineWidth = 1.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, s.y - s.z); g.lineTo(x0 - s.dir * s.len * (.5 + .5 * k), s.y - s.z); g.stroke(); g.restore(); }
+}
 function drawPlayer(sx, sy) {
   if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
   const [clip, fi] = playerClip(); drawShadow(sx, sy, 20 * P.shrink, Math.max(0, P.z));
@@ -1367,6 +1378,7 @@ function render() {
   for (const l of loot) list.push({ y: l.y, f: () => l.kind === 'weapon' ? drawWeaponPickup(l) : Env.pickup(g, l, l.t) });
   for (const h of scenery.hide) if (h.x > camX - 200 && h.x < camX + VWZ + 200) list.push({ y: h.y, f: () => Env.hideDraw(g, h, zone) });
   for (const e of enemies) list.push({ y: e.dead && e.z <= 0 ? e.y - 40 : e.y, f: () => drawEnemy(e, e.x, e.y) });
+  list.push({ y: P.y - .1, f: drawDashFx });
   list.push({ y: P.y, f: () => drawPlayer(P.x, P.y) });
   list.sort((a, b) => a.y - b.y); for (const it of list) it.f();
   drawParts(); drawImpacts(); Env.draw(g); BossFX.drawAll(g); drawRings();

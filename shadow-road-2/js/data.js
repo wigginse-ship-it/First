@@ -4,7 +4,8 @@
 // fights feel the same. What changes is the art: nothing here draws anything. Every fighter is a sprite entity (art.js).
 
 const VW = 640, VH = 360, FLOOR_TOP = 238, FLOOR_BOT = 346;
-const ZOOM = 1.3, VWZ = VW / ZOOM;   // the world is drawn ZOOM times larger (anchored to the bottom); VWZ is how much of the street then fits on screen
+let ZOOM = 1.3, VWZ = VW / ZOOM;   // (the Grove, the boss arena, is pulled back: setZoom)
+function setZoom(z) { ZOOM = z; VWZ = VW / z; }   // the world is drawn ZOOM times larger (anchored to the bottom); VWZ is how much of the street then fits on screen
 const GRAV = 1000, SPX = 112, SPY = 72, RUN = 240, JUMP = 360, W_SPEED = 1.24; // (the rapier's pace)
 const P_ = Math.PI, TAU = Math.PI * 2;
 const MAX_HP = 100;

@@ -216,7 +216,7 @@ const Sprites = (() => {
     if (o.flash > 0) {
       tmp.width = fr.w; tmp.height = fr.h; tg.clearRect(0, 0, fr.w, fr.h);
       tg.drawImage(img, fr.x, fr.y, fr.w, fr.h, 0, 0, fr.w, fr.h);
-      tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = `rgba(255,255,255,${Math.min(1, o.flash)})`; tg.fillRect(0, 0, fr.w, fr.h); tg.globalCompositeOperation = 'source-over';
+      tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = `rgba(${o.flashCol || '255,255,255'},${Math.min(1, o.flash)})`; tg.fillRect(0, 0, fr.w, fr.h); tg.globalCompositeOperation = 'source-over';
       g.drawImage(tmp, -fr.pivot[0], -fr.pivot[1]);
     } else if (LIGHT.on && !o.noLight) {
       // one light for the whole street: sun from the upper left. Warm on the lit side and head, cool blue in the shade of the lower right, a little green bounced up from the grass at the feet.
