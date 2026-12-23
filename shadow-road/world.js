@@ -408,7 +408,7 @@ function wind(e, t) {
 }
 // each new cycle every foe has that much more health again (on top of its own increase)
 const ngPow = () => 1 + .5 * (save.cycle || 0);
-const NG_HP_K = .8; // (New Game+ and later: every foe and lord a fifth less health than the cycle's scaling alone would give)
+const NG_HP_K = .6; // (New Game+ and later: every foe and lord 40% less health than the cycle's scaling alone would give)
 const ngCd = () => Math.max(.72, 1 - .09 * (save.cycle || 0)); // in later cycles foes press their attacks sooner
 function recover(e, t) { e.state = 'recover'; e.t = t; e.cd = (bossEase(e) && bossEase(e).cd || 1) * rand(e.def.cd[0], e.def.cd[1]) * worldDiff().cd * ngCd() * (save.cycle && !e.boss && (stageIdx < 5 || stageIdx === 7) ? .85 : 1); } // (New Game+ foes, fewer at once, come back at him quicker; the Trump worlds were tuned on their own, Lorraine aside)
 // extension points: other files can add attack plans (PLAN_FX[plan](e)), their tells (TELL_FX[plan](e, t, k)) and hazard kinds
