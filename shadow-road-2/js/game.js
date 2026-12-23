@@ -964,7 +964,7 @@ function updateLoot(dt) {
     l.t += dt; l.x += l.vx * dt; l.vx *= Math.pow(.2, dt);
     if (l.z > 0 || l.vz > 0) { l.vz -= GRAV * dt; l.z += l.vz * dt; if (l.z < 0) { l.z = 0; l.vz = 0; } }
     if (l.kind === 'weapon') {   // a weapon is not grabbed in passing: stand over it for a moment (the ring fills; step off and it drains)
-      const on = l.t > .35 && l.z <= 0 && P.state !== 'dead' && Math.abs(l.x - P.x) < 24 && Math.abs(l.y - P.y) < 18;
+      const on = l.t > .35 && l.z <= 0 && P.state !== 'dead' && Math.abs(l.x - P.x) < 44 && Math.abs(l.y - P.y) < 30;
       l.hold = clamp((l.hold || 0) + (on ? dt : -dt * 1.5), 0, WEAPON_HOLD);
       if (l.hold >= WEAPON_HOLD) { l.got = true; sfx('pick'); gainWeapon(l.weapon); }
     } else if (l.t > .35 && P.state !== 'dead' && Math.abs(l.x - P.x) < 26 && Math.abs(l.y - P.y) < 20) {
