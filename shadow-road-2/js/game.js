@@ -431,7 +431,7 @@ function critChance(e) {
 }
 function strike(e, m) {
   const dir = m.around ? (Math.sign(e.x - P.x) || P.facing) : P.facing, crit = !!m.crit || Math.random() < critChance(e);
-  let dmg = Math.round(m.dmg * (P.w === 'fists' ? FISTS_DMG : 1) * rand(.9, 1.1) * (crit ? 2.8 : .78));
+  let dmg = Math.round(m.dmg * (P.w === 'fists' ? FISTS_DMG : 1) * rand(.9, 1.1) * (crit ? (P.w === 'fists' ? 3.6 : 2.8) : .78));
   if (P.z > 15 && e.z > 6) dmg = Math.round(dmg * 1.25);
   if (e.shrink < .8) dmg = Math.round(dmg * 1.4);
   if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * .75));
