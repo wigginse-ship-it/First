@@ -45,6 +45,10 @@ C = [round(M['cell'][0] * SHRINK), round(M['cell'][1] * SHRINK)]
 PIV = [round(M['pivot'][0] * SHRINK), round(M['pivot'][1] * SHRINK)]
 AIR = ('A', 'AA', 'AAA', 'JH', 'AH', 'DA', 'AL')
 kit = {'cell': C, 'pivot': PIV, 'cols': M['columns'], 'clips': {}}
+OLD = os.path.join(root, 'weapons.js'); old = None
+if os.path.exists(OLD):   # a pack for one weapon replaces only that weapon's clips; the others stay
+    t = open(OLD).read(); old = json.loads(t[t.index('=') + 1:].strip().rstrip(';'))
+MULT = {'gs': 1.5, 'hm': 1.7, 'bs': 1.2}   # a pack with no damageMultiplier of its own keeps the weapon's usual one
 done = {}
 for cid, c in M['clips'].items():
     wid, slot = cid.split('-', 1)
@@ -67,13 +71,16 @@ for cid, c in M['clips'].items():
     k = {'name': c['name'], 'file': path, 'count': n, 'ms': c['ms'], 'active': c['activeZeroBased'], 'hits': c['hits']}
     if slot in AIR and len(air) >= n * .5: k['airShift'] = round(sum(air) / len(air))
     if slot in ('JUMP', 'DOWN', 'GETUP', 'KO', 'DODGE'): k['lifts'] = clear   # the lift baked into each frame, so the game can seat him
-    if c.get('rootX'): k['reach'] = {'rootX': c['rootX'], 'drawX': c['drawX'], 'mult': c['damageMultiplier'], 'strikes': [[s['frame'], s['tipX'], s['tipY'], s['radius']] for s in c.get('strikes', [])]}   # the advance: the body travels rootX (original art px) while he swings; drawX nudges the sprite only; strikes are the weapon tip at each contact (reach.mjs in the pack)
+    if c.get('rootX'): k['reach'] = {'rootX': c['rootX'], 'drawX': c['drawX'], 'mult': c.get('damageMultiplier', MULT.get(wid.lower(), 1)), 'drawY': c.get('drawY', []), 'strikes': [[s['frame'], s['tipX'], s['tipY'], s['radius']] for s in c.get('strikes', [])]}   # the advance: the body travels rootX (original art px) while he swings; drawX nudges the sprite only; strikes are the weapon tip at each contact (reach.mjs in the pack)
     if c.get('loop'): k['loop'] = 1
     if c.get('holdLast'): k['holdLast'] = 1
     if c.get('loopFrames'): k['loopFrames'] = [c['loopFrames'][0] - 1, c['loopFrames'][1] - 1]   # zero-based, inclusive
     if c.get('holdFrame'): k['holdFrame'] = c['holdFrame'] - 1
     kit['clips'][cid.lower().replace('-', '_')] = k
     print(cid, c['name'], n, 'frames', k.get('airShift', ''))
-open(os.path.join(root, 'weapons.js'), 'w').write('window.WEAPONS_KIT = ' + json.dumps(kit, separators=(',', ':')) + ';\n')
+if old:
+    mine = {k.split('_')[0] for k in kit['clips']}
+    kit['clips'] = {**{k: v for k, v in old['clips'].items() if k.split('_')[0] not in mine}, **kit['clips']}
+open(OLD, 'w').write('window.WEAPONS_KIT = ' + json.dumps(kit, separators=(',', ':')) + ';\n')
 tot = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(os.path.join(root, 'weapons')) for f in fs) // 1024
 print('written', len(done), 'sheets', tot, 'KB')

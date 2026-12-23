@@ -142,30 +142,30 @@ const HAMMER = {
   },
 };
 const BSTAFF = {
-  id: 'bstaff', kit: 'bs', name: 'Bowstaff', reach: 54, parry: 0, desc: 'Long reach, spins that hit all around, and big acrobatics.', airHold: { light: 'AL', heavy: 'AH', t: .22 }, holdX: .3,
+  id: 'bstaff', kit: 'bs', name: 'Bowstaff', reach: 54, parry: 0, desc: 'Long reach, spins that hit all around, and big acrobatics.', airHold: { light: 'AL', heavy: 'AH', t: .22 }, holdX: .3, autoTwin: 1,
   tree: {
     L:    { name: 'Jab Strike', dur: .25, h: [.4, .6], x1: 72, dmg: 7, kb: 50, lunge: 50, noStun: 1, clip: 'bs_l' },
     LL:   { name: 'Reverse End', dur: .3, h: [.4, .6], x1: 66, dmg: 9, kb: 80, lunge: 40, depth: 26, noStun: 1, clip: 'bs_ll' },
-    LLL:  { name: 'Twin Twirl', dur: .43, h: [.4, .8], x1: 66, dmg: 14, kb: 60, lunge: 40, twin: [[5, .4, 0], [6, .6, 30]], clip: 'bs_lll' },
-    LLLL: { name: 'Spinning Finish', dur: .53, h: [.3, .8], x1: 72, dmg: 22, kb: 260, around: 1, power: 1, twin: [[6, .45, 0], [12, .55, 160]], clip: 'bs_llll' },
+    LLL:  { name: 'Twin Twirl', dur: .43, h: [.4, .8], x1: 66, dmg: 14, kb: 60, lunge: 40,clip: 'bs_lll' },
+    LLLL: { name: 'Spinning Finish', dur: .53, h: [.3, .8], x1: 72, dmg: 22, kb: 260, around: 1, power: 1,finKb: 160, clip: 'bs_llll' },
     H:    { name: 'Reaping Wheel', dur: .57, h: [.4, .6], x1: 88, dmg: 13, kb: 110, launch: 240, lunge: 120, depth: 26, power: 1, kill: 'bend', clip: 'bs_h' },
-    HH:   { name: 'Turning Tide', dur: .61, h: [.3, .8], x1: 92, dmg: 24, kb: 90, around: 1, depth: 30, lunge: 90, power: 1, twin: [[4, .2, 0], [5, .2, 0], [6, .3, 40], [7, .3, 60]], kill: 'bend', clip: 'bs_hh' },
+    HH:   { name: 'Turning Tide', dur: .61, h: [.3, .8], x1: 92, dmg: 24, kb: 90, around: 1, depth: 30, lunge: 90, power: 1,kill: 'bend', finKb: 60, clip: 'bs_hh' },
     HHH:  { name: 'Mountain Fall', dur: .64, h: [.4, .6], x1: 92, dmg: 22, kb: 120, launch: 220, lunge: 150, depth: 26, spike: 1, bounce: 1, slam: 80, power: 2, kill: 'bend', clip: 'bs_hhh' },
-    LH:   { name: 'Rising Spiral', dur: .64, h: [.3, .9], x1: 70, dmg: 24, kb: 170, launch: 440, around: 1, lunge: 340, power: 1, twin: [[4, .2, 0], [5, .2, 0], [6, .3, 0], [7, .3, 0]], clip: 'bs_lh' },
-    HL:   { name: 'Pole Flip', dur: .61, h: [.3, .9], x1: 76, dmg: 26, kb: 160, lunge: 260, power: 2, bounce: 1, twin: [[7, .3, 0], [12, .7, 60, { slam: 70 }]], kill: 'bend', clip: 'bs_hl' },
-    LLH:  { name: 'Windmill', dur: .91, h: [.2, .95], x1: 70, dmg: 40, kb: 40, around: 1, lunge: 60, power: 0, twin: [[4, .07, 0], [5, .07, 0], [6, .07, 0], [7, .08, 0], [8, .08, 0], [9, .08, 0], [10, .09, 0], [11, .1, 0], [12, .36, 290, { power: 2, wall: 1, around: 0, x1: 84 }]], clip: 'bs_llh' },
+    LH:   { name: 'Rising Spiral', dur: .64, h: [.3, .9], x1: 70, dmg: 24, kb: 170, launch: 440, around: 1, lunge: 340, power: 1,clip: 'bs_lh' },
+    HL:   { name: 'Pole Flip', dur: .61, h: [.3, .9], x1: 76, dmg: 26, kb: 160, lunge: 260, power: 2, bounce: 1,kill: 'bend', finKb: 60, finOver: { slam: 70 }, clip: 'bs_hl' },
+    LLH:  { name: 'Windmill', dur: .91, h: [.2, .95], x1: 70, dmg: 40, kb: 40, around: 1, lunge: 60, power: 0,finW: 2, finKb: 290, finOver: { power: 2, wall: 1, around: 0 }, clip: 'bs_llh' },
     X:    { name: 'Rising Pole', dur: .5, h: [.33, .62], x1: 68, dmg: 10, kb: 40, launch: 580, launcher: 1, power: 1, launchVz: 200, hold: 'auto', clip: 'bs_x' },
     A:    { name: 'Wheel Cut', dur: .36, h: [.4, .6], x1: 86, dmg: 10, kb: 60, launch: 110, around: 1, hover: 1, power: 1, clip: 'bs_a' },
     AA:   { name: 'Somersault Wheel', dur: .38, h: [.4, .6], x1: 86, dmg: 11, kb: 60, launch: 120, around: 1, hover: 1, power: 1, clip: 'bs_aa' },
-    AAA:  { name: 'Falling Star', dur: .49, h: [.3, .9], x1: 84, dmg: 24, kb: 200, spike: 1, bounce: 1, power: 2, twin: [[5, .4, 0], [8, .6, 60]], clip: 'bs_aaa' },
-    JH:   { name: 'Halo Sweep', dur: .57, h: [.3, .8], x1: 98, dmg: 14, kb: 150, launch: 130, around: 1, hover: 1, power: 1, twin: [[4, .3, 0], [5, .3, 0], [6, .4, 0]], clip: 'bs_jh' },
-    AL:   { name: 'Helicopter', dur: .99, h: [.5, .8], x1: 90, dmg: 18, kb: 100, launch: 120, around: 1, hover: 1, power: 1, hold: 'auto', holdKey: 'light', twin: [[7, .25, 0], [8, .5, 40], [9, .25, 0]], clip: 'bs_al' },
+    AAA:  { name: 'Falling Star', dur: .49, h: [.3, .9], x1: 84, dmg: 24, kb: 200, spike: 1, bounce: 1, power: 2,finKb: 60, clip: 'bs_aaa' },
+    JH:   { name: 'Halo Sweep', dur: .57, h: [.3, .8], x1: 98, dmg: 14, kb: 150, launch: 130, around: 1, hover: 1, power: 1,clip: 'bs_jh' },
+    AL:   { name: 'Helicopter', dur: .99, h: [.5, .8], x1: 90, dmg: 18, kb: 100, launch: 120, around: 1, hover: 1, power: 1, hold: 'auto', holdKey: 'light',clip: 'bs_al' },
     AH:   { name: 'Javelin Fall', dur: .5, h: [.4, .6], x1: 82, dmg: 24, kb: 200, dive: 1, diveHold: 4, shock: 85, bounce: 1, power: 2, clip: 'bs_ah' },
     DA:   { name: 'Flying Lance', dur: .45, h: [.4, .6], x1: 96, dmg: 13, kb: 320, fly: 1, power: 1, wall: 1, clip: 'bs_da' },
     D:    { name: 'Comet Sweep', dur: .73, h: [.4, .6], x1: 80, dmg: 16, kb: 280, lunge: 360, power: 1, clip: 'bs_d' },
     DX:   { name: 'Spear Rush', dur: .5, h: [.4, .6], x1: 104, dmg: 16, kb: 400, lunge: 520, power: 2, wall: 1, kill: 'bend', clip: 'bs_dx' },
     R:    { name: 'Darting Strike', dur: .43, h: [.4, .6], x1: 84, dmg: 13, kb: 260, lunge: 300, power: 1, clip: 'bs_r' },
-    RH:   { name: 'Vaulting Reversal', dur: .77, h: [.3, .9], x1: 90, dmg: 30, kb: 300, power: 2, twin: [[8, .3, 0], [13, .7, 150]], kill: 'bend', clip: 'bs_rh' },
+    RH:   { name: 'Vaulting Reversal', dur: .77, h: [.3, .9], x1: 90, dmg: 30, kb: 300, power: 2,kill: 'bend', finKb: 150, clip: 'bs_rh' },
   },
 };
 for (const W of [GSWORD, HAMMER, BSTAFF]) for (const k in W.tree) W.tree[k].key = k;
@@ -192,6 +192,10 @@ function bindTimings() {
     m.dur = tot / 1000 / (m.rate || 1); m.h = [t0 / tot, t1 / tot]; m.timedBy = m.clip;
     m.chainAt = (window.KIT && KIT.chain && KIT.chain[c.src]) ? KIT.chain[c.src] / 1000 / (m.rate || 1) : 0;   // the art's own branch point: a queued press leaves the recovery frames out from here
     if (m.chainEarly) m.chainAt = t1 / 1000 / (m.rate || 1) + .04;   // a queued press leaves the Lunge's recovery out: the next blow starts just after the thrust has landed
+    if (W.autoTwin && c.reach && c.reach.strikes.length > 1) {   // the Bowstaff pack: every strike of a spin is its own hit; the move's damage is shared out across them (the finisher may weigh more)
+      const S = c.reach.strikes, wt = S.map((_, i) => (i === S.length - 1 ? m.finW || 1 : 1)), tw = wt.reduce((a, b) => a + b, 0);
+      m.twin = S.map((st, i) => [st[0] - 1, wt[i] / tw, i === S.length - 1 ? (m.finKb || 0) : 0].concat(i === S.length - 1 && m.finOver ? [m.finOver] : []));
+    } else if (W.autoTwin) m.twin = null;
     if (m.twin) m.winK = m.twin.map(([f, frac, kb, over]) => { const [a, b] = Sprites.spanMs('corwin', m.clip, f, f); return [a / tot, b / tot, frac, kb, over]; }); else m.winK = null;   // separate live windows, each its own hit
     if (c.reach) {   // the weapon pack's advancing attacks: the body travels with the swing, the hit lands at the weapon tip, and the damage carries the weapon's multiplier
       const R = c.reach, sc = R.sc, xr = (st) => Math.round((st[1] + st[3]) * sc);

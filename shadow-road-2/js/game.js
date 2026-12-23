@@ -400,7 +400,7 @@ function reachAt(m, t) {
   const R = m.reach, L = Sprites.msList('corwin', m.clip); let ms = Math.max(0, t * 1000 * (m.rate || 1)), f = 0;
   while (f < L.length - 1 && ms >= L[f]) { ms -= L[f]; f++; }
   const u = clamp(ms / L[f], 0, 1), x = R.rootX;
-  return { frame: f, travel: x[f] + (x[f + 1] - x[f]) * u, drawX: R.drawX[f] || 0 };
+  return { frame: f, travel: x[f] + (x[f + 1] - x[f]) * u, drawX: R.drawX[f] || 0, drawY: (R.drawY && R.drawY[f]) || 0 };
 }
 function stopAtFoe(prevX) {
   for (const e of enemies) {
@@ -575,7 +575,16 @@ function strike(e, m) {
   }
   hurtEnemy(e, Math.max(1, dmg), dir, m, crit);
 }
+// a boss caught mid-roar or mid-change cannot be hurt: the blow glances off
+function bossSafe(e) { return e.boss && !e.dead && (e.state === 'roar' || e.state === 'phase' || e.enterKind === 'intro'); }
+// and the roar throws him clear of it: a shove that carries the player back (no damage), with a ring and a shake
+function bossShove(e) {
+  if (e.pushed) return; e.pushed = true; const d = sgn(P.x - e.x) || 1;
+  shake = Math.max(shake, 10); sfx('boom'); impact('ring', e.x, e.y, 3, { life: .5, size: 190, flat: 1, col: '255,236,200' }); dustAt(e.x + d * hwOf(e), e.y, 12, 1.8); BossFX.shed(e.x, e.y, e.hh, 10, 120);
+  if (P.state !== 'dead' && Math.abs(P.x - e.x) < hwOf(e) + 240 && Math.abs(P.y - e.y) < 60) { P.vx = d * 520; P.vy = 0; if (P.z <= 0 && P.state !== 'down') { P.state = 'hurt'; P.knocked = false; P.t = P.hurtT0 = .35; } P.inv = Math.max(P.inv, .5); }
+}
 function hurtEnemy(e, dmg, dir, m, crit) {
+  if (bossSafe(e)) { e.flash = .06; burst(e.x + dir * -hwOf(e) * .6, e.y, e.hh * .5, ['#FFFFFF', '#FFE9A8'], 4, 'glint', dir, 1); sfx('hit', 'sentinel', 0); return; }
   // impact: how hard the blow is (0 light, 1 heavy, 2 big) sets the hit stop, the shake, the squash and the burst
   const pw = m.power === 2 || m.launch || m.launcher || m.knockDown ? 2 : m.power ? 1 : 0;
   e.hp -= dmg; e.barT = 3; if (e.boss) BossFX.shed(e.x + rand(-40, 40), e.y, e.hh * 1.05, 2, 50); comboN++; comboT = 2.2;
@@ -621,7 +630,8 @@ function killEnemy(e, dir, m) {
   e.vy = sideKick(e, m) * 1.2;
   if (wasLying) { e.vz = 0; e.vx = dir * 90; e.spin = 0; e.landAt = -1; }   // already lying: it stays lying, no second pop
   if (m && m.kill && !e.boss && Sprites.count(e.type, 'idle') > 0) {   // the weapon decides how it is left: cut in two, flattened into the street, or folded up
-    e.corpse = m.kill; e.cdir = dir; e.vz = 0; e.spin = 0; e.landAt = -1; e.rotA = 0; e.vy = 0; e.vx = 0; e.z = 0; e.bounce = false; e.wallOK = false;   // it stays exactly where it was cut (the drawing does the flinging)
+    e.corpse = m.kill; e.cdir = dir; e.lx0 = e.x; e.ly0 = e.y; e.lz0 = e.z; e.rotA = 0; e.spin = 0;
+    if (m.kill !== 'halve') { e.vz = 0; e.landAt = -1; e.vy = 0; e.vx = 0; e.z = 0; e.bounce = false; e.wallOK = false; }   // a flattened or folded body stays where it was struck; a body with a limb cut off is thrown, bounces and slides like any other finished foe (the drawing topples it)
     if (m.kill === 'halve') {   // a limb is cut clean off (a head, an arm or a leg); the rest of him falls where he stood
       e.cut = ['head', 'arm', 'arm', 'leg'][Math.floor(Math.random() * 4)]; { const k = .8 + clamp((m.kb || 200) / 500, 0, .8), h = e.cut === 'head'; e.limb = { vx: dir * (60 + Math.random() * 90) * k, vy: -(h ? 230 : e.cut === 'arm' ? 160 : 90) * (.75 + Math.random() * .6) * k, w: dir * (4 + Math.random() * 8) * (Math.random() < .2 ? -1 : 1), X: null, tt: 0 }; }   // the cut-away part leaves with the blow's own push (its direction, its weight) and a spin; drawCorpse then runs it as a falling, bouncing body const hh = hhOf(e), cy = e.cut === 'head' ? .9 : e.cut === 'arm' ? .6 : .25;
       burst(e.x + dir * hwOf(e) * .4, e.y, e.z + hh * cy, ['#8E1424', '#C8323F', '#E8505C'], 16, 'grit', dir, 1.5); burst(e.x, e.y, e.z + hh * cy, ['#FFFFFF', '#FFE9A8'], 6, 'glint', dir, 1.2); sfx('crit', e.type, 2); }
@@ -708,7 +718,7 @@ function updateEntrance(e, dt) {
     } else {
       e.hidden = false; e.emT += dt;
       if (e.emT >= EMD + .1) {
-        e.enterKind = null; e.state = 'roar'; e.t = 0; e.cd = 1.6; e.rumble = 0;
+        e.enterKind = null; e.state = 'roar'; e.t = 0; e.pushed = false; e.cd = 1.6; e.rumble = 0;
         $('#bossbar').hidden = false; sfx('roar'); shake = Math.max(shake, 8); BossFX.shed(e.x, e.y, 150, 14, 120); banner(e.def.name, e.def.title, 2.6);
       }
     }
@@ -848,8 +858,8 @@ function updateEnemy(e, dt) {
   }
   switch (e.state) {
     case 'enter': e.vx = 0; updateEntrance(e, dt); break;
-    case 'roar': if (e.t > 1.4) { e.state = 'idle'; e.t = 0; } break;
-    case 'phase': e.vx = 0; if (e.t > 1.2) { e.state = 'idle'; e.t = 0; e.cd = .5; } break;
+    case 'roar': if (e.t > .45) bossShove(e); if (e.t > 1.4) { e.state = 'idle'; e.t = 0; } break;
+    case 'phase': e.vx = 0; if (e.t > .4) bossShove(e); if (e.t > 1.2) { e.state = 'idle'; e.t = 0; e.cd = .5; } break;
     case 'idle': {
       e.facing = sgn(dx || e.facing);
       const range = def.ranged ? 190 : (def.stand || (def.reach || 40) * .75), sp = def.spd * sk;
@@ -942,7 +952,7 @@ function updateEnemy(e, dt) {
     case 'dead': break;   // the body stays where it fell until the zone ends
   }
   // boss phases (the notches on its bar: 67% and 34%)
-  if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.auraT = 1.4; e.auraPh = ph; BossFX.shed(e.x, e.y, e.hh, 16, 110); e.state = 'phase'; e.t = 0; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; for (let i = 0; i < 7; i++) loot.push({ kind: 'shard', x: e.x + rand(-60, 60), y: e.y + rand(-14, 14), z: 40, vz: rand(160, 300), vx: rand(-90, 90), val: 2, t: 0 }); loot.push({ kind: 'heal', x: e.x + rand(-40, 40), y: e.y + 4, z: 40, vz: 240, vx: rand(-40, 40), val: 15, t: 0 }); } }   // a breather between phases: shards and a little health shake loose }
+  if (e.boss && !e.dead) { const f = e.hp / e.max, ph = f < .34 ? 3 : f < .67 ? 2 : 1; if (ph > e.phase) { e.phase = ph; e.auraT = 1.4; e.auraPh = ph; BossFX.shed(e.x, e.y, e.hh, 16, 110); e.state = 'phase'; e.t = 0; e.pushed = false; e.plan = null; e.hidden = false; banner(ph === 2 ? 'THE GROVE STIRS' : 'THE GROVE ROARS', '', 1.6); shake = 6; for (let i = 0; i < 7; i++) loot.push({ kind: 'shard', x: e.x + rand(-60, 60), y: e.y + rand(-14, 14), z: 40, vz: rand(160, 300), vx: rand(-90, 90), val: 2, t: 0 }); loot.push({ kind: 'heal', x: e.x + rand(-40, 40), y: e.y + 4, z: 40, vz: 240, vx: rand(-40, 40), val: 15, t: 0 }); } }   // a breather between phases: shards and a little health shake loose }
   if (e.state === 'idle' && dt > 0 && (Math.abs(e.x - x0) + Math.abs(e.y - y0)) / dt > 8) e.walkT = .18; else e.walkT = Math.max(0, (e.walkT || 0) - dt);   // on the move: play the walk
   if (!e.boss && !e.hidden && e.state !== 'enter' && !e.enterKind) pushOutOfScenery(e, Math.max(8, hwOf(e) * .5), e.state === 'air' || e.state === 'down' || e.state === 'hurt' || e.dead);
   e.y = clamp(e.y, FLOOR_TOP + 6, FLOOR_BOT);
@@ -1277,8 +1287,8 @@ function drawPlayer(sx, sy) {
   if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
   const [clip, fi] = playerClip(); drawShadow(sx, sy, 20 * P.shrink, Math.max(0, P.z));
   const blink = P.inv > 0 && P.state !== 'dead' && P.state !== 'dodge' && P.state !== 'pwait' && P.state !== 'parry' && Math.floor(clock * 20) % 2 === 0;
-  const mv = P.state === 'atk' && P.move && P.move.reach ? P.move : null, ox = mv ? P.facing * mv.reach.sc * reachAt(mv, P.t).drawX * P.shrink : 0;   // the sprite alone is nudged (drawX); the body and its hit box are not
-  const ok = Sprites.draw(g, 'corwin', clip, fi, sx + ox, sy - P.z, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1, air: P.z / 12 });
+  const mv = P.state === 'atk' && P.move && P.move.reach ? P.move : null, ra = mv ? reachAt(mv, P.t) : null, ox = ra ? P.facing * mv.reach.sc * ra.drawX * P.shrink : 0, oy = ra ? mv.reach.sc * ra.drawY * P.shrink : 0;   // the sprite alone is nudged (drawX); the body and its hit box are not
+  const ok = Sprites.draw(g, 'corwin', clip, fi, sx + ox, sy - P.z + oy, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1, air: P.z / 12 });
   if (!ok) Sprites.greybox(g, sx, sy - P.z, 12 * P.shrink, 62 * P.shrink, 'Corwin', clip, '#E8D8A8');
   // the supplied sword streak (js/fx.js) rides on the two ground sword clips, in the sprite's own pixel space; it keys off the move's elapsed time, which stands still in hit stop
   if (ok && P.state === 'atk' && typeof swordFX === 'function' && /^(attack_(light[23]?|heavy)|flourish)$/.test(clip)) {
@@ -1326,13 +1336,13 @@ function drawCorpse(e, sx, sy) {
     const cx = (R[0] + R[2]) / 2, cyy = (R[1] + R[3]) / 2, rad = Math.max(5, Math.min(R[2] - R[0], R[3] - R[1]) * .45), u = ease(T / .6);
     // the cut part as a small physical body: thrown with the blow's push, gravity, bounces on the street, sliding to a stop
     let L = e.limb; if (!L) L = e.limb = { vx: dir * 150, vy: -170, w: dir * 7, X: null, tt: 0 };
-    if (L.X === null) { L.X = cx; L.Y = cyy; L.a = 0; }
+    if (L.X === null) { L.X = cx; L.Y = cyy - (e.lz0 || 0); L.a = 0; }
     for (let n = 0; L.tt < Math.min(T, 4) && n < 600; n++) {
       const h = 1 / 120; L.tt += h; L.vy += 900 * h; L.X += L.vx * h; L.Y += L.vy * h; L.a += L.w * h;
       if (L.Y > -rad) { L.hit = true; L.Y = -rad; if (L.vy > 60) L.vy = -L.vy * .38; else L.vy = 0; L.vx *= .86; L.w *= .8; if (Math.abs(L.vx) < 8) L.vx = 0; if (Math.abs(L.w) < .3) L.w = 0; }
       if (L.hit && L.Y >= -rad - .5) { const tall = R[3] - R[1] > R[2] - R[0], tgt = tall ? Math.round((L.a - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2 : Math.round(L.a / Math.PI) * Math.PI; L.a += (tgt - L.a) * Math.min(1, 7 * h); L.w *= .96; }   // on the street it rolls over to lie flat
     }
-    g.save(); g.translate(L.X, L.Y); g.rotate(L.a);   // thrown off, tumbling and bouncing
+    g.save(); g.translate((e.lx0 === undefined ? e.x : e.lx0) - e.x, e.z + (e.ly0 === undefined ? e.y : e.ly0) - e.y); g.translate(L.X, L.Y); g.rotate(L.a);   // thrown off, tumbling and bouncing (in the street's own frame: the body flying on does not carry it)
     g.translate(-cx, -cyy); g.beginPath(); rect(R[0], R[1], R[2], R[3]); g.clip(); draw(); g.restore();
     if (T < .35) { g.fillStyle = `rgba(160,24,40,${.8 - T * 2})`; g.beginPath(); g.arc(cx * (1 - u), cyy * (1 - u), 6 * (1 - T * 2), 0, TAU); g.fill(); }
   } else {   // bend
