@@ -368,16 +368,7 @@ function paceOverlay(t) {
       const x = side < 0 ? 12 : VW - 12, y = clamp(c.y - 34, Y_OFF + 30, FLOOR_BOT - 20), a = .45 + .45 * Math.abs(Math.sin(t * 8));
       ctx.fillStyle = `rgba(255,224,160,${a})`; ctx.strokeStyle = OUT; ctx.lineWidth = 2;
       for (let i = 0; i < 2; i++) { const ox = x - side * i * 9; ctx.beginPath(); ctx.moveTo(ox + side * 5, y); ctx.lineTo(ox - side * 3, y - 8); ctx.lineTo(ox - side * 3, y + 8); ctx.closePath(); ctx.stroke(); ctx.fill(); } }
-    // the wave's pips: gold for each still to come, a ring for each in the fight, a faint dot for each put down
-    const toCome = W.q.length + W.cues.filter(c => !c.wakeE).length + W.staged.length + W.stageTodo.length + (W.singles ? W.singles.length : 0) + W.bursts.slice(W.burst).reduce((s, B) => s + B.length, 0);
-    {
-      const down = W.members.filter(e => e.dead).length, present = Math.max(0, W.n - toCome - down), gap = 9, x0 = VW / 2 - (W.n - 1) * gap / 2, y = Y_OFF + 14;
-      ctx.fillStyle = 'rgba(14,8,20,.35)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0 - 9, y - 6, (W.n - 1) * gap + 18, 12, 6) : ctx.rect(x0 - 9, y - 6, (W.n - 1) * gap + 18, 12); ctx.fill();
-      for (let i = 0; i < W.n; i++) { const x = x0 + i * gap;
-        if (i < down) { ctx.fillStyle = 'rgba(255,255,255,.45)'; circle(x, y, 2); ctx.fill(); }
-        else if (i < down + present) { ctx.strokeStyle = '#F4ECD8'; ctx.lineWidth = 1.3; circle(x, y, 3); ctx.stroke(); }
-        else { ctx.fillStyle = '#EED48A'; circle(x, y, 3.2); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 1; ctx.stroke(); } }
-    }
+    // (no pips for the wave still to come: they were a distraction)
   }
   ctx.restore();
 }
