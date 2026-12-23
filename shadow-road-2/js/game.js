@@ -621,7 +621,7 @@ function killEnemy(e, dir, m) {
   if (m && m.kill && !e.boss && Sprites.count(e.type, 'idle') > 0) {   // the weapon decides how it is left: cut in two, flattened into the street, or folded up
     e.corpse = m.kill; e.cdir = dir; e.vz = 0; e.spin = 0; e.landAt = -1; e.rotA = 0; e.vy = 0; e.vx = 0; e.z = 0; e.bounce = false; e.wallOK = false;   // it stays exactly where it was cut (the drawing does the flinging)
     if (m.kill === 'halve') {   // a limb is cut clean off (a head, an arm or a leg); the rest of him falls where he stood
-      e.cut = ['head', 'arm', 'arm', 'leg'][Math.floor(Math.random() * 4)]; const hh = hhOf(e), cy = e.cut === 'head' ? .9 : e.cut === 'arm' ? .6 : .25;
+      e.cut = ['head', 'arm', 'arm', 'leg'][Math.floor(Math.random() * 4)]; { const k = .8 + clamp((m.kb || 200) / 500, 0, .8), h = e.cut === 'head'; e.limb = { vx: dir * (60 + Math.random() * 90) * k, vy: -(h ? 230 : e.cut === 'arm' ? 160 : 90) * (.75 + Math.random() * .6) * k, w: dir * (4 + Math.random() * 8) * (Math.random() < .2 ? -1 : 1), X: null, tt: 0 }; }   // the cut-away part leaves with the blow's own push (its direction, its weight) and a spin; drawCorpse then runs it as a falling, bouncing body const hh = hhOf(e), cy = e.cut === 'head' ? .9 : e.cut === 'arm' ? .6 : .25;
       burst(e.x + dir * hwOf(e) * .4, e.y, e.z + hh * cy, ['#8E1424', '#C8323F', '#E8505C'], 16, 'grit', dir, 1.5); burst(e.x, e.y, e.z + hh * cy, ['#FFFFFF', '#FFE9A8'], 6, 'glint', dir, 1.2); sfx('crit', e.type, 2); }
     else if (m.kill === 'smush') { dustAt(e.x, e.y, 14, 1.8); impact('ring', e.x, e.y, 3, { life: .4, size: 46 + e.hw, flat: 1, col: '255,236,200' }); shake = Math.max(shake, 8); sfx('break'); }
     else { sfx('crit', e.type, 1); burst(e.x, e.y, e.z + hhOf(e) * .5, ['#FFFFFF', '#E8D8A8'], 8, 'glint', dir, 1); }
@@ -1314,8 +1314,16 @@ function drawCorpse(e, sx, sy) {
     const rect = (x0, y0, x1, y1) => g.rect(x0, y0, x1 - x0, y1 - y0);
     g.save(); g.translate(0, 0); g.rotate(-dir * (part === 'leg' ? 1.2 : 1.5) * ease(T / .55));   // the body: everything but the cut part
     g.beginPath(); rect(-300, -600, 600, 800); rect(R[0], R[1], R[2], R[3]); g.clip('evenodd'); draw(); g.restore();
-    const u = ease(T / .6), arc = 80 * Math.sin(Math.PI * clamp(T / .6, 0, 1)), cx = (R[0] + R[2]) / 2, cyy = (R[1] + R[3]) / 2;
-    g.save(); g.translate(dir * (20 + 55 * u) + cx, cyy + (-cyy - 4) * u * .8 - arc * (part === 'head' ? 1.2 : 1)); g.rotate(dir * (part === 'head' ? 3.4 : 5) * u);   // thrown off and spinning to the ground
+    const cx = (R[0] + R[2]) / 2, cyy = (R[1] + R[3]) / 2, rad = Math.max(5, Math.min(R[2] - R[0], R[3] - R[1]) * .45), u = ease(T / .6);
+    // the cut part as a small physical body: thrown with the blow's push, gravity, bounces on the street, sliding to a stop
+    let L = e.limb; if (!L) L = e.limb = { vx: dir * 150, vy: -170, w: dir * 7, X: null, tt: 0 };
+    if (L.X === null) { L.X = cx; L.Y = cyy; L.a = 0; }
+    for (let n = 0; L.tt < Math.min(T, 4) && n < 600; n++) {
+      const h = 1 / 120; L.tt += h; L.vy += 900 * h; L.X += L.vx * h; L.Y += L.vy * h; L.a += L.w * h;
+      if (L.Y > -rad) { L.hit = true; L.Y = -rad; if (L.vy > 60) L.vy = -L.vy * .38; else L.vy = 0; L.vx *= .86; L.w *= .8; if (Math.abs(L.vx) < 8) L.vx = 0; if (Math.abs(L.w) < .3) L.w = 0; }
+      if (L.hit && L.Y >= -rad - .5) { const tall = R[3] - R[1] > R[2] - R[0], tgt = tall ? Math.round((L.a - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2 : Math.round(L.a / Math.PI) * Math.PI; L.a += (tgt - L.a) * Math.min(1, 7 * h); L.w *= .96; }   // on the street it rolls over to lie flat
+    }
+    g.save(); g.translate(L.X, L.Y); g.rotate(L.a);   // thrown off, tumbling and bouncing
     g.translate(-cx, -cyy); g.beginPath(); rect(R[0], R[1], R[2], R[3]); g.clip(); draw(); g.restore();
     if (T < .35) { g.fillStyle = `rgba(160,24,40,${.8 - T * 2})`; g.beginPath(); g.arc(cx * (1 - u), cyy * (1 - u), 6 * (1 - T * 2), 0, TAU); g.fill(); }
   } else {   // bend
