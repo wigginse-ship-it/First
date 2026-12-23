@@ -88,13 +88,13 @@ for (const k in FISTS.tree) FISTS.tree[k].key = k;
 // hold: 'auto' = the art's held pose repeats while the key stays down (Attack for X; Heavy when charge is set).  charge: Heavy held in the loop poses charges the blow (dmg up to chargeMax x).
 // kill: how a foe that dies to this move is left: 'halve' (cut in two), 'smush' (flattened into the street) or 'bend' (folded up).   slam: a ground burst of that radius when the blow lands.
 const GSWORD = {
-  id: 'gsword', kit: 'gs', name: 'Great Sword', reach: 64, parry: 0, desc: 'Huge damage. Hold Heavy to charge, release to strike.', airHold: { heavy: 'AH', t: .25 }, holdX: .35,
+  id: 'gsword', kit: 'gs', name: 'Great Sword', reach: 64, parry: 0, desc: 'Huge damage and long reach.', airHold: { heavy: 'AH', t: .25 }, holdX: .35,
   tree: {
     L:    { name: 'Rising Cut', dur: .43, h: [.4, .6], x1: 84, dmg: 15, kb: 180, lunge: 110, depth: 22, power: 1, clip: 'gs_l' },
     LL:   { name: 'Backhand Cleave', dur: .51, h: [.4, .6], x1: 90, dmg: 21, kb: 300, lunge: 130, depth: 28, power: 1, clip: 'gs_ll' },
     LLL:  { name: 'Piercing Thrust', dur: .5, h: [.4, .6], x1: 112, dmg: 24, kb: 340, lunge: 120, power: 1, wall: 1, clip: 'gs_lll' },
     LLLL: { name: 'Wheel Cleave', dur: .61, h: [.3, .8], x1: 86, dmg: 26, kb: 320, around: 1, power: 2, twin: [[6, .45, 0], [12, .55, 80]], clip: 'gs_llll' },
-    H:    { name: "Executioner's Draw", dur: .7, h: [.4, .8], x1: 90, dmg: 19, kb: 220, power: 1, depth: 24, charge: 1, chargeMax: 2.8, hold: 'auto', twin: [[9, .5, 0], [11, .5, 100]], kill: 'halve', clip: 'gs_h' },
+    H:    { name: "Executioner's Draw", dur: .7, h: [.4, .8], x1: 140, dmg: 22, kb: 240, power: 1, depth: 26, lunge: 150, twin: [[9, .5, 0], [11, .5, 100]], kill: 'halve', clip: 'gs_h' },
     HH:   { name: 'Crescent Rend', dur: .59, h: [.3, .8], x1: 94, dmg: 30, kb: 300, around: 1, depth: 30, power: 2, twin: [[6, .5, 0], [8, .5, 100]], kill: 'halve', clip: 'gs_hh' },
     HHH:  { name: "Executioner's Fall", dur: .83, h: [.5, .7], x1: 98, dmg: 46, kb: 200, launch: 300, power: 2, slam: 90, kill: 'halve', clip: 'gs_hhh' },
     LH:   { name: 'Rising Slash', dur: .54, h: [.3, .6], x1: 80, dmg: 22, kb: 80, launch: 500, lunge: 170, power: 1, clip: 'gs_lh' },
