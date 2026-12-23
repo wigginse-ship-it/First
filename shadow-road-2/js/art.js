@@ -99,7 +99,7 @@ for (const id in NEWFOE_SCALE) {
 
 // Old Mossback: his own animation package (art/boss/, tools/import_mossback.py): 640 x 512 cells, pivot (320, 481), 18 fps, effects on their own sheets.
 // The clip names are the package's (clips.json); the game's attack plans pick the ones they need (see PLANS in data.js).
-const BOSS_SCALE = 0.65, BOSS_FPS = 18;
+const BOSS_SCALE = 0.72, BOSS_FPS = 18;
 {
   const a = ART.mossback; a.atlas = null; a.bosssets = true; a.scale = BOSS_SCALE; a.fps = BOSS_FPS; a.clips = {};
   const LOOPS = ['idle', 'walk', 'roll', 'tired', 'enrage', 'charge'];
