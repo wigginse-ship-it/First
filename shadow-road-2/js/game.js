@@ -89,7 +89,26 @@ function sfx(kind, type, pw = 1) {
   try {
     audioInit(); if (!actx) return; if (actx.state === 'suspended') actx.resume();
     if (bankState === 2) {
-      const M = MAT[type] || MAT.bandit;
+      const M = MAT[type] || MAT.bandit, WS = P && (P.w === 'gsword' || P.w === 'hammer' || P.w === 'bstaff') ? P.w : null;
+      if (WS && (kind === 'swing' || kind === 'hit' || kind === 'crit')) {   // each weapon from the pack has its own voice: the Great Sword a low steel rush and a ringing cut, the Hammer a slow heavy whump and a crushing thud, the Bowstaff a quick whistle and a crack of wood
+        const voice = (d = .03) => { if (M.voice && Math.random() < M.voice[2] * (1 + pw * .5)) play(M.voice[0], .5, M.voice[1], { delay: d, gap: .15 }); };
+        if (kind === 'swing') {
+          if (WS === 'gsword') { play('swing', .6, rand(.58, .68)); noiseBurst(.16, 260, 900, .24, 'bandpass', .7); }
+          else if (WS === 'hammer') { play('swing', .55, rand(.45, .55)); noiseBurst(.18, 160, 520, .32, 'bandpass', .6); thump(.1, 70, .2); }
+          else { play('swing', .42, rand(1.4, 1.6)); noiseBurst(.13, 1500, 3400, .12, 'bandpass', .9); }
+          return;
+        }
+        if (kind === 'hit') {
+          if (WS === 'gsword') { play('slash', .55, rand(.78, .88)); play(M.hit[0], .4 + .18 * pw, .8, { gap: .01 }); thump(.18 + .12 * pw, 110, .14); }
+          else if (WS === 'hammer') { play(M.hit[0], .6, rand(.6, .7)); play('clash', .3, .5, { gap: .01 }); thump(.32 + .2 * pw, 78, .24); }
+          else { play('wood', .6, rand(1.05, 1.3)); play(M.hit[0], .28, 1.15, { gap: .01 }); thump(.09, 190, .07); }
+          voice(); return;
+        }
+        if (WS === 'gsword') { play('clash', .9, .8); play('slash', .6, .7, { gap: .01 }); thump(.4, 100, .2); }
+        else if (WS === 'hammer') { thump(.65, 68, .32); play('clash', .7, .55); play('giant', .4, .7, { gap: .02 }); }
+        else { play('wood', .85, 1.4); play('clash', .5, 1.3, { gap: .01 }); play('metal', .3, 1.5, { gap: .02 }); }
+        voice(.03); return;
+      }
       switch (kind) {
         case 'swing': if (bareHands()) { noiseBurst(.26, 700, 2200, .13, 'bandpass', .6); return; } play('swing', .5, rand(.92, 1.12)); return;
         case 'hit': { if (bareHands()) { const mt = type === 'slime' ? 'goo' : ['sentinel', 'golem', 'lantern'].includes(type) ? 'metal' : type === 'wisp' ? 'shade' : 'flesh'; punchSfx(pw, false, mt); if (M.voice && Math.random() < M.voice[2] * (1 + pw * .5)) play(M.voice[0], .5, M.voice[1], { delay: .03, gap: .15 }); return; }
