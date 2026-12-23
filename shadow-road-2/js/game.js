@@ -305,7 +305,7 @@ function weaponSprite(id) {
   return (weaponCache[id] = cv);
 }
 function drawWeaponPickup(l) {
-  const bob = Math.sin(l.t * 3.2) * 1.4 + 6, x = l.x, y = l.y - l.z - bob, a = .7 + .3 * Math.sin(l.t * 6), ic = WEAPON_ICON[l.weapon], lift = bob / 12;
+  const bob = Math.sin(l.t * 3.2) * 2 + 19, x = l.x, y = l.y - l.z - bob, a = .7 + .3 * Math.sin(l.t * 6), ic = WEAPON_ICON[l.weapon], lift = Math.min(1, bob / 26);
   // the shadow on the ground: long, soft, thinner as it floats up, and thrown to the lower right with the rest of the street's shadows
   g.save(); g.translate(l.x + 6, l.y + 1); g.scale(1, .17); let sg = g.createRadialGradient(0, 0, 0, 0, 0, 34); sg.addColorStop(0, `rgba(8,6,16,${.62 - lift * .3})`); sg.addColorStop(.6, `rgba(8,6,16,${.3 - lift * .12})`); sg.addColorStop(1, 'rgba(8,6,16,0)'); g.fillStyle = sg; g.beginPath(); g.arc(0, 0, 34, 0, TAU); g.fill(); g.restore();
   g.save(); g.globalCompositeOperation = 'lighter';
@@ -314,11 +314,11 @@ function drawWeaponPickup(l) {
   g.restore();
   if (l.hold > 0) { g.strokeStyle = '#FFF4D0'; g.lineWidth = 2.4; g.beginPath(); g.ellipse(l.x, l.y, 28, 8, 0, -Math.PI / 2, -Math.PI / 2 + TAU * l.hold / WEAPON_HOLD); g.stroke(); }   // filling while he stands over it
   g.save(); g.translate(x, y); g.rotate(-.3 + Math.sin(l.t * 2.2) * .04);
-  if (ic) { const im = weaponSprite(l.weapon), k = 1.45; g.drawImage(im, -(WSPR_W / 2 - 12) * k, -WSPR_H / 2 * k, WSPR_W * k, WSPR_H * k); }
+  if (ic) { const im = weaponSprite(l.weapon), k = 1.05; g.drawImage(im, -(WSPR_W / 2 - 12) * k, -WSPR_H / 2 * k, WSPR_W * k, WSPR_H * k); }
   else { g.fillStyle = '#FFF4D0'; g.beginPath(); g.moveTo(0, -8); g.lineTo(4, 0); g.lineTo(0, 8); g.lineTo(-4, 0); g.closePath(); g.fill(); }
   g.restore();
   g.save(); g.globalCompositeOperation = 'lighter'; const sp = (l.t * .9) % 1; g.fillStyle = `rgba(255,255,255,${.9 * Math.sin(sp * Math.PI)})`; const sx = x + (-12 + sp * 40) * Math.cos(-.3), sy = y + (-12 + sp * 40) * Math.sin(-.3) - 1; g.fillRect(sx - 3, sy - .4, 6, .8); g.fillRect(sx - .4, sy - 3, .8, 6); g.restore();   // a glint running up the blade
-  g.font = '700 8px sans-serif'; g.textAlign = 'center'; g.lineWidth = 2.4; g.strokeStyle = 'rgba(20,12,6,.9)'; g.strokeText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 30); g.fillStyle = '#FFE08A'; g.fillText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 30);
+  g.font = '700 8px sans-serif'; g.textAlign = 'center'; g.lineWidth = 2.4; g.strokeStyle = 'rgba(20,12,6,.9)'; g.strokeText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 24); g.fillStyle = '#FFE08A'; g.fillText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 24);
 }
 // keep an attack's forward motion from carrying him through a foe straight ahead in his lane (it stops a body's width short)
 function stopAtFoe(prevX) {
