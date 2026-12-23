@@ -665,6 +665,7 @@ function updateRings(dt) {
   rings = rings.filter((h) => h.t < 1.7);
 }
 function drawRings() {
+  return;   // the little code-drawn thorn triangles that rose along each ring are retired; the ring still damages, and the roots art still erupts where it ends
   for (const h of rings) {
     if (h.delay > 0) continue;
     const fade = Math.min(1, h.t / .4) * Math.min(1, (1.7 - h.t) * 3);
