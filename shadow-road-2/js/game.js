@@ -529,7 +529,7 @@ const FISTS_DMG = .855;   // bare hands hit a little softer than the Rapier's nu
 function critChance(e) {
   let c = .04; if ((P.x - e.x) * e.facing < 0) c += .12; if (e.state === 'down') c += .14; else if (e.z > 6) c += .05;
   if (P.w === 'fists') c = c * 1.4 + .02;   // bare hands crit more often than the Rapier (about 2x the base chance)
-  return Math.min(.35 * 2.05 * (P.w === 'fists' ? 1.3 : 1), c * 2.05);
+  return Math.min(.35 * 2.05 * (P.w === 'fists' ? 1.3 : 1), c * 2.05) * (weaponNow().critRate || 1);   // the heavy weapons (Great Sword, Hammer) crit less often
 }
 function strike(e, m) {
   const dir = m.around ? (Math.sign(e.x - P.x) || P.facing) : P.facing, crit = !!m.crit || Math.random() < critChance(e);
