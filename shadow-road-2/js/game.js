@@ -639,7 +639,7 @@ function artAtk(e) {
   const h = c.hit;
   return { n, dur, a: h ? h[0] / n * dur : 0, b: h ? (p.run ? dur : (h[1] + 1) / n * dur) : 0, rel: c.rel !== undefined ? c.rel / n * dur : 0, rels: c.rels ? c.rels.map((r) => r / n * dur) : null, hasHit: !!h, hasRel: c.rel !== undefined || !!c.rels };
 }
-function fireShot(e) { sfx('shot', e.type); projs.push({ x: e.x + e.facing * (e.hw + 6), y: e.y, z: Math.max(14, e.z + e.hh * .6), vx: e.facing * 170, dmg: e.def.dmg, t: 0, life: 2.4, name: e.type }); }
+function fireShot(e) { sfx('shot', e.type); projs.push({ x: e.x + e.facing * (e.hw + 6), y: e.y, z: Math.max(14, e.z + e.hh * .6), vx: e.facing * 170, dmg: e.def.dmg, t: 0, life: 2.4, name: e.type, sk: e.shrink || 1 }); }
 function fireGale(e) {   // one long gust along the ground, from the mouth: light damage and a shove, no knockdown
   sfx('roar'); shake = Math.max(shake, 3); BossFX.shed(e.x, e.y, e.hh * 1.3, 8, 90);
   projs.push({ x: e.x + e.facing * (e.hw + 30), y: e.y, z: 0, vx: e.facing * 300, dmg: Math.max(2, Math.round(e.def.dmg * e.plan.dmgMul)), t: 0, life: 1.7, name: 'gale', gale: 1 });
@@ -690,7 +690,7 @@ function drawRings() {
   }
   g.globalAlpha = 1;
 }
-function fireShock(e) { const p = e.plan; bursts.push({ x: e.x + e.facing * (e.hw + 24), y: e.y, r: p.shock, t: 0, at: 0, live: .25, e, dmg: Math.round(e.def.dmg * p.dmgMul), done: false }); shake = Math.max(shake, 4); sfx('boom'); }
+function fireShock(e) { const p = e.plan; bursts.push({ x: e.x + e.facing * (e.hw + 24) * (e.shrink || 1), y: e.y, r: p.shock * (e.shrink || 1), t: 0, at: 0, live: .25, e, dmg: Math.round(e.def.dmg * p.dmgMul), done: false }); shake = Math.max(shake, 4); sfx('boom'); }
 function planList(e) { const d = e.def; return d.boss ? d['p' + e.phase] : d.plans; }
 function dist(e) { return { dx: P.x - e.x, dy: P.y - e.y }; }
 function planReach(e, p) { return (e.def.reach || 40) * (p.reachMul || 1) * (e.shrink || 1) + hwOf(e) + 8; }
@@ -705,7 +705,7 @@ function chooseAttack(e, forced) {
   const aa = artAtk(e); e.timed = aa;
   if (e.plan.hide && !aa) { e.hidden = true; }
   if (e.plan.hide) BossFX.spawn('water_wave', e.x, e.y + 2, 0, { flip: e.facing < 0 });
-  if (e.plan.burstAtPlayer) { e.tx = P.x; e.ty = P.y; if (!e.plan.hide) bursts.push({ x: P.x, y: P.y, r: e.plan.burstAtPlayer, t: 0, at: e.windT + (aa && aa.hasRel ? aa.rel : 0), live: e.plan.live, e, dmg: Math.round(e.def.dmg * e.plan.dmgMul), done: false }); }
+  if (e.plan.burstAtPlayer) { e.tx = P.x; e.ty = P.y; if (!e.plan.hide) bursts.push({ x: P.x, y: P.y, r: e.plan.burstAtPlayer * (e.shrink || 1), t: 0, at: e.windT + (aa && aa.hasRel ? aa.rel : 0), live: e.plan.live, e, dmg: Math.round(e.def.dmg * e.plan.dmgMul), done: false }); }
   return true;
 }
 function updateEnemy(e, dt) {
@@ -764,7 +764,7 @@ function updateEnemy(e, dt) {
       if (e.t >= e.windT) {
         e.state = 'atk'; e.t = 0; e.hit = false; sfx('atk', e.type);
         const p = e.plan;
-        if (p.hide) { BossFX.spawn('water_wave', P.x, P.y + 2, 0, { flip: e.facing < 0 }); e.hidden = false; e.x = e.tx = P.x; e.y = e.ty = P.y; bursts.push({ x: e.x, y: e.y, r: p.burstAtPlayer, t: 0, at: 0, live: p.live, e, dmg: Math.round(def.dmg * p.dmgMul), done: false }); }
+        if (p.hide) { BossFX.spawn('water_wave', P.x, P.y + 2, 0, { flip: e.facing < 0 }); e.hidden = false; e.x = e.tx = P.x; e.y = e.ty = P.y; bursts.push({ x: e.x, y: e.y, r: p.burstAtPlayer * (e.shrink || 1), t: 0, at: 0, live: p.live, e, dmg: Math.round(def.dmg * p.dmgMul), done: false }); }
         e.vx = (p.lunge || 0) * e.facing; if (p.hop) e.vz = p.hop;
         e.fired = false; e.rep = 1; e.relN = 0;
         if (!e.timed) { if (p.proj) fireShot(e); if (p.shock) fireShock(e); }   // on the new art they leave at the art's release frame, below
@@ -783,7 +783,7 @@ function updateEnemy(e, dt) {
         e.hidden = false; e.state = 'atk'; e.t = 0; e.hit = false; e.fired = false; e.rep = 1; e.relN = 0; sfx('atk', e.type);
         BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: 1.5 }); dustAt(e.x, e.y, 12, 1.5); BossFX.shed(e.x, e.y, e.hh, 10, 120); shake = Math.max(shake, 9); sfx('boom');
         for (let i = 0; i < 26; i++) { const a = rand(0, TAU), v = rand(60, 200); parts.push({ x: e.x + Math.cos(a) * 20, y: e.y + Math.sin(a) * 8, z: rand(4, 24), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .4, vz: rand(160, 340), life: .8, max: .8, col: pick(['#CFE8EE', '#9CC8D6', '#FFFFFF']), size: rand(2, 4) }); }
-        bursts.push({ x: e.x, y: e.y, r: p.burstAtPlayer, t: 0, at: 0, live: p.live, e, dmg: Math.round(def.dmg * p.dmgMul), done: false });
+        bursts.push({ x: e.x, y: e.y, r: p.burstAtPlayer * (e.shrink || 1), t: 0, at: 0, live: p.live, e, dmg: Math.round(def.dmg * p.dmgMul), done: false });
       }
       break; }
     case 'atk': {
@@ -903,7 +903,7 @@ function updateProjs(dt) {
     if (p.gale) { if (!p.done && Math.abs(p.x - P.x) < 50 && Math.abs(p.y - P.y) < 26 && P.z < 50 && P.state !== 'dead') { p.done = true; playerDamage(p.dmg, p.x - sgn(p.vx), false); P.vx += sgn(p.vx) * 320; } if (p.done && p.t < p.life - .35) p.life = p.t + .35; continue; }
     if (p.seed && (p.t > .12) && (Math.abs(p.x - P.x) < 14 && Math.abs(p.y - P.y) < 20 && p.z < 90 && P.z < p.z + 14 && P.state !== 'dead')) { playerDamage(p.dmg, p.x - sgn(p.vx), false); BossFX.spawn('seed_burst', p.x, p.y, p.z, { anchor: 'mid' }); p.t = 99; continue; }
     if (p.seed && p.t > .9) { p.z = Math.max(0, p.z - 90 * dt); if (p.z <= 0 && p.t < 90) { BossFX.spawn('seed_burst', p.x, p.y, 0, { anchor: 'mid' }); p.t = 99; continue; } }
-    if (Math.abs(p.x - P.x) < 12 && Math.abs(p.y - P.y) < 18 && p.z < 70 && P.z < p.z + 12 && P.state !== 'dead') { playerDamage(p.dmg, p.x - sgn(p.vx), false); p.t = 99; }
+    if (Math.abs(p.x - P.x) < 12 * (p.sk || 1) && Math.abs(p.y - P.y) < 18 * (p.sk || 1) && p.z < 70 && P.z < p.z + 12 && P.state !== 'dead') { playerDamage(p.dmg, p.x - sgn(p.vx), false); p.t = 99; }
   }
   projs = projs.filter((p) => p.t < p.life && p.x > camX - 40 && p.x < camX + VWZ + 40);
 }
@@ -1212,7 +1212,7 @@ function render() {
   list.push({ y: P.y, f: () => drawPlayer(P.x, P.y) });
   list.sort((a, b) => a.y - b.y); for (const it of list) it.f();
   drawParts(); drawImpacts(); Env.draw(g); BossFX.drawAll(g); drawRings();
-  for (const p of projs) if (p.gale) BossFX.loop(g, 'gale', p.t, p.x, p.y + 2, 0, { flip: p.vx < 0, w: 190, alpha: Math.min(1, (p.life - p.t) * 3) }); else if (p.seed) BossFX.loop(g, 'seed', p.t, p.x, p.y, p.z, { anchor: 'mid', scale: .5, rot: p.t * 8 }); else Env.loopFx(g, p.name === 'archer' ? 'arrow' : p.name === 'wisp' ? 'orb' : 'bolt', p.t, p.x, p.y, p.z, { flip: p.vx < 0 });
+  for (const p of projs) if (p.gale) BossFX.loop(g, 'gale', p.t, p.x, p.y + 2, 0, { flip: p.vx < 0, w: 190, alpha: Math.min(1, (p.life - p.t) * 3) }); else if (p.seed) BossFX.loop(g, 'seed', p.t, p.x, p.y, p.z, { anchor: 'mid', scale: .5, rot: p.t * 8 }); else { const fxn = p.name === 'archer' ? 'arrow' : p.name === 'wisp' ? 'orb' : 'bolt'; Env.loopFx(g, fxn, p.t, p.x, p.y, p.z, { flip: p.vx < 0, w: p.sk && p.sk < 1 ? Env.FX[fxn].w * p.sk : undefined }); }
   g.textAlign = 'center'; for (const f of floats) { g.globalAlpha = 1 - f.t; g.fillStyle = f.col; g.font = `700 ${f.size}px sans-serif`; g.fillText(f.text, f.x, f.y - f.z - f.t * 26); } g.globalAlpha = 1;
   drawFog(); drawOfferFly();
   g.restore();   // back out of the street's zoom
