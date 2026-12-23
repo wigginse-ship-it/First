@@ -2242,7 +2242,7 @@
       if (h.i !== i) { h.i = i; h.hit = false; h.ax = e.x; h.ay = e.y; h.az = e.z; }
       e.facing = p.d;
       if (k < LEAD) { const q = sm(k / LEAD); e.x = lerp(h.ax, xa, q); e.y = lerp(h.ay, y, q); e.z = lerp(h.az, 26, q); e.w4pose = { beat: 1 - q * .25, wrot: -1.75 * q, pitch: -.1 }; return false; }
-      const u = (k - LEAD) / (PASS - LEAD); if (!h.sw) h.sw = -1; if (h.sw !== i) { h.sw = i; sfx('whoosh'); shakeMag = Math.max(shakeMag, 3); }
+      const u = (k - LEAD) / (PASS - LEAD); if (!h.sw) h.sw = -1; if (h.sw !== i) { h.sw = i; sfx('whoosh'); sfx('boss-ty2-rake'); shakeMag = Math.max(shakeMag, 3); } // (its claws scraping the stone the whole pass)
       e.x = lerp(xa, xb, u); e.y = y; e.z = 24 + Math.sin(u * Math.PI) * 6; e.w4pose = { beat: .75 + .06 * Math.sin(h.el * 30), wrot: -1.75, pitch: .1, streak: 1 }; // wings swung down and back, their tips raking the floor
       for (const j of [p.l, p.l + 1]) { if (Math.random() < .6) h.marks.push({ x: e.x - p.d * 20, y: laneY(j) + rand(-4, 4), t: 1.1, d: p.d }); if (Math.random() < .4) burst(e.x - p.d * 10, laneY(j), 2, ['#FF8A3C', '#FFD27A'], 2, 'spark', -p.d); }
       if (!h.hit && P.z < 30 && Math.abs(P.x - e.x) < 46 && (laneOf(P.y) === p.l || laneOf(P.y) === p.l + 1)) { h.hit = true; hitP(Math.round(edmg(e) * .9), e.x - p.d * 20, true); }

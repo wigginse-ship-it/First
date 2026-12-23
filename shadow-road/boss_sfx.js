@@ -106,6 +106,14 @@ const BSX = (() => {
     stagger: () => { noise(.12, .16, 240, .7); noise(.3, .14, 900, .7, .05); thump(84, 32, .32, .28); tone(150, .4, 'sawtooth', .03, 70); },
     death: () => { noise(.9, .18, 380, .6); tone(90, 1, 'sawtooth', .05, 30); thump(62, 24, .8, .3); noise(.15, .12, 230, .7, .3); noise(.15, .08, 230, .7, .6); },
   };
+  // the Drake's wing-rakes: its claws dragged along the stone the length of the pass, a gritty grinding stutter of three
+  // talons over a low rumble, with a thin screech riding on top and a bite at the start
+  V.ty2.rake = () => {
+    clicks(3, .03, .09, 3600); noise(.08, .08, 900, 1.2);
+    for (let i = 0; i < 28; i++) { const t = i * .034 * R(.85, 1.15), fade = 1 - i / 44; noise(.06, .15 * fade * R(.65, 1.1), R(1700, 3300), 4, t); if (i % 3 === 0) noise(.035, .08 * fade, R(4200, 5200), 6, t + .01); }
+    noise(.95, .07, 320, .7); noise(.95, .05, 1400, 1.6, .03);
+    tone(2350, .85, 'sawtooth', .005, 1750, .04); tone(3100, .6, 'triangle', .006, 2500, .1);
+  };
   V.ty3 = {
     intro: () => { [98, 147, 196.5, 233].forEach((f, i) => tone(f * R(.99, 1.01), .8, 'sawtooth', .02, f * .9, i * .03)); noise(.7, .1, 700, .6); thump(64, 30, .5, .22); beat(392, .6, .008, 3.5, 'sine', 0, .1); },
     roar: () => { [104, 156, 208.5].forEach((f, i) => tone(f * R(.98, 1.02), .55, 'sawtooth', .022, f * .88, i * .025)); noise(.45, .1, 760, .6); thump(70, 32, .32, .18); },
@@ -290,11 +298,11 @@ const BSX = (() => {
     return null;
   };
   // how often each may sound (seconds): the hurt grunt at most every .6, calls never on top of each other
-  const GAP = { blink: .15, slash: .1, split: .5, shatter: .05, intro: 2, roar: .4, tell: .3, slam: .08, whoosh: .06, swing: .05, charge: .12, crunch: .08, shoot: .05, hurt: .6, stagger: .5, death: 2 };
+  const GAP = { rake: .4, blink: .15, slash: .1, split: .5, shatter: .05, intro: 2, roar: .4, tell: .3, slam: .08, whoosh: .06, swing: .05, charge: .12, crunch: .08, shoot: .05, hurt: .6, stagger: .5, death: 2 };
   const UNDER = { intro: 1, roar: .7, tell: .45, stagger: .5, death: 1.1 }; // (the corrupted lord's undertone, and how long)
   // each sound's level, set by rendering them all offline (sfxboss.cjs) against the core set: calls and deaths no louder
   // than the core roar and slam (about -10 dBFS at peak), wind-up cues near -19, hurt grunts near -20
-  const TRIM = { 'moss-hurt': 0.63, 'moss-stagger': 0.82, 'moss-death': 0.82, 'colossus-slam': 0.89, 'colossus-shoot': 0.6, 'colossus-hurt': 0.74, 'colossus-death': 0.8, 'wyrm-roar': 0.85, 'wyrm-tell': 1.74, 'wyrm-hurt': 1.72, 'wyrm-death': 0.76, 'ty1-intro': 1.3, 'ty1-roar': 3, 'ty1-tell': 2.66, 'ty1-death': 0.83, 'ty2-tell': 3.35, 'ty2-death': 0.78, 'ty3-intro': 1.17, 'ty3-roar': 1.16, 'ty3-tell': 1.64, 'ty3-death': 0.85, 'ben1-intro': 1.7, 'ben1-roar': 1.3, 'ben1-tell': 2.5, 'ben1-slam': 1.17, 'ben1-crunch': 1.19, 'ben1-stagger': 1.17, 'ben2-tell': 3.3, 'ben3-tell': 1.95, 'ben3-hurt': 1.38, 'ben4-tell': 2.75, 'ben4-hurt': 0.77, 'sleeper-intro': 1.26, 'sleeper-tell': 1.35, 'sleeper-hurt': 1.33, 'sleeper-stagger': 0.85, 'king-intro': 1.19, 'king-tell': 2.16, 'king-charge': 1.43, 'goat1-charge': 1.23, 'goat1-shoot': 1.48, 'goat2-tell': 3.98, 'goat2-charge': 1.38, 'goat2-shoot': 0.62, 'goat2-hurt': 1.17, 'goat3-roar': 0.8, 'goat3-tell': 2.79, 'goat3-shoot': 1.41, 'goat3-death': 0.83, 'goat4-roar': 0.82, 'goat4-tell': 2.11, 'goat4-death': 0.78 };
+  const TRIM = { 'ty2-rake': 3.4, 'moss-hurt': 0.63, 'moss-stagger': 0.82, 'moss-death': 0.82, 'colossus-slam': 0.89, 'colossus-shoot': 0.6, 'colossus-hurt': 0.74, 'colossus-death': 0.8, 'wyrm-roar': 0.85, 'wyrm-tell': 1.74, 'wyrm-hurt': 1.72, 'wyrm-death': 0.76, 'ty1-intro': 1.3, 'ty1-roar': 3, 'ty1-tell': 2.66, 'ty1-death': 0.83, 'ty2-tell': 3.35, 'ty2-death': 0.78, 'ty3-intro': 1.17, 'ty3-roar': 1.16, 'ty3-tell': 1.64, 'ty3-death': 0.85, 'ben1-intro': 1.7, 'ben1-roar': 1.3, 'ben1-tell': 2.5, 'ben1-slam': 1.17, 'ben1-crunch': 1.19, 'ben1-stagger': 1.17, 'ben2-tell': 3.3, 'ben3-tell': 1.95, 'ben3-hurt': 1.38, 'ben4-tell': 2.75, 'ben4-hurt': 0.77, 'sleeper-intro': 1.26, 'sleeper-tell': 1.35, 'sleeper-hurt': 1.33, 'sleeper-stagger': 0.85, 'king-intro': 1.19, 'king-tell': 2.16, 'king-charge': 1.43, 'goat1-charge': 1.23, 'goat1-shoot': 1.48, 'goat2-tell': 3.98, 'goat2-charge': 1.38, 'goat2-shoot': 0.62, 'goat2-hurt': 1.17, 'goat3-roar': 0.8, 'goat3-tell': 2.79, 'goat3-shoot': 1.41, 'goat3-death': 0.83, 'goat4-roar': 0.82, 'goat4-tell': 2.11, 'goat4-death': 0.78 };
   let BP = 1, CURSED = false;
   window.SFX_EXTRA = window.SFX_EXTRA || {};
   for (const v in V) for (const s in V[v]) {
