@@ -31,8 +31,10 @@ const Env = (() => {
     if (feathered[zid]) return feathered[zid];
     const f = im[`${zid}_floor`]; if (!f) return null;
     const c = document.createElement('canvas'); c.width = f.width; c.height = f.height; const x = c.getContext('2d'); x.drawImage(f, 0, 0);
-    const gr = x.createLinearGradient(0, 0, 0, f.height * .24); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
-    x.globalCompositeOperation = 'destination-in'; x.fillStyle = gr; x.fillRect(0, 0, f.width, f.height); x.fillStyle = '#000'; x.globalCompositeOperation = 'destination-over'; x.fillRect(0, f.height * .24, f.width, f.height);
+    // the top of each floor painting still shows the scenery behind the street (arches, thorns, branches), which doubled the backdrop and looked see-through: cut that band off, and soften just the new edge
+    const cut = f.height * ({ bloom: .17, bloom2: .21, bloomBoss: .17 }[zid] || .18), fe = f.height * .035;
+    const gr = x.createLinearGradient(0, cut, 0, cut + fe); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
+    x.globalCompositeOperation = 'destination-in'; x.fillStyle = gr; x.fillRect(0, 0, f.width, f.height);
     x.globalCompositeOperation = 'source-over';
     return (feathered[zid] = c);
   }
