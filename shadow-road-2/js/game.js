@@ -247,16 +247,33 @@ function gainWeapon(id) {
   sfx('crit', 'bandit', 1); banner(WEAPONS[id].name + ' found', 'Q TO SWAP · FISTS ALWAYS', 2.4); shake = Math.max(shake, 3);
   burst(P.x, P.y, 50, ['#F0C46A', '#FFFFFF', '#BFE6FF'], 22, 'glint', 0, 1.2);
 }
-// a weapon pickup, drawn in code (placeholder until it has art): a glowing mote over a short label
+// a weapon pickup, drawn in code (placeholder until it has art): the weapon itself, lying on the street at an angle with a soft glow and a short label.
+// Each weapon has a drawing in WEAPON_ICON (drawn pointing right, centred, about 44 units long); a weapon without one shows a plain mote.
+const WEAPON_ICON = {
+  rapier(g) {
+    g.lineCap = 'round';
+    g.strokeStyle = '#5A6070'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(-6, 0); g.lineTo(23, 0); g.stroke();         // the blade's dark edge
+    g.strokeStyle = '#D8DEEA'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-6, 0); g.lineTo(22, 0); g.stroke();         // the steel
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = .8; g.beginPath(); g.moveTo(-5, -.5); g.lineTo(21, -.5); g.stroke();      // the glint down it
+    g.fillStyle = '#D8DEEA'; g.beginPath(); g.moveTo(22, -1.4); g.lineTo(26, 0); g.lineTo(22, 1.4); g.closePath(); g.fill();   // the point
+    g.strokeStyle = '#B88A2E'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-8, -6.5); g.quadraticCurveTo(-3, 0, -8, 6.5); g.stroke();   // the swept guard
+    g.beginPath(); g.ellipse(-8, 0, 3.4, 5.4, 0, Math.PI * .55, Math.PI * 1.45); g.stroke();
+    g.strokeStyle = '#3A2A24'; g.lineWidth = 3; g.beginPath(); g.moveTo(-9, 0); g.lineTo(-17, 0); g.stroke();         // the grip
+    g.strokeStyle = '#6A4A38'; g.lineWidth = .7; for (let x = -10.5; x > -17; x -= 2.2) { g.beginPath(); g.moveTo(x, -1.4); g.lineTo(x - 1, 1.4); g.stroke(); }
+    g.fillStyle = '#E8C060'; g.beginPath(); g.arc(-18.5, 0, 2.2, 0, TAU); g.fill();                                      // the pommel
+  },
+};
 function drawWeaponPickup(l) {
-  const bob = Math.sin(l.t * 4) * 3 + 10, x = l.x, y = l.y - l.z - bob, a = .75 + .25 * Math.sin(l.t * 7);
-  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(l.x, l.y, 9, 3, 0, 0, TAU); g.fill();
+  const bob = Math.sin(l.t * 3.2) * 1.6 + 7, x = l.x, y = l.y - l.z - bob, a = .7 + .3 * Math.sin(l.t * 6), ic = WEAPON_ICON[l.weapon];
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(l.x, l.y, 24, 4.5, 0, 0, TAU); g.fill();
   g.save(); g.globalCompositeOperation = 'lighter';
-  const gr = g.createRadialGradient(x, y, 0, x, y, 20); gr.addColorStop(0, `rgba(255,236,180,${.9 * a})`); gr.addColorStop(.4, `rgba(240,196,106,${.35 * a})`); gr.addColorStop(1, 'rgba(240,196,106,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 20, 0, TAU); g.fill();
+  const gr = g.createRadialGradient(x, y, 0, x, y, 34); gr.addColorStop(0, `rgba(255,236,180,${.5 * a})`); gr.addColorStop(.5, `rgba(240,196,106,${.18 * a})`); gr.addColorStop(1, 'rgba(240,196,106,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 34, 0, TAU); g.fill();
   g.restore();
-  if (l.hold > 0) { g.strokeStyle = '#FFF4D0'; g.lineWidth = 2.4; g.beginPath(); g.arc(x, y, 14, -Math.PI / 2, -Math.PI / 2 + TAU * l.hold / WEAPON_HOLD); g.stroke(); }   // filling while he stands over it
-  g.fillStyle = '#FFF4D0'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 4, y); g.lineTo(x, y + 8); g.lineTo(x - 4, y); g.closePath(); g.fill();
-  g.font = '700 7px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#F0C46A'; g.fillText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 14);
+  if (l.hold > 0) { g.strokeStyle = '#FFF4D0'; g.lineWidth = 2.4; g.beginPath(); g.ellipse(l.x, l.y, 28, 8, 0, -Math.PI / 2, -Math.PI / 2 + TAU * l.hold / WEAPON_HOLD); g.stroke(); }   // filling while he stands over it
+  g.save(); g.translate(x, y); g.rotate(-.32 + Math.sin(l.t * 2.2) * .05); g.scale(1.25, 1.25);
+  if (ic) ic(g); else { g.fillStyle = '#FFF4D0'; g.beginPath(); g.moveTo(0, -8); g.lineTo(4, 0); g.lineTo(0, 8); g.lineTo(-4, 0); g.closePath(); g.fill(); }
+  g.restore();
+  g.font = '700 7px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#F0C46A'; g.fillText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 24);
 }
 // keep an attack's forward motion from carrying him through a foe straight ahead in his lane (it stops a body's width short)
 function stopAtFoe(prevX) {
