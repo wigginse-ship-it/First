@@ -56,34 +56,35 @@
   #joy { position:absolute; left:4vw; bottom:5vh; width:110px; height:110px; border-radius:50%; border:2px solid rgba(216,170,85,.5); background:rgba(20,14,28,.4); pointer-events:auto; touch-action:none; }
   #knob { position:absolute; left:34px; top:34px; width:42px; height:42px; border-radius:50%; background:rgba(216,170,85,.55); }
   #controls [data-b] { position:absolute; width:62px; height:62px; border-radius:50%; border:2px solid rgba(216,170,85,.6); background:rgba(20,14,28,.5); color:var(--gold); font:700 11px var(--label); pointer-events:auto; touch-action:none; }
-  [data-b=light] { right:96px; bottom:34px; } [data-b=heavy] { right:22px; bottom:70px; } [data-b=jump] { right:96px; bottom:108px; } [data-b=dodge] { right:170px; bottom:64px; }
+  [data-b=light] { right:96px; bottom:34px; } [data-b=heavy] { right:22px; bottom:70px; } [data-b=jump] { right:96px; bottom:108px; } [data-b=dodge] { right:170px; bottom:64px; } [data-b=swap] { right:22px; bottom:150px; width:50px; height:50px; }
+  .big.reset { margin-left:.6em; opacity:.8; }
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
 <div id="hud">
-  <div class="l"><div class="who">CORWIN</div><div class="bar"><i id="hp"></i></div><div class="wname">RAPIER</div></div>
+  <div class="l"><div class="who">CORWIN</div><div class="bar"><i id="hp"></i></div><div class="wname">FISTS</div></div>
   <div class="r"><span class="s">&#9670; <span id="shards">0</span></span><span class="g">&#10022; <span id="sigils">0</span></span><button class="pbtn" id="pauseBtn" type="button" aria-label="Pause">II</button></div>
   <div id="bossbar" hidden><span id="bossname"></span><div class="bar"><i id="bosshp"></i></div></div>
   <div id="combo"><b id="comboN">0</b><span>HITS</span></div>
   <div id="go" hidden>GO &#9654;</div>
   <div id="banner"><div class="t" id="bt"></div><div class="s" id="bs"></div></div>
 </div>
-<div id="controls"><div id="joy"><div id="knob"></div></div><button data-b="light">ATK</button><button data-b="heavy">HVY</button><button data-b="jump">JUMP</button><button data-b="dodge">DODGE</button></div>
+<div id="controls"><div id="joy"><div id="knob"></div></div><button data-b="light">ATK</button><button data-b="heavy">HVY</button><button data-b="jump">JUMP</button><button data-b="dodge">DODGE</button><button data-b="swap">SWAP</button></div>
 
 <div class="ov" id="title"><div class="card">
   <h1>Shadow Road 2</h1><div class="sub">BLOOMWILD VALE &middot; THE FIRST SHADOW</div>
   <div class="keys">
     <kbd>&larr;&uarr;&darr;&rarr;</kbd> / <kbd>WASD</kbd> move &nbsp; double-tap or <kbd>Shift</kbd> run<br>
     <kbd>J</kbd> Attack &nbsp; <kbd>K</kbd> Heavy &nbsp; <kbd>Space</kbd> Jump &nbsp; <kbd>L</kbd> Dodge<br>
-    hold <kbd>J</kbd> launcher &nbsp; hold <kbd>K</kbd> in the air: dive &nbsp; <kbd>L</kbd> then <kbd>K</kbd> overhead smash &nbsp; <kbd>L</kbd> then <kbd>J</kbd> low lunge &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>P</kbd> pause &nbsp; <kbd>F1</kbd> hitboxes &nbsp; <kbd>F2</kbd> animation preview
+    <kbd>Q</kbd>/<kbd>Tab</kbd> swap weapon (foes drop them) &nbsp; hold <kbd>J</kbd> launcher &nbsp; hold <kbd>K</kbd> in the air: dive &nbsp; <kbd>L</kbd> then <kbd>K</kbd> overhead smash &nbsp; <kbd>L</kbd> then <kbd>J</kbd> low lunge &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>P</kbd> pause &nbsp; <kbd>F1</kbd> hitboxes &nbsp; <kbd>F2</kbd> animation preview
   </div>
   <div id="artStatus">loading art&hellip;</div>
   <button class="big" id="startBtn" disabled>BEGIN</button><a class="lnk" href="keyframes.html">art checklist</a>
 </div></div>
-<div class="ov" id="over" hidden><div class="card"><h2>The road goes on without you</h2><button class="big" id="retryBtn">TRY AGAIN</button></div></div>
-<div class="ov" id="win" hidden><div class="card"><h2>Old Mossback is down</h2><div class="sub">THE FIRST SHADOW IS LIFTED</div><div id="winTxt" style="margin-bottom:14px"></div><button class="big" id="againBtn">WALK IT AGAIN</button></div></div>
-<div class="ov" id="pause" hidden><div class="card"><h2>Paused</h2><button class="big" id="resumeBtn">RESUME</button></div></div>
+<div class="ov" id="over" hidden><div class="card"><h2>The road goes on without you</h2><button class="big" id="retryBtn">TRY AGAIN</button> <button class="big reset" type="button" data-reset>RESET GAME</button></div></div>
+<div class="ov" id="win" hidden><div class="card"><h2>Old Mossback is down</h2><div class="sub">THE FIRST SHADOW IS LIFTED</div><div id="winTxt" style="margin-bottom:14px"></div><button class="big" id="againBtn">WALK IT AGAIN</button> <button class="big reset" type="button" data-reset>RESET GAME</button></div></div>
+<div class="ov" id="pause" hidden><div class="card"><h2>Paused</h2><button class="big" id="resumeBtn">RESUME</button> <button class="big reset" type="button" data-reset>RESET GAME</button></div></div>
 
 <script src="js/data.js"></script>
 <script src="js/art.js"></script>

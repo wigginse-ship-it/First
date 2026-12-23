@@ -18,21 +18,21 @@ const MAX_HP = 100;
 //   lunge/hop = the body's own motion; multi = re-hit interval; around = hits both sides; power 0-2 = blow weight.
 //   clip: which of Corwin's animations plays (art.js says what each clip is, and which frames are the blow).
 const RAPIER = {
-  name: 'Rapier', reach: 44, parry: 1,   // parry: dodge in place (no direction held) raises a parry; only this weapon has one for now
+  id: 'rapier', name: 'Rapier', reach: 44, parry: 1, airHold: { heavy: 'AH', t: .25 }, holdX: .35,   // parry: dodge in place (no direction held) raises a parry; only this weapon has one for now
   tree: {
-    L:    { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light' },
-    LL:   { dur: .24, h: [.3, .6],  x1: 60,  dmg: 6,  kb: 45,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light2' },
+    L:    { dur: .24, h: [.3, .6],  x1: 60,  dmg: 8,  kb: 62,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light' },
+    LL:   { dur: .24, h: [.3, .6],  x1: 60,  dmg: 8,  kb: 62,  lunge: 56,  depth: 18, noStun: 1, step: 12, clip: 'attack_light2' },
     LLL:  { name: 'Flèche', dur: .34, h: [.3, .62], x1: 88, dmg: 10, kb: 165, lunge: 224, power: 1, clip: 'attack_light3', twin: [[2, .4, 0], [10, .6, 60]] },   // the spin finish cuts twice: art frames 3 and 11, 40% and 60% of the damage, the second knocks back harder
     LLLL: { name: 'Flourish', dur: .5, h: [.18, .82], x1: 66, dmg: 5, kb: 128, around: 1, multi: .1, lunge: 42, power: 1, finalDownP: .45, clip: 'flourish' },
     H:    { name: 'Lunge', dur: .42, h: [.36, .62], x1: 100, dmg: 13, kb: 195, lunge: 301, power: 1, wall: 1, downP: .15, farP: .2, chainEarly: 1, clip: 'lunge' },
     HH:   { name: 'Balestra', dur: .5, h: [.42, .66], x1: 96, dmg: 14, kb: 225, hop: 85, lunge: 300, power: 2, noDown: 1, downP: .2, farP: .2, rate: 2.1, skipMs: 190, clip: 'attack_heavy' },   // rate: the heavy cut's art played 2.1x faster, so the second Heavy is quick (0.38 s)
-    HHH:  { name: 'Starfall Flurry', dur: .72, h: [.14, .82], x1: 88, dmg: 4, kb: 60, multi: .055, lunge: 63, power: 1, flurry: 1, cycle: .17, untimed: 1, clip: 'attack_light' },
+    HHH:  { name: 'Starfall Flurry', dur: .72, h: [.14, .82], x1: 88, dmg: 4, kb: 60, multi: .055, lunge: 63, power: 1, flurry: 1, cycle: .17, untimed: 1, clip: 'attack_light', loop: { clip: 'f_rf', a: 2, b: 9, cycles: 2 } },   // the shared RF sheet: two poses of start-up, poses 3-10 looped, two of recovery
     LH:   { name: 'Crescent Flick', dur: .42, h: [.25, .55], x1: 68, dmg: 10, kb: 45, launch: 430, hop: 120, power: 1, clip: 'attack_heavy' },
     HL:   { name: 'Moulinet', dur: .56, h: [.14, .86], x1: 68, dmg: 4, kb: 68, around: 1, multi: .07, power: 1, clip: 'flourish' },
-    LLH:  { name: 'Thousand Needles', dur: .6, h: [.12, .82], x1: 80, dmg: 3, kb: 30, multi: .045, lunge: 49, power: 1, flurry: 1, cycle: .13, untimed: 1, clip: 'attack_light' },
+    LLH:  { name: 'Thousand Needles', dur: .6, h: [.12, .82], x1: 80, dmg: 3, kb: 30, multi: .045, lunge: 49, power: 1, flurry: 1, cycle: .13, untimed: 1, clip: 'attack_light', loop: { clip: 'f_rf', a: 2, b: 9, cycles: 1.5 } },
     X:    { name: 'Rising Moon', dur: .5, h: [.34, .58], x1: 66, dmg: 9, kb: 30, launch: 580, hop: 0, launcher: 1, power: 1, launchVz: 265, clip: 'rising_moon' },
-    A:    { dur: .26, h: [.2, .6],  x1: 62,  dmg: 6,  kb: 45,  noStun: 1, clip: 'air_light' },
-    AA:   { dur: .28, h: [.2, .6],  x1: 70,  dmg: 7,  kb: 68,  noStun: 1, clip: 'air_light' },
+    A:    { dur: .26, h: [.2, .6],  x1: 62,  dmg: 8,  kb: 62,  noStun: 1, clip: 'air_light' },
+    AA:   { dur: .28, h: [.2, .6],  x1: 70,  dmg: 9,  kb: 85,  noStun: 1, clip: 'air_light' },
     AAA:  { dur: .4,  h: [.2, .65], x1: 64,  dmg: 10, kb: 90,  spike: 1, power: 1, clip: 'air_finish' },
     AH:   { name: 'Falling Star', dur: .5, h: [.1, .97], x1: 62, dmg: 16, kb: 150, dive: 1, shock: 72, power: 2, clip: 'dive' },   // hold Heavy in the air: a point-first dive, the landing bursts round him (SR1's rapier AH, level 4 there)
     JH:   { name: 'Falling Petal', dur: .52, h: [.18, .8], x1: 68, dmg: 4, kb: 80, around: 1, multi: .07, power: 1, clip: 'flourish' },
@@ -47,13 +47,54 @@ const RAPIER = {
   },
 };
 for (const k in RAPIER.tree) RAPIER.tree[k].key = k;
+
+// ---------- Fists: the weapon he starts with, and the one he can always go back to ----------
+// Moves are SR1's Fists numbers on the new Fists art (art/grid/corwin/fists, tools/import_fists.py). Every clip is TIMED: its own frame times give
+// the move's length and the live poses give its hit window. Slots: L LL LLL LLLL, H HH HHH, LH HL LLH, X (hold Attack), air A AA AAA, JH (Heavy in the air),
+// AL (hold Attack in the air: the dive), AH (hold Heavy in the air), DA (Attack in a running jump), D / DX (off a run), R / RH (out of a dodge).
+// loop: a flurry that loops its poses a..b (zero-based) for `cycles` turns between its start-up and its recovery. diag: also knocks foes along the lanes.
+const FISTS = {
+  id: 'fists', name: 'Fists', reach: 14, parry: 0, desc: 'Fast, close, never runs out.', airHold: { light: 'AL', heavy: 'AH', t: .18 }, holdX: .18,
+  tree: {
+    L:    { dur: .34, h: [.47, .65], x1: 46, dmg: 8, kb: 78, lunge: 70, depth: 20, clip: 'f_ul1' },
+    LL:   { dur: .34, h: [.47, .65], x1: 48, dmg: 9, kb: 80, lunge: 70, depth: 20, clip: 'f_ul2' },
+    LLL:  { name: 'Double Kick', dur: .63, h: [.24, .73], x1: 54, dmg: 11, kb: 170, lunge: 90, power: 1, clip: 'f_ul3', twin: [[5, .4, 0], [11, .6, 90]] },
+    LLLL: { name: 'Whirlwind Kick', dur: .56, h: [.19, .79], x1: 58, dmg: 4, kb: 100, around: 1, diag: 1, multi: .028, lunge: 60, power: 1, finalDownP: 1, clip: 'f_ul4' },
+    H:    { name: 'Push Kick', dur: .47, h: [.4, .6], x1: 58, dmg: 11, kb: 300, lunge: 80, power: 1, wall: 1, depth: 22, clip: 'f_uh1' },
+    HH:   { name: 'Flying Knee', dur: .52, h: [.4, .6], x1: 50, dmg: 14, kb: 230, lunge: 220, power: 2, downP: .25, clip: 'f_uh2' },
+    HHH:  { name: 'Fist Barrage', dur: .6, h: [.2, .8], x1: 54, dmg: 4, kb: 30, multi: .05, lunge: 20, power: 1, flurry: 1, untimed: 1, clip: 'f_uh3', loop: { clip: 'f_uh3', a: 2, b: 9, cycles: 2 } },
+    LH:   { name: 'Crescent Kick', dur: .44, h: [.57, .73], x1: 60, dmg: 11, kb: 50, launch: 430, power: 1, clip: 'f_uh4' },
+    HL:   { name: 'Cyclone Sweep', dur: .42, h: [.2, .85], x1: 64, dmg: 5, kb: 90, around: 1, diag: 1, multi: .05, power: 1, finalDownP: .7, depth: 26, clip: 'f_uh5' },
+    LLH:  { name: 'Rapid Kicks', dur: .6, h: [.2, .8], x1: 58, dmg: 4, kb: 34, multi: .05, lunge: 20, power: 1, flurry: 1, untimed: 1, clip: 'f_uh6', loop: { clip: 'f_uh6', a: 2, b: 9, cycles: 2 } },
+    X:    { name: 'Rising Fist', dur: .58, h: [.3, .5], x1: 54, dmg: 11, kb: 30, launch: 580, launcher: 1, power: 1, launchVz: 150, hold: [2, 3], clip: 'f_ux' },
+    A:    { dur: .4, h: [.55, .75], x1: 48, dmg: 8, kb: 68, clip: 'f_ua1' },
+    AA:   { dur: .4, h: [.55, .75], x1: 54, dmg: 9, kb: 90, clip: 'f_ua2' },
+    AAA:  { name: 'Axe Kick Spike', dur: .48, h: [.55, .75], x1: 52, dmg: 12, kb: 120, spike: 1, power: 1, clip: 'f_ua3' },
+    JH:   { name: 'Air Cyclone', dur: .42, h: [.25, .72], x1: 60, dmg: 5, kb: 70, around: 1, diag: 1, multi: .05, power: 1, clip: 'f_ua5' },
+    AL:   { name: 'Dive Kick', dur: .59, h: [.2, .72], x1: 54, dmg: 15, kb: 150, dive: 1, diveHold: 7, shock: 78, power: 2, clip: 'f_ua4' },
+    AH:   { name: 'Meteor Hammer', dur: .56, h: [.6, .85], x1: 56, dmg: 17, kb: 140, spike: 1, power: 2, clip: 'f_ua7' },
+    DA:   { name: 'Flying Side Kick', dur: .49, h: [.55, .8], x1: 68, dmg: 14, kb: 360, fly: 1, power: 1, wall: 1, clip: 'f_ua6' },
+    D:    { name: 'Slide Kick', dur: .5, h: [.5, .7], x1: 62, dmg: 12, kb: 280, lunge: 360, power: 1, clip: 'f_ud1' },
+    DX:   { name: 'Shoulder Ram', dur: .5, h: [.5, .7], x1: 54, dmg: 15, kb: 340, lunge: 440, power: 2, wall: 1, clip: 'f_ud2' },
+    R:    { name: 'Slip Counter', dur: .43, h: [.55, .75], x1: 54, dmg: 14, kb: 280, lunge: 330, power: 1, clip: 'f_ur1' },
+    RH:   { name: 'Hammer Smash', dur: .6, h: [.6, .85], x1: 56, dmg: 18, kb: 130, lunge: 110, bounce: 1, power: 2, clip: 'f_ur2' },
+  },
+};
+for (const k in FISTS.tree) FISTS.tree[k].key = k;
+const WEAPONS = { fists: FISTS, rapier: RAPIER }, WEAPON_ORDER = ['fists', 'rapier'];
+const WEAPON_DROP = .4;   // the chance that a foe drops a weapon you do not have yet (high for now)
 // TIMED_ATTACKS: a move whose animation comes with its own per-frame times (the art decides how long it takes and when it can hit)
 // takes its length (dur) and live window (h) from that art; the numbers above are what it had before, kept in dur0/h0.
 // false = the original durations and windows, the frames stretched across them. Flurries (untimed) always keep their own.
 const TIMED_ATTACKS = true;
 function bindTimings() {
-  for (const m of Object.values(RAPIER.tree)) {
+  for (const W of Object.values(WEAPONS)) for (const m of Object.values(W.tree)) {
     m.dur0 = m.dur0 || m.dur; m.h0 = m.h0 || m.h;
+    if (m.loop && Sprites.count('corwin', m.loop.clip)) {   // a looping flurry: start-up, the loop (some turns), recovery, all read off the art's own frame times
+      const L = Sprites.msList('corwin', m.loop.clip), sum = (a, b) => L.slice(a, b).reduce((x, y) => x + y, 0);
+      const st = sum(0, m.loop.a), cyc = sum(m.loop.a, m.loop.b + 1), tail = sum(m.loop.b + 1, L.length), tot = st + cyc * m.loop.cycles + tail;
+      m.dur = tot / 1000; m.h = [st / tot, (st + cyc * m.loop.cycles) / tot]; m.loopT = { st, cyc, tail }; m.timedBy = m.loop.clip; m.chainAt = 0; continue;
+    }
     const c = ART.corwin.clips[m.clip];
     if (!(TIMED_ATTACKS && c && c.timed && !m.untimed && c.active && Sprites.count('corwin', m.clip))) { m.dur = m.dur0; m.h = m.h0; m.timedBy = null; m.chainAt = 0; continue; }
     const tot = Sprites.totalMs('corwin', m.clip), [t0, t1] = Sprites.spanMs('corwin', m.clip, c.active[0], c.active[1]);
@@ -62,6 +103,7 @@ function bindTimings() {
     if (m.chainEarly) m.chainAt = t1 / 1000 / (m.rate || 1) + .04;   // a queued press leaves the Lunge's recovery out: the next blow starts just after the thrust has landed
     if (m.twin) m.winK = m.twin.map(([f, frac, kb]) => { const [a, b] = Sprites.spanMs('corwin', m.clip, f, f); return [a / tot, b / tot, frac, kb]; }); else m.winK = null;   // separate live windows, each its own hit
     if (m.step) m.stepV = m.step / ((t1 - t0) / 1000 / (m.rate || 1));     // the small forward step across the extension, as a speed
+    if (m.hold) { const [a, b] = Sprites.spanMs('corwin', m.clip, m.hold[0], m.hold[1]); m.holdSpan = [a / 1000, b / 1000]; }   // poses held (looping) while the button stays down
   }
 }
 
@@ -95,8 +137,8 @@ const EDEF = {
   lantern:  { name: 'Lantern Drone',  move: 'fly',    hp: 24,  spd: 70, hw: 14, hh: 18, dmg: 8,  plans: ['shoot'],           wind: .65, cd: [1.5, 2.5], ranged: 1, hover: 50, weight: 1.2, shards: [4, 7] },
   wisp:     { name: 'Thornjaw',   move: 'fly',    hp: 24,  spd: 64, hw: 12, hh: 22, dmg: 8,  plans: ['shoot'],           wind: .7,  cd: [1.6, 2.6], ranged: 1, hover: 46, weight: 1.2, shards: [4, 7] },
   golem:    { name: 'Mossling Golem', move: 'ground', hp: 130, spd: 36, hw: 30, hh: 76, dmg: 17, plans: ['swing', 'slam'],   wind: .75, cd: [1.6, 2.6], reach: 50, weight: .55, poise: 3, shards: [10, 14], sigil: .45 },
-  mossback: { name: 'Old Mossback',   title: 'THE WALKING GROVE', boss: 1, stand: 120, move: 'ground', hp: 520, spd: 46, hw: 85, hh: 140, dmg: 24, reach: 60, wind: .7, cd: [.9, 1.7],
-              ease: { wind: 1.15, hurt: .8 }, weight: .3, poise: 12,
+  mossback: { name: 'Old Mossback',   title: 'THE WALKING GROVE', boss: 1, stand: 120, move: 'ground', hp: 520, spd: 46, hw: 85, hh: 140, dmg: 24, reach: 60, wind: .7, cd: [.6, 1.2],
+              ease: { wind: 1.15, hurt: .8 }, weight: .3, poise: 18,
               p1: ['bite', 'sweep', 'roll', 'stomp'], p2: ['bite', 'sweep', 'roll', 'stomp', 'erupt', 'gale', 'spit', 'mcharge'], p3: ['bite', 'sweep', 'roll', 'stomp', 'erupt', 'gale', 'spit', 'mcharge', 'tailspin', 'submerge'] },   // phase 2 adds the air-sac attacks (Gale, Seed Volley); phase 3 chains Volley into Gale
 };
 

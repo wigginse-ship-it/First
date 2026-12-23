@@ -101,8 +101,8 @@ function sfx(kind, type, pw = 1) {
 
 // ---------- input ----------
 const input = { mx: 0, my: 0, run: false };
-const held = { light: false, heavy: false, jump: false, dodge: false }, pressed = { light: false, heavy: false, jump: false, dodge: false };
-const KEYMAP = { KeyJ: 'light', KeyZ: 'light', KeyK: 'heavy', KeyX: 'heavy', Space: 'jump', KeyC: 'jump', KeyL: 'dodge', KeyV: 'dodge' };
+const held = { light: false, heavy: false, jump: false, dodge: false, swap: false }, pressed = { light: false, heavy: false, jump: false, dodge: false, swap: false };
+const KEYMAP = { KeyJ: 'light', KeyZ: 'light', KeyK: 'heavy', KeyX: 'heavy', Space: 'jump', KeyC: 'jump', KeyL: 'dodge', KeyV: 'dodge', KeyQ: 'swap', Tab: 'swap' };
 const dirKeys = new Set(), lastTap = {}; let shiftDown = false;
 let debug = /[?&]debug=1/.test(location.search);
 function setBtn(b, on) { if (on && !held[b]) pressed[b] = true; held[b] = on; }
@@ -156,8 +156,11 @@ let buf = null; const BUF_T = .15;
 function want(b) { if (buf && buf.b === b && buf.age <= BUF_T) { buf = null; return true; } return false; }
 let bossReady = true, hitstop = 0, shake = 0, comboN = 0, comboT = 0, fade = 0, fadeDir = 0, nextZone = -1, retryZone = 0, winT = 0, clock = 0, runShards = 0;
 
+// what he carries: Fists always, and any weapon found so far (a weapon drops from foes; Q / Tab swaps between what he has)
+const Inv = { owned: { fists: true }, weapon: 'fists' };
+const weaponNow = () => WEAPONS[P.w] || FISTS;
 function newPlayer() {
-  return { x: 80, y: 300, z: 0, vx: 0, vz: 0, facing: 1, state: 'free', t: 0, hp: MAX_HP, inv: 0, seq: '', seqT: 0, move: null, hits: null, q: null, animT: 0, flash: 0,
+  return { w: Inv.weapon, x: 80, y: 300, z: 0, vx: 0, vz: 0, facing: 1, state: 'free', t: 0, hp: MAX_HP, inv: 0, seq: '', seqT: 0, move: null, hits: null, q: null, animT: 0, flash: 0,
     shrink: 1, shrinkT: 0, airN: 0, landT: 0, running: false, armT: 0, armed: false, holdL: 0, holdH: 0, diveGo: false, diveZ: 0, holdUsed: false, hurtN: 0, knocked: false };
 }
 const hwOf = (e) => e.hw * (e.shrink || 1), hhOf = (e) => e.hh * (e.shrink || 1);
@@ -166,7 +169,7 @@ const hwOf = (e) => e.hw * (e.shrink || 1), hhOf = (e) => e.hh * (e.shrink || 1)
 // airborne for the purpose of choosing the next blow: the small hop of a ground blow (the Balestra) is still the ground chain, not a jump
 function airborne() { return P.z > 3 && !(P.hopFlag && P.z < 40); }
 function pickMove(key) {
-  const T = RAPIER.tree, air = airborne();
+  const T = weaponNow().tree, air = airborne();
   if (air) {
     if (key === 'light') { if (P.running && P.airN === 0) return T.DA; const k = 'A'.repeat(Math.min(3, P.airN + 1)); return T[k]; }
     return T.JH;
@@ -180,7 +183,7 @@ function begin(m) {
   if (!m) return;
   const air = airborne();
   if (!air && m.hop && !m.launcher) P.hopFlag = true; else if (air) P.hopFlag = false;
-  P.state = 'atk'; P.move = m; P.t = m.skipMs && m.timedBy ? m.skipMs / 1000 / (m.rate || 1) : 0;   // skipMs: the first, slowest poses of the art are left out (the second Heavy comes straight off the first)
+  P.holdT = 0; P.state = 'atk'; P.move = m; P.t = m.skipMs && m.timedBy ? m.skipMs / 1000 / (m.rate || 1) : 0;   // skipMs: the first, slowest poses of the art are left out (the second Heavy comes straight off the first)
    P.q = null; P.hits = new Map(); P.winI = -1; P.seq = air ? '' : m.key; P.seqT = 0;
   if (Math.abs(input.mx) > .3) P.facing = sgn(input.mx);
   P.vx = (m.lunge || 0) * P.facing * (P.shrink < 1 ? P.shrink : 1);
@@ -192,7 +195,7 @@ function begin(m) {
   sfx('swing'); P.running = false;
 }
 function startDodge() {
-  if (RAPIER.parry && !input.mx && !input.my && (P.parryCd || 0) <= 0) { startParry(); return; }   // no direction held: a parry, not a dodge
+  if (weaponNow().parry && !input.mx && !input.my && (P.parryCd || 0) <= 0) { startParry(); return; }   // no direction held: a parry, not a dodge
   const dx = input.mx || P.facing, dy = input.my;
   P.state = 'dodge'; sfx('dodge'); P.t = .28; P.seq = ''; P.dvx = dx * 330; P.dvy = dy * 150; if (Math.abs(dx) > 0) P.facing = sgn(dx); P.inv = Math.max(P.inv, .3); P.running = false;
 }
@@ -226,7 +229,33 @@ function updatePwait(dt) {   // the beat after the deflect: held on the parry po
     const ox = P.x; P.x = clamp(e.x - P.facing * (hwOf(e) * .55 + 30), camX + 24, camX + VWZ - 24); P.y = clamp(e.y + 2, FLOOR_TOP + 4, FLOOR_BOT);   // a flash step to the attacker
     burst((ox + P.x) / 2, P.y, 40, ['#FFFFFF', '#BFE6FF'], 10, 'glint', P.facing, 1); impact('ring', P.x, P.y, 40, { life: .25, size: 40, col: '200,230,255' });
   }
-  P.state = 'free'; P.move = null; begin(RAPIER.tree.RIP); P.facing = e ? (sgn(e.x - P.x) || P.facing) : P.facing; P.inv = Math.max(P.inv, .8);
+  P.state = 'free'; P.move = null; begin(WEAPONS.rapier.tree.RIP); P.facing = e ? (sgn(e.x - P.x) || P.facing) : P.facing; P.inv = Math.max(P.inv, .8);
+}
+function setWeapon(id) {
+  P.w = id; Inv.weapon = id; P.seq = ''; P.q = null; P.holdUsed = true; P.armT = 0;
+  const n = $('.wname'); if (n) n.textContent = WEAPONS[id].name.toUpperCase();
+}
+function swapWeapon() {
+  const owned = WEAPON_ORDER.filter((id) => Inv.owned[id]);
+  if (owned.length < 2) { floatText(P.x, P.y, 90, 'FOES DROP WEAPONS', '#F4EADB', 11); return; }
+  setWeapon(owned[(owned.indexOf(P.w) + 1) % owned.length]);
+  floatText(P.x, P.y, 90, WEAPONS[P.w].name.toUpperCase(), '#F0C46A', 14); sfx('pick');
+  burst(P.x, P.y, 44, ['#F0C46A', '#FFFFFF'], 10, 'glint', 0, 1);
+}
+function gainWeapon(id) {
+  Inv.owned[id] = true; setWeapon(id);
+  sfx('crit', 'bandit', 1); banner(WEAPONS[id].name + ' found', 'Q TO SWAP · FISTS ALWAYS', 2.4); shake = Math.max(shake, 3);
+  burst(P.x, P.y, 50, ['#F0C46A', '#FFFFFF', '#BFE6FF'], 22, 'glint', 0, 1.2);
+}
+// a weapon pickup, drawn in code (placeholder until it has art): a glowing mote over a short label
+function drawWeaponPickup(l) {
+  const bob = Math.sin(l.t * 4) * 3 + 10, x = l.x, y = l.y - l.z - bob, a = .75 + .25 * Math.sin(l.t * 7);
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(l.x, l.y, 9, 3, 0, 0, TAU); g.fill();
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const gr = g.createRadialGradient(x, y, 0, x, y, 20); gr.addColorStop(0, `rgba(255,236,180,${.9 * a})`); gr.addColorStop(.4, `rgba(240,196,106,${.35 * a})`); gr.addColorStop(1, 'rgba(240,196,106,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 20, 0, TAU); g.fill();
+  g.restore();
+  g.fillStyle = '#FFF4D0'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 4, y); g.lineTo(x, y + 8); g.lineTo(x - 4, y); g.closePath(); g.fill();
+  g.font = '700 7px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#F0C46A'; g.fillText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 14);
 }
 // keep an attack's forward motion from carrying him through a foe straight ahead in his lane (it stops a body's width short)
 function stopAtFoe(prevX) {
@@ -239,7 +268,7 @@ function stopAtFoe(prevX) {
 }
 function updatePlayer(dt) {
   // the sword is drawn while a foe is about (or one is coming) and for a few seconds after a fight; otherwise he walks sheathed
-  P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.some((e) => !e.dead) || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.armT > 0;
+  P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.some((e) => !e.dead) || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.w === 'rapier' && P.armT > 0;   // (bare-handed there is no sword to draw)
   P.animT += dt; P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
   if (P.z <= 0 && P.vz <= 0) P.hopFlag = false;
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
@@ -257,7 +286,9 @@ function updatePlayer(dt) {
         if (input.mx) { P.facing = sgn(input.mx); P.x += input.mx * v * dt * (grounded ? 1 : .8); }
         P.y += input.my * SPY * W_SPEED * dt * P.shrink * (P.running ? 1.2 : 1);
       } else if (grounded) P.running = false;
-      if (grounded && !P.holdUsed && held.light && P.holdL >= .35) { P.holdUsed = true; begin(RAPIER.tree.X); break; }
+      if (pressed.swap) swapWeapon();
+      if (grounded && !P.holdUsed && held.light && P.holdL >= weaponNow().holdX) { P.holdUsed = true; begin(weaponNow().tree.X); break; }
+      { const ah = weaponNow().airHold || {}; if (!grounded && ah.light && !P.holdUsed && held.light && P.holdL >= ah.t) { P.holdUsed = true; begin(weaponNow().tree[ah.light]); break; } }
       if (grounded && want('dodge')) { startDodge(); break; }
       if (grounded && want('jump')) { P.vz = JUMP; P.jvx = (input.mx || 0) * (P.running ? RUN : sp) ; P.airN = 0; }
       if (want('light')) begin(pickMove('light'));
@@ -271,7 +302,12 @@ function updatePlayer(dt) {
       // air attacks keep the jump's own momentum (they used to stop dead)
       if (P.z > 3 && !m.fly && !m.dive) { if (P.jvx) P.x += P.jvx * dt * .85; if (input.mx) P.x += input.mx * Math.max(Math.abs(P.jvx), SPX * W_SPEED * P.shrink) * dt * .8; }   // the jump's carry, and the same steering as in the air without a blow
       // hold Heavy through a Falling Petal and it becomes the dive; the dive hangs through its wind-up poses, then is thrown down by the art's thrust frame
-      if (m.key === 'JH' && P.z > 3 && held.heavy && P.holdH >= .25) { begin(RAPIER.tree.AH); break; }
+      { const ah = weaponNow().airHold || {};   // hold Attack or Heavy in the air through a tap's blow and it becomes the dive / the meteor strike
+        if (P.z > 3 && !m.dive) {
+          if (ah.heavy && m.key === 'JH' && held.heavy && P.holdH >= ah.t) { begin(weaponNow().tree[ah.heavy]); break; }
+          if (ah.light && !P.holdUsed && /^(A|AA|AAA|DA)$/.test(m.key) && held.light && P.holdL >= ah.t) { P.holdUsed = true; begin(weaponNow().tree[ah.light]); break; }
+        } }
+      if (m.holdSpan && held.light && (P.holdT = (P.holdT || 0) + dt) < 1.2 && P.t >= m.holdSpan[1]) P.t = m.holdSpan[0];   // Rising Fist: the wind-up poses are held (they alternate) while Attack stays down
       if (m.dive && !P.diveGo) { P.z = P.diveZ; P.vz = 0; if (k >= m.h[0]) { P.diveGo = true; P.vz = -560; P.vx = P.facing * 230; } }
       if (m.winK) { for (let i = 0; i < m.winK.length; i++) { const w = m.winK[i]; if (k >= w[0] && k <= w[1]) { if (P.winI !== i) { P.winI = i; P.hits = new Map(); } doHits(Object.assign({}, m, { dmg: Math.round(m.dmg * w[2]), kb: m.kb + w[3] })); } } }
       else if (k >= m.h[0] && k <= m.h[1] && (!m.dive || P.diveGo)) doHits(m);
@@ -285,7 +321,7 @@ function updatePlayer(dt) {
       if (k > .3 && !P.q) P.q = want('light') ? 'light' : want('heavy') ? 'heavy' : null;
       if (k > .4 && !air && !m.counter && want('dodge')) { P.q = null; startDodge(); break; }
       if (P.q && m.chainAt && P.t >= m.chainAt && !air && P.t < m.dur) { const q = P.q; P.q = null; P.state = 'free'; P.move = null; begin(pickMove(q)); break; }   // the art's branch point: a queued press goes straight on, the recovery frames are left out
-      if (P.t >= m.dur && m.next) { P.state = 'free'; P.move = null; P.q = null; begin(RAPIER.tree[m.next]); P.inv = Math.max(P.inv, .7); break; }
+      if (P.t >= m.dur && m.next) { P.state = 'free'; P.move = null; P.q = null; begin(weaponNow().tree[m.next]); P.inv = Math.max(P.inv, .7); break; }
       if (P.t >= m.dur && !(m.dive && P.z > 0)) {
         const q = P.q || (want('light') ? 'light' : want('heavy') ? 'heavy' : null); P.q = null; P.state = 'free'; P.move = null;
         if (!air) P.seqT = .38;
@@ -297,8 +333,8 @@ function updatePlayer(dt) {
     case 'pwait': updatePwait(dt); break;
     case 'dodge':
       P.t -= dt; P.x += P.dvx * dt; P.y += P.dvy * dt; P.dvx *= Math.pow(.15, dt);
-      if (P.t < .2 && want('light')) { begin(RAPIER.tree.R); break; }
-      if (P.t < .2 && want('heavy')) { begin(RAPIER.tree.RH); break; }               // Heavy out of a dodge: the overhead smash
+      if (P.t < .2 && want('light')) { begin(weaponNow().tree.R); break; }
+      if (P.t < .2 && want('heavy')) { begin(weaponNow().tree.RH); break; }               // Heavy out of a dodge: the overhead smash
       if (P.t <= 0) P.state = 'free';
       break;
     case 'hurt':
@@ -325,6 +361,7 @@ function updatePlayer(dt) {
 // ---------- hits ----------
 // the Falling Star lands: the street bursts round him and everything near the spot that the dive did not already strike is hit
 function diveLand(m) {
+  if (m.diveHold !== undefined && m.timedBy) P.t = Sprites.spanMs('corwin', m.clip, m.diveHold + 1, m.diveHold + 1)[0] / 1000 / (m.rate || 1);   // the landing pose (the art's pose after the held one) shows on the very frame he lands
   shake = Math.max(shake, 8); hitstop = Math.max(hitstop, .08); sfx('break');
   for (const e of enemies) {
     if (e.dead || e.hidden || e.state === 'enter' || P.hits.has(e) || e.z > 24) continue;
@@ -382,24 +419,36 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   if (e.hp <= 0) { killEnemy(e, dir, m); return; }
   const heavy = m.power === 2 || m.launch || m.launcher;
   e.facing = -dir;
-  if (e.boss && !m.counter && ((e.state === 'wind' || e.state === 'atk' || e.state === 'hunt') || e.armorT > 0)) { e.vx += dir * (m.kb || 0) * e.def.weight * .1; e.poiseL -= heavy ? 1 : .5; if (e.state === 'idle' || e.state === 'recover' || e.poiseL > 0 || e.armorT > 0) return; }   // armoured: mid-attack, or just after a stagger, blows do not interrupt him: you have to dodge, not mash
-  if (e.def.poise || e.boss) { e.poiseL -= heavy ? 2 : 1; if (e.poiseL > 0 && !m.launch) { e.vx += dir * (m.kb || 0) * e.def.weight * .35; return; } e.poiseL = e.def.poise; }
+  if (e.boss && !m.counter && ((e.state === 'wind' || e.state === 'atk' || e.state === 'hunt') || e.armorT > 0)) { e.vx += dir * (m.kb || 0) * e.def.weight * .1; e.poiseL = Math.max(1, e.poiseL - (heavy ? 1 : .5)); if (e.state === 'wind' || e.state === 'atk' || e.state === 'hunt' || e.state === 'idle' || e.state === 'recover' || e.poiseL > 0 || e.armorT > 0) return; }   // winding up or mid-move he cannot be knocked out of it by blows at all (only a parry does)   // armoured: mid-attack, or just after a stagger, blows do not interrupt him: you have to dodge, not mash
+  if (e.def.poise || e.boss) {
+    if (e.boss && clock - (e.lastBrk || -99) > 9) e.brk = 0;   // a boss that has been broken lately holds out longer each time (no stunlock)
+    e.poiseL -= heavy ? 2 : 1; if (e.poiseL > 0 && (!m.launch || e.boss)) { e.vx += dir * (m.kb || 0) * e.def.weight * .35; return; }
+    if (e.boss) { e.brk = (e.brk || 0) + 1; e.lastBrk = clock; e.poiseL = e.def.poise * (1 + .45 * Math.min(3, e.brk)); } else e.poiseL = e.def.poise;
+  }
   if (m.noStun && !e.boss && e.state !== 'wind') { e.vx += dir * (m.kb || 0) * .5 / e.def.weight; return; }
   if (e.state === 'wind' && !heavy && !m.launch && !e.boss && Math.random() < .4) { e.vx += dir * 20; return; } // some foes shrug a light blow off mid wind-up
   e.vx = dir * (m.kb || 0) * (e.boss ? .35 : e.def.weight); e.plan = null; e.hidden = false;   // (as in the first game: a heavy foe goes less far, a light one further)
+  e.vy = sideKick(e, m);
   e.wallOK = !!(m.wall || m.far || m.launch || m.launcher || (m.kb || 0) >= 260); e.walls = e.walls || 0; e.spin = 0; if (m.bounce) { e.bounce = true; e.slam = true; }
   e.jug = (e.jug || 0) + 1;
-  if (m.launch || m.launcher) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1) * (e.jug > 10 ? .4 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; e.spin = dir * (2 + pw * 1.5) * (e.boss ? .2 : 1); }
+  if ((m.launch || m.launcher) && !(e.boss && e.brk > 1 && !e.dead)) { e.vz = (m.launch || 580) * (e.def.weight > 1 ? 1.1 : 1) * (e.jug > 10 ? .4 : 1); e.state = 'air'; e.t = 0; e.hitAir = (e.hitAir || 0) + 1; e.spin = dir * (2 + pw * 1.5) * (e.boss ? .2 : 1); }
   else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, e.jug > 10 ? -100 : 140); e.state = 'air'; e.spin = dir * (2 + pw) * (e.boss ? .2 : 1); }   // juggled: held up by every hit
   else if (m.far && !e.boss) { e.vz = 170 * clamp(e.def.weight, .75, 1.2); e.state = 'air'; e.t = 0; e.spin = dir * 4; e.bounce = false; }   // sent flying: round the screen, off the walls
   else if (m.knockDown || (m.power === 2 && !m.noDown)) { e.state = 'down'; e.t = 0; e.vz = 150; e.vx = dir * Math.max(Math.abs(e.vx), 150); }   // thrown down: a short skid
-  else { e.state = 'hurt'; e.t = 0; if (e.boss) e.armorT = 1.7; }
+  else { e.state = 'hurt'; e.t = 0; if (e.boss) e.armorT = 2.6 + .5 * Math.min(3, e.brk || 0); }
+}
+// a spinning or lateral blow sends them away from Corwin along the depth lanes too, so they fly off at an angle, not only straight along the line
+function sideKick(e, m) {
+  if (!m || !(m.around || m.diag)) return 0;
+  const dy = e.y - P.y, sd = Math.abs(dy) > 5 ? sgn(dy) : (Math.random() < .5 ? -1 : 1), mag = clamp(Math.abs(e.vx) * (m.diag === 1 || m.around ? .62 : m.diag), 60, 230) * rand(.7, 1.1);
+  return sd * mag * (e.boss ? .25 : 1);
 }
 function killEnemy(e, dir, m) {
   const wasLying = e.state === 'down' && e.z <= 0 && e.vz <= 0;
   e.dead = true; e.state = 'dead'; e.t = 0; e.hidden = false;
   if (e.boss) { BossFX.spawn('death', e.x, e.y, e.hh * .55, { anchor: 'mid', scale: 1.1, hold: .8, alpha: .75 }); BossFX.shed(e.x, e.y, e.hh, 24, 130); }
   e.vx = dir * Math.max(260, ((m && m.kb) || 0) * 1.2) * (e.boss ? .3 : 1); e.vz = Math.max(e.vz, e.boss ? 200 : 300); e.spin = dir * 12 * (e.boss ? .15 : 1);   // a finishing blow throws it: up, over, off the walls
+  e.vy = sideKick(e, m) * 1.2;
   if (wasLying) { e.vz = 0; e.vx = dir * 90; e.spin = 0; e.landAt = -1; }   // already lying: it stays lying, no second pop
   e.wallOK = !e.boss && !wasLying; e.walls = 0; e.bounce = !e.boss && !wasLying; e.bounces = 0; hitstop = Math.max(hitstop, .13); zoomP = Math.max(zoomP, .05);
   { foeBurst(e, e.x, e.y, e.z + hhOf(e) * .5, e.boss ? 26 : 11, dir, 2); impact('ring', e.x, e.y, e.z + hhOf(e) * .5, { life: .3, size: 30 + e.hw, col: '255,224,160' }); }
@@ -407,6 +456,7 @@ function killEnemy(e, dir, m) {
   const [a, b] = e.def.shards || [4, 7], n = e.boss ? 14 : 3 + Math.floor(Math.random() * 2), tot = Math.round(rand(a, b) * (e.boss ? 6 : 1));
   for (let i = 0; i < n; i++) loot.push({ kind: 'shard', x: e.x + rand(-14, 14), y: e.y + rand(-6, 6), z: 10, vz: rand(120, 260), vx: rand(-50, 50), val: Math.max(1, Math.round(tot / n)), t: 0 });
   if (e.def.sigil && Math.random() < e.def.sigil || e.boss) loot.push({ kind: 'sigil', x: e.x, y: e.y, z: 10, vz: 220, vx: 0, val: e.boss ? 3 : 1, t: 0 });
+  if (!e.boss && Math.random() < WEAPON_DROP) { const pool = WEAPON_ORDER.filter((id) => id !== 'fists' && !Inv.owned[id] && !loot.some((o) => o.kind === 'weapon' && o.weapon === id)); if (pool.length) loot.push({ kind: 'weapon', weapon: pool[Math.floor(Math.random() * pool.length)], x: e.x, y: e.y, z: 10, vz: 240, vx: rand(-30, 30), val: 0, t: 0 }); }
   if (!e.boss && Math.random() < .08) loot.push({ kind: 'heal', x: e.x, y: e.y, z: 10, vz: 200, vx: 0, val: 20, t: 0 });
   sfx('kill', e.type, e.boss ? 2 : 1); shake = Math.max(shake, e.boss ? 9 : 2); hitstop = Math.max(hitstop, e.boss ? .25 : .06);
   if (e.boss) { winT = 2.4; $('#bossbar').hidden = true; }
@@ -591,6 +641,7 @@ function updateEnemy(e, dt) {
   { const hasD = Sprites.count(e.type, 'down') > 0;   // bodies with a fall pose only lean a little (the art does the falling); flyers still tumble
     if (flying && !hasD) e.rotA += e.spin * dt; else e.rotA += ((flying ? clamp(e.vx * .0011, -.28, .28) : 0) - e.rotA) * Math.min(1, dt * 18); }
   e.x += e.vx * dt * sk;
+  if (e.vy) { e.y += e.vy * dt * sk; e.vy *= Math.pow(flying ? .45 : .02, dt); if (Math.abs(e.vy) < 4) e.vy = 0; if ((e.y < FLOOR_TOP + 8 && e.vy < 0) || (e.y > FLOOR_BOT - 2 && e.vy > 0)) e.vy *= -.4; }   // thrown at an angle: it also slides across the lanes
   if (!flying) { if (e.state !== 'atk') e.vx *= Math.pow(.02, dt); else if (!(e.plan && e.plan.far && e.boss)) e.vx *= Math.pow(.1, dt); }   // in the air nothing slows it: it flies the whole way
   // thrown hard enough, it bounces off the edges of the screen (twice at most)
   if (e.wallOK && e.walls < 2 && (flying || e.state === 'down' || e.dead)) {
@@ -721,10 +772,10 @@ function updateLoot(dt) {
     if (l.z > 0 || l.vz > 0) { l.vz -= GRAV * dt; l.z += l.vz * dt; if (l.z < 0) { l.z = 0; l.vz = 0; } }
     if (l.t > .35 && P.state !== 'dead' && Math.abs(l.x - P.x) < 26 && Math.abs(l.y - P.y) < 20) {
       l.got = true; sfx('pick');
-      if (l.kind === 'shard') { save.shards += l.val; runShards += l.val; } else if (l.kind === 'sigil') save.sigils += l.val; else if (l.kind === 'heal') { P.hp = Math.min(MAX_HP, P.hp + l.val); floatText(P.x, P.y, 80, '+' + l.val, '#7EC2B0', 12); }
+      if (l.kind === 'weapon') gainWeapon(l.weapon); else if (l.kind === 'shard') { save.shards += l.val; runShards += l.val; } else if (l.kind === 'sigil') save.sigils += l.val; else if (l.kind === 'heal') { P.hp = Math.min(MAX_HP, P.hp + l.val); floatText(P.x, P.y, 80, '+' + l.val, '#7EC2B0', 12); }
     }
   }
-  loot = loot.filter((l) => !l.got && l.t < 40);
+  loot = loot.filter((l) => !l.got && l.t < (l.kind === 'weapon' ? 120 : 40));
 }
 function updateBursts(dt) {
   for (const b of bursts) {
@@ -797,6 +848,7 @@ const nextZoneBusy = () => fadeDir !== 0 || nextZone >= 0;
 // ---------- main loop ----------
 function resetRun() { buf = null; P = newPlayer(); comboN = 0; runShards = 0; }
 function startGame() {
+  Inv.owned = { fists: true }; Inv.weapon = 'fists'; $('.wname').textContent = 'FISTS';
   $('#title').hidden = true; $('#over').hidden = true; $('#win').hidden = true; mode = 'play'; resetRun();
   const zi = Math.min(2, Math.max(0, +(/[?&]zone=(\d)/.exec(location.search) || [0, 0])[1]));
   enterZone(zi); if (zi === 0) banner(LEVEL1.name, LEVEL1.sub, 2.6);
@@ -829,6 +881,25 @@ function stallWatch(now) {
     crashed(new Error('the game stopped responding to keys (not an error: a state dump)\nhitstop ' + hitstop + '  q ' + JSON.stringify(P.q) + '  seq ' + P.seq + '  winI ' + P.winI + '\nfoes ' + enemies.map((e) => e.type + ':' + e.state + ':' + e.t.toFixed(2)).join(' ') + '\nspawnQ ' + spawnQ.length + '  mode ' + mode), 'stall');
   }
 }
+// self-repair: whatever the cause, a frozen or vanished Corwin is put right at once, and what was wrong is shown (so it can be reported)
+let sanState = '', sanT = 0, sanHits = null, sanMove = null;
+function sanity(dt) {
+  if (mode !== 'play' || paused || dev.on) { sanT = 0; return; }
+  const bad = [], F = Number.isFinite;
+  for (const k of ['x', 'y', 'z', 'vx', 'vz', 'hp', 't', 'shrink', 'facing']) if (!F(P[k])) bad.push('P.' + k + '=' + P[k]);
+  if (!F(camX)) bad.push('camX=' + camX); if (!F(hitstop) || hitstop > 1) bad.push('hitstop=' + hitstop); if (!F(slowmo) || slowmo > 3) bad.push('slowmo=' + slowmo); if (!F(clock)) bad.push('clock');
+  for (const e of enemies) if (!F(e.x) || !F(e.y) || !F(e.z)) bad.push(e.type + ' position ' + e.x + ',' + e.y + ',' + e.z);
+  if (P.state !== sanState || P.hits !== sanHits || P.move !== sanMove) { sanState = P.state; sanHits = P.hits; sanMove = P.move; sanT = 0; } else sanT += dt;   // (a new blow, even of the same kind, starts the count again)
+  if (!bad.length && sanT > 4 && ['hurt', 'atk', 'parry', 'pwait', 'dodge'].includes(P.state)) bad.push('stuck in ' + P.state + ' for ' + sanT.toFixed(1) + ' s' + (P.move ? ' (' + P.move.key + ')' : ''));
+  if (!bad.length) return;
+  const info = bad.join('; ') + '  | move ' + (P.move && P.move.key) + ' state ' + P.state + ' z ' + P.z + ' vz ' + P.vz + ' hitstop ' + hitstop;
+  if (!F(camX)) camX = 0; if (!F(clock)) clock = 0; hitstop = 0; slowmo = 0; sanT = 0;
+  const d = { x: camX + 120, y: 300, z: 0, vx: 0, vz: 0, hp: MAX_HP, t: 0, shrink: 1, facing: 1 };
+  for (const k in d) if (!F(P[k])) P[k] = d[k];
+  for (const e of enemies) if (!F(e.x) || !F(e.y) || !F(e.z)) { e.remove = true; e.dead = true; e.hp = 0; }
+  P.state = 'free'; P.move = null; P.q = null; P.t = 0; P.z = Math.max(0, P.z); P.vz = 0; P.inv = Math.max(P.inv || 0, .5);
+  crashed(new Error('self-repair (not a crash): ' + info), 'sanity');
+}
 function frame(now) {
   requestAnimationFrame(frame);
   stallWatch(now);
@@ -836,9 +907,9 @@ function frame(now) {
   if (dev.on) devTick(dt);
   decayFeel(dt);
   if (slowmo > 0) { slowmo -= dt; dt *= slowmo > .2 ? .3 : .3 + .7 * (1 - slowmo / .2); }   // the last kill of a fight, and a boss's end, play in slow motion
-  if (mode === 'play' && !paused && !dev.on) { if (hitstop > 0) { hitstop -= dt; dt = 0; } try { update(dt); } catch (err) { crashed(err, 'update'); P.state = 'free'; P.move = null; P.q = null; P.t = 0; } }
+  if (mode === 'play' && !paused && !dev.on) { if (hitstop > 0) { hitstop -= dt; dt = 0; } try { update(dt); } catch (err) { crashed(err, 'update'); P.state = 'free'; P.move = null; P.q = null; P.t = 0; } try { sanity(Math.min(.05, (now - last) / 1000) || .016); } catch (err) { console.error(err); } }
   try { render(); } catch (err) { crashed(err, 'render'); }
-   pressed.light = pressed.heavy = pressed.jump = pressed.dodge = false;
+   pressed.light = pressed.heavy = pressed.jump = pressed.dodge = pressed.swap = false;
   if (mode === 'play' || mode === 'win') refreshHud();
 }
 function update(dt) {
@@ -860,7 +931,7 @@ function update(dt) {
     if (winT > 0 && P.state === 'free' && P.z <= 0) { P.state = 'victory'; P.t = 0; P.inv = 9; P.vx = 0; }
     if (winT > 0) { winT -= dt; if (winT <= 0) { fadeDir = 1; nextZone = 99; } }
     // the camera only ever moves on, as in the original
-    if (lockX !== null) camX += (lockX - camX) * Math.min(1, dt * 6); else camX = Math.max(camX, clamp(P.x - VWZ * .4, 0, zone.len - VWZ));
+    if (lockX !== null) camX += (lockX - camX) * Math.min(1, dt * 6); else { const tx = clamp(P.x - VWZ * .4, 0, zone.len - VWZ); if (tx > camX) { const gap = tx - camX; camX += Math.min(gap, Math.max(gap * dt * 5, 420 * dt)); } }   // exactly as before while he walks or runs (he stays a third of the way in); only a big gap (a fight's lock letting go) is glided across   // glides after him (it used to jump the whole way at once when a fight's lock let go)
   }
 }
 
@@ -873,7 +944,7 @@ const pf = (p, n) => clamp(Math.floor(clamp(p, 0, 1) * n), 0, n - 1);
 // frames and streak both read from the art's own times so they stay in step. Returns [clip, frame, streak ms] or null outside the window.
 let flurryT = -1;
 function flurryPose() {
-  const m = P.move; if (!m || !m.flurry) return null;
+  const m = P.move; if (!m || !m.flurry || m.loopT) return null;
   const u = P.t - m.h[0] * m.dur; if (u < 0 || P.t > m.h[1] * m.dur) return null;
   const cyc = m.cycle || .15, i = Math.floor(u / cyc), ph = (u - i * cyc) / cyc, clip = i % 2 ? 'attack_light2' : 'attack_light', r = clip === 'attack_light' ? [2, 6] : [1, 5];
   if (!Sprites.count('corwin', clip)) return null;
@@ -884,7 +955,9 @@ function playerClip() {
   const m = P.move;
   flurryT = -1;
   switch (P.state) {
-    case 'atk': { const f = flurryPose(); if (f) { flurryT = f[2]; return [f[0], f[1]]; } } return [m.clip, m.timedBy ? Sprites.frameAtMs('corwin', m.clip, P.t * 1000 * (m.rate || 1)) : Sprites.strikeFrame('corwin', m.clip, P.t / m.dur, m.h)];   // timed: the art's own frame times; otherwise stretched
+    case 'atk': { const f = flurryPose(); if (f) { flurryT = f[2]; return [f[0], f[1]]; }
+      if (m.loopT) { const L = m.loopT, t = P.t * 1000; return [m.loop.clip, Sprites.frameAtMs('corwin', m.loop.clip, t < L.st ? t : t < L.st + L.cyc * m.loop.cycles ? L.st + (t - L.st) % L.cyc : L.st + L.cyc + (t - L.st - L.cyc * m.loop.cycles))]; }   // start-up, the looped poses, recovery
+      if (m.dive && m.diveHold !== undefined && P.diveGo && P.z > 0) return [m.clip, Math.min(m.diveHold, Sprites.frameAtMs('corwin', m.clip, P.t * 1000))]; } return [m.clip, m.timedBy ? Sprites.frameAtMs('corwin', m.clip, P.t * 1000 * (m.rate || 1)) : Sprites.strikeFrame('corwin', m.clip, P.t / m.dur, m.h)];   // timed: the art's own frame times; otherwise stretched
     case 'parry': return ['parry', Sprites.frameAtMs('corwin', 'parry', P.t * 1000)];
     case 'pwait': return ['parry', 1];
     case 'dodge': return ['dodge', pf(1 - P.t / .28, 8)];
@@ -912,9 +985,10 @@ function enemyClip(e) {
 }
 function drawShadow(x, y, w) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y, w, w * .28, 0, 0, TAU); g.fill(); }
 function drawPlayer(sx, sy) {
+  if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
   const [clip, fi] = playerClip(); drawShadow(sx, sy, 20 * P.shrink * (1 - Math.min(.5, P.z / 200)));
   const blink = P.inv > 0 && P.state !== 'dead' && Math.floor(clock * 20) % 2 === 0;
-  const ok = Sprites.draw(g, 'corwin', clip, fi, sx, sy - P.z, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1 });
+  const ok = Sprites.draw(g, 'corwin', clip, fi, sx, sy - P.z, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1, air: P.z / 12 });
   if (!ok) Sprites.greybox(g, sx, sy - P.z, 12 * P.shrink, 62 * P.shrink, 'Corwin', clip, '#E8D8A8');
   // the supplied sword streak (js/fx.js) rides on the two ground sword clips, in the sprite's own pixel space; it keys off the move's elapsed time, which stands still in hit stop
   if (ok && P.state === 'atk' && typeof swordFX === 'function' && /^(attack_(light[23]?|heavy)|flourish)$/.test(clip)) {
@@ -987,7 +1061,7 @@ function render() {
   // everything standing in the street, back to front
   const list = [];
   for (const p of props) list.push({ y: p.y, f: () => drawProp(p) });
-  for (const l of loot) list.push({ y: l.y, f: () => Env.pickup(g, l, l.t) });
+  for (const l of loot) list.push({ y: l.y, f: () => l.kind === 'weapon' ? drawWeaponPickup(l) : Env.pickup(g, l, l.t) });
   for (const h of scenery.hide) if (h.x > camX - 200 && h.x < camX + VWZ + 200) list.push({ y: h.y, f: () => Env.hideDraw(g, h, zone) });
   for (const e of enemies) list.push({ y: e.dead && e.z <= 0 ? e.y - 40 : e.y, f: () => drawEnemy(e, e.x, e.y) });
   list.push({ y: P.y, f: () => drawPlayer(P.x, P.y) });
@@ -1067,7 +1141,7 @@ const dev = { on: false, i: 0, f: 0, t: 0, play: true, flip: false, grid: true }
 const devClips = () => ART.corwin.need.filter((c) => Sprites.count('corwin', c));
 function bindingsOf(c) {
   const out = []; if (ART.corwin.clips[c].bound) out.push(ART.corwin.clips[c].bound);
-  for (const m of Object.values(RAPIER.tree)) if (m.clip === c) out.push((m.name ? m.name + ' ' : '') + '[' + m.key + ']');
+  for (const W of Object.values(WEAPONS)) for (const m of Object.values(W.tree)) if (m.clip === c) out.push((m.name ? m.name + ' ' : '') + '[' + m.key + ']');
   return out;
 }
 function devToggle() { if (!Sprites.has('corwin')) return; dev.on = !dev.on; $('#hud').style.visibility = dev.on ? 'hidden' : ''; if (dev.on) { dirKeys.clear(); for (const b in held) held[b] = false; dev.t = 0; dev.f = 0; dev.play = true; } }
@@ -1105,6 +1179,7 @@ function devDraw() {
 // ---------- boot ----------
 $('#startBtn').onclick = () => { startGame(); };
 $('#retryBtn').onclick = retry; $('#againBtn').onclick = () => { $('#win').hidden = true; startGame(); };
+document.querySelectorAll('[data-reset]').forEach((b) => { b.onclick = () => location.reload(); });   // the whole page again, as if freshly opened
 $('#resumeBtn').onclick = togglePause; $('#pauseBtn').onclick = togglePause;
 layout();
 function refreshArtStatus() {
@@ -1119,4 +1194,4 @@ Promise.all([Sprites.loadAll(), Env.boot()]).then(() => {
   if (/[?&]autostart=1/.test(location.search)) startGame();
 });
 requestAnimationFrame(frame);
-window.SR2 = { get dbg() { return { hitstop, slowmo, paused, mode, dtLast: last, clock, shake, zoomP, flashT, camX, lockX, impacts: impacts.length, parts: parts.length, fxs: fxs.length, projs: projs.length, bursts: bursts.length, hazards: typeof hazards !== 'undefined' ? hazards.length : -1 }; }, dev, devToggle, bindTimings, RAPIER, get buf() { return buf; }, get P() { return P; }, get enemies() { return enemies; }, get zone() { return zone; }, get mode() { return mode; }, get boss() { return boss; }, enterZone, startGame, spawnEnemy, get camX() { return camX; } };
+window.SR2 = { get dbg() { return { hitstop, slowmo, paused, mode, dtLast: last, clock, shake, zoomP, flashT, camX, lockX, impacts: impacts.length, parts: parts.length, fxs: fxs.length, projs: projs.length, bursts: bursts.length, hazards: typeof hazards !== 'undefined' ? hazards.length : -1 }; }, dev, devToggle, bindTimings, RAPIER, WEAPONS, Inv, setWeapon, gainWeapon, begin, get loot() { return loot; }, get buf() { return buf; }, get P() { return P; }, get enemies() { return enemies; }, get zone() { return zone; }, get mode() { return mode; }, get boss() { return boss; }, enterZone, startGame, spawnEnemy, get camX() { return camX; } };

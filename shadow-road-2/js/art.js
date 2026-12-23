@@ -131,6 +131,13 @@ const Sprites = (() => {
       clips[f] = Array.from({ length: S.count }, (_, i) => ({ img, x: (i % S.cols) * S.cell[0], y: Math.floor(i / S.cols) * S.cell[1], w: S.cell[0], h: S.cell[1], pivot: S.pivot, k: S.k, ms: K && K.timings[f] ? K.timings[f][i] : undefined }));
       if (K && K.active[f]) for (const c of Object.values(a.clips)) if (c.src === f && !c.active) c.active = K.active[f];
     }
+    // the Fists pack (tools/import_fists.py): every move its own sheet, with its own frame times and live poses; clips are named f_<id> (f_ul1 ... f_rf)
+    const F = (await loadJs('art/grid/corwin/fists.js')) ? window.FISTS_KIT : null;
+    if (F) await Promise.all(Object.keys(F.clips).map(async (id) => {
+      const c = F.clips[id], img = await loadImg('art/grid/corwin/' + c.file), n = 'f_' + id.toLowerCase(); if (!img) return;
+      clips[n] = Array.from({ length: c.count }, (_, i) => ({ img, x: (i % F.cols) * F.cell, y: Math.floor(i / F.cols) * F.cell, w: F.cell, h: F.cell, pivot: F.pivot, k: 1, ms: c.ms[i], lift: c.airShift || 0 }));
+      a.clips[n] = { src: n, timed: 1, active: [Math.min(...c.active), Math.max(...c.active)] };
+    }));
     if (K) { const img = await loadImg(a.pack.image); if (!img) return; for (const n in K.extra.clips) clips[n] = K.extra.clips[n].map(r => Object.assign({ img, k: a.pack.k }, r)); }
     loaded[id] = { img: null, meta: { clips } };
   }
@@ -184,6 +191,7 @@ const Sprites = (() => {
     const fr = frames(id, clip)[i]; if (!fr) return false;
     o = o || {};
     const s = (ART[id].scale || 1) * (fr.k || 1) * (o.scale || 1), img = fr.img || loaded[id].img, dir = o.flip ? -1 : 1;
+    if (o.air && fr.lift) y += fr.lift * s * Math.min(1, o.air);   // an airborne clip that already lifts him: seat it on the jump's own height instead of lifting twice
     g.save(); g.translate(x, y); g.scale(dir * s, s * (o.squash || 1)); if (o.rot) g.rotate(o.rot);
     if (o.alpha !== undefined) g.globalAlpha = o.alpha;
     if (o.flash > 0) {
