@@ -116,6 +116,15 @@ const Env = (() => {
   function pickup(g, l, t) {
     const [b, s] = PICK[l.kind] || PICK.shard, f = b + Math.floor(t * 8) % 4, bob = Math.sin(t * 4 + l.x) * 2.5 + (l.z <= 0 ? 7 : 0);
     g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(l.x, l.y, 7, 2.4, 0, 0, TAU); g.fill();
+    if (l.kind === 'heal') {   // health drops are hearts (drawn in code, a placeholder for art): a soft red glow, a glossy heart that beats
+      const x = l.x, y = l.y - l.z - bob - 9, beat = 1 + Math.max(0, Math.sin(t * 7)) * .12, r = 8 * beat;
+      const gl = g.createRadialGradient(x, y, 1, x, y, r * 2.2); gl.addColorStop(0, 'rgba(255,120,130,.5)'); gl.addColorStop(1, 'rgba(255,90,110,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 2.2, 0, TAU); g.fill();
+      g.save(); g.translate(x, y + r * .15); g.scale(r / 10, r / 10);
+      g.beginPath(); g.moveTo(0, 9); g.bezierCurveTo(-14, -1, -9, -11, 0, -4); g.bezierCurveTo(9, -11, 14, -1, 0, 9); g.closePath();
+      const hg = g.createLinearGradient(0, -10, 0, 10); hg.addColorStop(0, '#FF7A86'); hg.addColorStop(.55, '#E02A44'); hg.addColorStop(1, '#8E1230'); g.fillStyle = hg; g.fill(); g.lineWidth = 1.4; g.strokeStyle = '#4A0A1A'; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.65)'; g.beginPath(); g.ellipse(-4.6, -4.2, 2.6, 1.5, -.7, 0, TAU); g.fill();
+      g.restore(); return;
+    }
     cell(g, 'props_pickups', f, l.x, l.y - l.z - bob, s, { add: l.kind !== 'shard' });
     cell(g, 'props_pickups', f, l.x, l.y - l.z - bob, s, { alpha: .9 });
   }

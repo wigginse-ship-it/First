@@ -170,6 +170,7 @@ const BSTAFF = {
 for (const W of [GSWORD, HAMMER, BSTAFF]) for (const k in W.tree) W.tree[k].key = k;
 const WEAPONS = { fists: FISTS, rapier: RAPIER, gsword: GSWORD, hammer: HAMMER, bstaff: BSTAFF }, WEAPON_ORDER = ['fists', 'rapier', 'gsword', 'hammer', 'bstaff'];
 const WEAPON_HOLD = .5;   // seconds he must stand over a dropped weapon to take it
+const ENEMY_DMG = 1.6;   // every blow from a foe hits this much harder (dodging matters more)
 const WEAPON_DROP = .10;   // the chance that a foe drops a weapon you do not have yet
 // TIMED_ATTACKS: a move whose animation comes with its own per-frame times (the art decides how long it takes and when it can hit)
 // takes its length (dur) and live window (h) from that art; the numbers above are what it had before, kept in dur0/h0.

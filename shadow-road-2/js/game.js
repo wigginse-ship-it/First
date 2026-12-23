@@ -386,7 +386,7 @@ function stopAtFoe(prevX) {
 function updatePlayer(dt) {
   // the sword is drawn while a foe is about (or one is coming) and for a few seconds after a fight; otherwise he walks sheathed
   P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.some((e) => !e.dead) || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.w === 'rapier';   // the Rapier stays drawn the whole time it is equipped (the drawn idle, walk and run); bare-handed there is no sword
-  P.animT += dt; P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
+  P.animT += dt; P.edge = Math.max(0, (P.edge || 0) - dt); P.dodgeFx = Math.max(0, (P.dodgeFx || 0) - dt); P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
   if (P.z <= 0 && P.vz <= 0) P.hopFlag = false;
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
   if (P.seqT > 0) { P.seqT -= dt; if (P.seqT <= 0) P.seq = ''; }
@@ -534,6 +534,7 @@ function critChance(e) {
 function strike(e, m) {
   const dir = m.around ? (Math.sign(e.x - P.x) || P.facing) : P.facing, crit = !!m.crit || Math.random() < critChance(e);
   let dmg = Math.round(m.dmg * (P.w === 'fists' ? FISTS_DMG : 1) * rand(.9, 1.1) * (crit ? (P.w === 'fists' ? 3.6 : 2.8) : .78));
+  if (P.edge > 0) dmg = Math.round(dmg * 1.5);   // just after slipping a blow
   if (P.z > 15 && e.z > 6) dmg = Math.round(dmg * 1.25);
   if (e.shrink < .8) dmg = Math.round(dmg * 1.4);
   if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * .75));
@@ -617,10 +618,12 @@ function hitProp(p) {
 function playerDamage(dmg, fromX, big) {
   if (P.state === 'parry' && P.t >= .05 && P.t <= .27 && P.hp > 0) { parrySuccess(fromX); return; }
   if (P.state === 'pwait' || (P.move && P.move.counter && P.state === 'atk')) return;
+  if (P.state === 'dodge' && P.hp > 0 && (P.dodgeFx || 0) <= 0) { P.dodgeFx = .5; P.edge = 2.2; floatText(P.x, P.y, 80, 'DODGE', '#BFE6FF', 12); sfx('crit', 'dodge', 0); }   // slipping a blow in the dodge: his next strikes hit harder for a moment
   if (P.inv > 0 || P.state === 'dead' || P.state === 'dodge' || P.state === 'down' || (P.state === 'hurt' && P.knocked)) return;
   if (boss && !boss.dead && boss.def.ease) dmg = Math.max(1, Math.round(dmg * boss.def.ease.hurt));
   if (P.shrink < .8) dmg = Math.max(1, Math.round(dmg * 1)); // (a shrunken prince is hit as hard, but hits softer himself)
-  buf = null; P.hp -= dmg; P.inv = .8; shake = Math.max(shake, big ? 7 : 4); hitstop = Math.max(hitstop, big ? .1 : .07); sfx('hurt', big ? 1 : 0); hurtFlash = big ? .3 : .22; shakeDir = Math.sign(P.x - fromX) || 1;
+  dmg = Math.max(1, Math.round(dmg * ENEMY_DMG)); P.edge = 0;
+  buf = null; P.hp -= dmg; P.inv = .55; shake = Math.max(shake, big ? 7 : 4); hitstop = Math.max(hitstop, big ? .1 : .07); sfx('hurt', big ? 1 : 0); hurtFlash = big ? .3 : .22; shakeDir = Math.sign(P.x - fromX) || 1;
   burst(P.x, P.y, P.z + 40, PLAYER_SHED.cols, big ? 6 : 3, 'grit', Math.sign(P.x - fromX) || 1, 1);
   floatText(P.x, P.y, 70, '-' + dmg, '#D0566A', 13);
   const dir = Math.sign(P.x - fromX) || -P.facing; P.vx = dir * (big ? 240 : 130); P.facing = -dir; P.seq = ''; P.move = null; comboN = 0; P.running = false;
