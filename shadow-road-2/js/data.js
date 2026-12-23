@@ -152,7 +152,7 @@ const BSTAFF = {
     HH:   { name: 'Turning Tide', dur: .61, h: [.3, .8], x1: 92, dmg: 24, kb: 90, around: 1, depth: 30, lunge: 90, power: 1,kill: 'bend', finKb: 60, clip: 'bs_hh' },
     HHH:  { name: 'Mountain Fall', dur: .64, h: [.4, .6], x1: 92, dmg: 22, kb: 120, launch: 220, lunge: 150, depth: 26, spike: 1, bounce: 1, slam: 80, power: 2, kill: 'bend', clip: 'bs_hhh' },
     LH:   { name: 'Rising Spiral', dur: .64, h: [.3, .9], x1: 70, dmg: 24, kb: 170, launch: 440, around: 1, lunge: 340, power: 1,clip: 'bs_lh' },
-    HL:   { name: 'Pole Flip', dur: .61, h: [.3, .9], x1: 76, dmg: 26, kb: 160, lunge: 260, power: 2, bounce: 1,kill: 'bend', finKb: 60, finOver: { slam: 70 }, clip: 'bs_hl' },
+    HL:   { name: 'Vaulting Dropkick', dur: .61, h: [.3, .9], x1: 76, dmg: 26, kb: 160, lunge: 260, power: 2, bounce: 1,kill: 'bend', finKb: 60, finOver: { slam: 70 }, clip: 'bs_hl' },
     LLH:  { name: 'Windmill', dur: .91, h: [.2, .95], x1: 70, dmg: 40, kb: 40, around: 1, lunge: 60, power: 0,finW: 2, finKb: 290, finOver: { power: 2, wall: 1, around: 0 }, clip: 'bs_llh' },
     X:    { name: 'Rising Pole', dur: .5, h: [.33, .62], x1: 68, dmg: 10, kb: 40, launch: 580, launcher: 1, power: 1, launchVz: 200, hold: 'auto', clip: 'bs_x' },
     A:    { name: 'Wheel Cut', dur: .36, h: [.4, .6], x1: 86, dmg: 10, kb: 60, launch: 110, around: 1, hover: 1, power: 1, clip: 'bs_a' },
