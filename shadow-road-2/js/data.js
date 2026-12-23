@@ -88,7 +88,7 @@ for (const k in FISTS.tree) FISTS.tree[k].key = k;
 // hold: 'auto' = the art's held pose repeats while the key stays down (Attack for X; Heavy when charge is set).  charge: Heavy held in the loop poses charges the blow (dmg up to chargeMax x).
 // kill: how a foe that dies to this move is left: 'halve' (cut in two), 'smush' (flattened into the street) or 'bend' (folded up).   slam: a ground burst of that radius when the blow lands.
 const GSWORD = {
-  id: 'gsword', kit: 'gs', name: 'Great Sword', reach: 64, parry: 0, desc: 'Huge damage and long reach.', airHold: { heavy: 'AH', t: .25 }, holdX: .35,
+  id: 'gsword', kit: 'gs', trim: .8, critMul: 2.1, name: 'Great Sword', reach: 64, parry: 0, desc: 'Huge damage and long reach.', airHold: { heavy: 'AH', t: .25 }, holdX: .35,
   tree: {
     L:    { name: 'Rising Cut', dur: .43, h: [.4, .6], x1: 84, dmg: 15, kb: 180, lunge: 110, depth: 22, power: 1, clip: 'gs_l' },
     LL:   { name: 'Backhand Cleave', dur: .51, h: [.4, .6], x1: 90, dmg: 21, kb: 300, lunge: 130, depth: 28, power: 1, clip: 'gs_ll' },
@@ -194,7 +194,7 @@ function bindTimings() {
     if (m.twin) m.winK = m.twin.map(([f, frac, kb, over]) => { const [a, b] = Sprites.spanMs('corwin', m.clip, f, f); return [a / tot, b / tot, frac, kb, over]; }); else m.winK = null;   // separate live windows, each its own hit
     if (c.reach) {   // the weapon pack's advancing attacks: the body travels with the swing, the hit lands at the weapon tip, and the damage carries the weapon's multiplier
       const R = c.reach, sc = R.sc, xr = (st) => Math.round((st[1] + st[3]) * sc);
-      if (m.dmg0 === undefined) m.dmg0 = m.dmg; m.dmg = Math.round(m.dmg0 * R.mult); m.lunge = 0;
+      if (m.dmg0 === undefined) m.dmg0 = m.dmg; m.dmg = Math.round(m.dmg0 * R.mult * (W.trim || 1)); m.lunge = 0;
       const by = {}; for (const st of R.strikes) by[st[0] - 1] = st;
       if (m.twin) m.winK = m.winK.map((w, i) => { const f = m.twin[i][0], st = by[f] || by[f - 1] || by[f + 1] || R.strikes[R.strikes.length - 1]; return [w[0], w[1], w[2], w[3], Object.assign({ x1: xr(st) }, w[4] || {})]; });
       else if (R.strikes.length) m.x1 = xr(R.strikes[R.strikes.length - 1]);

@@ -533,7 +533,7 @@ function critChance(e) {
 }
 function strike(e, m) {
   const dir = m.around ? (Math.sign(e.x - P.x) || P.facing) : P.facing, crit = !!m.crit || Math.random() < critChance(e);
-  let dmg = Math.max(1, Math.round(m.dmg * PLAYER_DMG * (P.w === 'fists' ? FISTS_DMG : 1) * rand(.9, 1.1) * (crit ? (P.w === 'fists' ? 3.6 : 2.8) : .78)));
+  let dmg = Math.max(1, Math.round(m.dmg * PLAYER_DMG * (P.w === 'fists' ? FISTS_DMG : 1) * rand(.9, 1.1) * (crit ? (P.w === 'fists' ? 3.6 : weaponNow().critMul || 2.8) : .78)));
   if (P.edge > 0) dmg = Math.round(dmg * 1.5);   // just after slipping a blow
   if (P.z > 15 && e.z > 6) dmg = Math.round(dmg * 1.25);
   if (e.shrink < .8) dmg = Math.round(dmg * 1.4);
