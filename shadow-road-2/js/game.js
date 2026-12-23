@@ -269,7 +269,7 @@ function stopAtFoe(prevX) {
 }
 function updatePlayer(dt) {
   // the sword is drawn while a foe is about (or one is coming) and for a few seconds after a fight; otherwise he walks sheathed
-  P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.some((e) => !e.dead) || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.w === 'rapier' && P.armT > 0;   // (bare-handed there is no sword to draw)
+  P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.some((e) => !e.dead) || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.w === 'rapier';   // the Rapier stays drawn the whole time it is equipped (the drawn idle, walk and run); bare-handed there is no sword
   P.animT += dt; P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
   if (P.z <= 0 && P.vz <= 0) P.hopFlag = false;
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
