@@ -1296,9 +1296,9 @@
   }
   function heroPose(st) {
     const sw = H.swing, s0 = P.state, w0 = P.walk, m0 = P.move, t0 = P.t;
-    try { if (sw) { P.state = 'atk'; P.move = sw.m; P.t = sw.t * (sw.m.dur || .3) / sw.dur; } else P.state = st; P.walk = H.walk; return playerPose(); }
+    try { if (sw) { P.state = 'atk'; P.move = sw.m; P.t = sw.t * (sw.m.dur || .3) / sw.dur; } else P.state = st; P.walk = H.walk; window.__fhPose = 1; return playerPose(); } // (__fhPose: no Pearl glide in the hall, pearl_ng.js)
     catch (e) { return { walk: H.walk }; }
-    finally { P.state = s0; P.walk = w0; P.move = m0; P.t = t0; }
+    finally { P.state = s0; P.walk = w0; P.move = m0; P.t = t0; window.__fhPose = 0; }
   }
   function drawHero(t) {
     const st = H.moving ? (H.run ? 'run' : 'walk') : 'idle', s = geo().sAt(H.y) * HFIG, a = H.leaving ? 1 - cl01((H.leaving.t - .7) / .4) : 1;
