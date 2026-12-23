@@ -1027,10 +1027,18 @@ function enemyClip(e) {
   if (e.plan && e.plan.hide) { if (e.state === 'wind') return 'submerge'; if (e.state === 'atk') return 'emerge'; }   // new art: sinks in, comes up under the player
   return want;
 }
-function drawShadow(x, y, w) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y, w, w * .28, 0, 0, TAU); g.fill(); }
+// a cast shadow: the sun is up and to the left, so it falls to the lower right, long and soft at its edge with a dark core tucked under the feet; it thins and spreads as the body rises
+function drawShadow(x, y, w, h = 0) {
+  const k = 1 + h / 90, a = Math.max(.16, .72 - h / 260);
+  g.save(); g.translate(x + w * .32 * k, y + 1); g.scale(1, .34);
+  const sw = w * k, gr = g.createRadialGradient(-w * .3, 0, 0, 0, 0, sw * 1.55); gr.addColorStop(0, `rgba(8,6,16,${a})`); gr.addColorStop(.5, `rgba(10,8,20,${a * .6})`); gr.addColorStop(1, 'rgba(10,8,20,0)');
+  g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, sw * 1.55, sw * 1.55, 0, 0, TAU); g.fill();
+  g.restore();
+  g.save(); g.translate(x, y); g.scale(1, .28); const c = g.createRadialGradient(0, 0, 0, 0, 0, w * .85); c.addColorStop(0, `rgba(4,3,10,${Math.min(.75, a * 1.5)})`); c.addColorStop(1, 'rgba(4,3,10,0)'); g.fillStyle = c; g.beginPath(); g.arc(0, 0, w * .85, 0, TAU); g.fill(); g.restore();   // the dark core right under him
+}
 function drawPlayer(sx, sy) {
   if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
-  const [clip, fi] = playerClip(); drawShadow(sx, sy, 20 * P.shrink * (1 - Math.min(.5, P.z / 200)));
+  const [clip, fi] = playerClip(); drawShadow(sx, sy, 20 * P.shrink, Math.max(0, P.z));
   const blink = P.inv > 0 && P.state !== 'dead' && Math.floor(clock * 20) % 2 === 0;
   const ok = Sprites.draw(g, 'corwin', clip, fi, sx, sy - P.z, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1, air: P.z / 12 });
   if (!ok) Sprites.greybox(g, sx, sy - P.z, 12 * P.shrink, 62 * P.shrink, 'Corwin', clip, '#E8D8A8');
@@ -1074,7 +1082,7 @@ function drawEnemy(e, sx, sy) {
     return;
   }
   if (e.hidden) { if (debug) Sprites.greybox(g, sx, sy, e.hw, 8, e.def.name, 'submerged', '#557'); return; }
-  const clip = enemyClip(e), has = Sprites.count(e.type, clip) > 0; drawShadow(sx, sy, (hwOf(e) + 4) * (1 - Math.min(.5, e.z / 160)));
+  const clip = enemyClip(e), has = Sprites.count(e.type, clip) > 0; drawShadow(sx, sy, hwOf(e) + 4, Math.max(0, e.z));
   const k = e.state === 'wind' ? e.t / e.windT : 0;
   g.save(); g.translate(sx + (e.jit > 0 ? rand(-3, 3) : 0), sy - e.z);   // jitters while the hit stop holds; thrown bodies tumble about their middle, squashed by a blow
   { const cy = -hhOf(e) * .5; g.translate(0, cy); g.rotate(e.rotA || 0); g.translate(0, -cy); g.scale(e.sqx || 1, e.sqy || 1); }

@@ -190,6 +190,7 @@ const Sprites = (() => {
   const tmp = document.createElement('canvas'), tg = tmp.getContext('2d');
   // draw frame i of a clip standing on (x, y), feet at its pivot; flip mirrors it; flash (0..1) whitens it.
   // Returns false when there is no art for it (the caller then shows the grey box).
+  const LIGHT = { on: true, warm: '255,214,150', cool: '50,70,130', lit: .2, shade: .26, bounce: .12 };   // tweak here: how strongly the sun warms and the shade cools a figure
   function draw(g, id, clip, i, x, y, o) {
     const fr = frames(id, clip)[i]; if (!fr) return false;
     o = o || {};
@@ -201,6 +202,18 @@ const Sprites = (() => {
       tmp.width = fr.w; tmp.height = fr.h; tg.clearRect(0, 0, fr.w, fr.h);
       tg.drawImage(img, fr.x, fr.y, fr.w, fr.h, 0, 0, fr.w, fr.h);
       tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = `rgba(255,255,255,${Math.min(1, o.flash)})`; tg.fillRect(0, 0, fr.w, fr.h); tg.globalCompositeOperation = 'source-over';
+      g.drawImage(tmp, -fr.pivot[0], -fr.pivot[1]);
+    } else if (LIGHT.on && !o.noLight) {
+      // one light for the whole street: sun from the upper left. Warm on the lit side and head, cool blue in the shade of the lower right, a little green bounced up from the grass at the feet.
+      tmp.width = fr.w; tmp.height = fr.h; tg.clearRect(0, 0, fr.w, fr.h);
+      tg.drawImage(img, fr.x, fr.y, fr.w, fr.h, 0, 0, fr.w, fr.h);
+      tg.globalCompositeOperation = 'source-atop';
+      const lx = dir < 0 ? fr.w : 0, rx = dir < 0 ? 0 : fr.w;   // (kept in screen space when the sprite is mirrored)
+      let gr = tg.createLinearGradient(lx, 0, rx, fr.h); gr.addColorStop(0, `rgba(${LIGHT.warm},${LIGHT.lit})`); gr.addColorStop(.45, 'rgba(255,230,190,0)'); gr.addColorStop(.7, `rgba(${LIGHT.cool},0)`); gr.addColorStop(1, `rgba(${LIGHT.cool},${LIGHT.shade})`);
+      tg.fillStyle = gr; tg.fillRect(0, 0, fr.w, fr.h);
+      gr = tg.createLinearGradient(0, fr.pivot[1] - fr.h * .22, 0, fr.pivot[1]); gr.addColorStop(0, 'rgba(120,170,90,0)'); gr.addColorStop(1, `rgba(120,170,90,${LIGHT.bounce})`);
+      tg.fillStyle = gr; tg.fillRect(0, 0, fr.w, fr.h);
+      tg.globalCompositeOperation = 'source-over';
       g.drawImage(tmp, -fr.pivot[0], -fr.pivot[1]);
     } else g.drawImage(img, fr.x, fr.y, fr.w, fr.h, -fr.pivot[0], -fr.pivot[1], fr.w, fr.h);
     g.restore();
