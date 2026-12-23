@@ -423,7 +423,7 @@ function doHits(m) {
     if (Math.abs(p.x - P.x) < m.x1 + 16 && (p.x - P.x) * P.facing > -16 && Math.abs(p.y - P.y) < 26) { P.hits.set(p, now); hitProp(p); }
   }
 }
-const FISTS_DMG = .9;   // bare hands hit a little softer than the Rapier's numbers
+const FISTS_DMG = .855;   // bare hands hit a little softer than the Rapier's numbers
 function critChance(e) {
   let c = .04; if ((P.x - e.x) * e.facing < 0) c += .12; if (e.state === 'down') c += .14; else if (e.z > 6) c += .05;
   if (P.w === 'fists') c = c * 1.9 + .06;   // bare hands crit a lot more often (about 3x the base chance)
