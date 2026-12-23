@@ -94,9 +94,9 @@ const GSWORD = {
     LL:   { name: 'Backhand Cleave', dur: .51, h: [.4, .6], x1: 90, dmg: 21, kb: 300, lunge: 130, depth: 28, power: 1, clip: 'gs_ll' },
     LLL:  { name: 'Piercing Thrust', dur: .5, h: [.4, .6], x1: 112, dmg: 24, kb: 340, lunge: 120, power: 1, wall: 1, clip: 'gs_lll' },
     LLLL: { name: 'Wheel Cleave', dur: .61, h: [.3, .8], x1: 86, dmg: 26, kb: 320, around: 1, power: 2, twin: [[6, .45, 0], [12, .55, 80]], clip: 'gs_llll' },
-    H:    { name: "Executioner's Draw", dur: .7, h: [.4, .8], x1: 140, dmg: 22, kb: 240, power: 1, depth: 26, lunge: 150, twin: [[9, .5, 0], [11, .5, 100]], kill: 'halve', clip: 'gs_h' },
-    HH:   { name: 'Crescent Rend', dur: .59, h: [.3, .8], x1: 94, dmg: 30, kb: 300, around: 1, depth: 30, power: 2, twin: [[6, .5, 0], [8, .5, 100]], kill: 'halve', clip: 'gs_hh' },
-    HHH:  { name: "Executioner's Fall", dur: .83, h: [.5, .7], x1: 98, dmg: 46, kb: 200, launch: 300, power: 2, slam: 90, kill: 'halve', clip: 'gs_hhh' },
+    H:    { name: 'Crescent Rend', dur: .59, h: [.3, .8], x1: 94, dmg: 30, kb: 300, around: 1, depth: 30, power: 1, twin: [[6, .5, 0], [8, .5, 100]], kill: 'halve', clip: 'gs_hh' },   // the first Heavy: the great horizontal sweep
+    HH:   { name: "Executioner's Fall", dur: .83, h: [.5, .7], x1: 98, minX: 70, dmg: 46, kb: 200, launch: 300, power: 2, slam: 90, kill: 'halve', clip: 'gs_hhh' },   // into the ground: the blade comes down and the street splits
+    HHH:  { name: "Executioner's Draw", dur: .7, h: [.4, .8], x1: 140, dmg: 40, kb: 300, power: 2, depth: 26, slam: 100, twin: [[9, .5, 0], [11, .5, 100]], kill: 'halve', clip: 'gs_h' },
     LH:   { name: 'Rising Slash', dur: .54, h: [.3, .6], x1: 80, dmg: 22, kb: 80, launch: 500, lunge: 170, power: 1, clip: 'gs_lh' },
     HL:   { name: 'Helm Splitter', dur: .74, h: [.3, .8], x1: 86, dmg: 44, kb: 160, power: 2, bounce: 1, slam: 90, twin: [[6, .25, 0], [11, .75, 60]], kill: 'halve', clip: 'gs_hl' },
     LLH:  { name: 'Twin Moon', dur: .63, h: [.3, .8], x1: 88, dmg: 26, kb: 200, power: 1, downP: .35, twin: [[4, .5, 0], [8, .5, 120]], clip: 'gs_llh' },
@@ -198,6 +198,7 @@ function bindTimings() {
       if (m.twin) m.winK = m.winK.map((w, i) => { const f = m.twin[i][0], st = by[f] || by[f - 1] || by[f + 1] || R.strikes[R.strikes.length - 1]; return [w[0], w[1], w[2], w[3], Object.assign({ x1: xr(st) }, w[4] || {})]; });
       else if (R.strikes.length) m.x1 = xr(R.strikes[R.strikes.length - 1]);
       if (R.strikes.length) m.x1 = Math.max(...R.strikes.map(xr));
+      if (m.minX) m.x1 = Math.max(m.x1, m.minX);   // a blow straight down in front of him still has to reach the foe
       m.reach = R;
     }
     if (m.step) m.stepV = m.step / ((t1 - t0) / 1000 / (m.rate || 1));     // the small forward step across the extension, as a speed
