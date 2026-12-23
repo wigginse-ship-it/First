@@ -59,6 +59,23 @@ function thump(vol = .3, f = 120, d = .14) {
   o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(40, t + d); a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.0001, t + d);
   o.connect(a); a.connect(master); o.start(t); o.stop(t + d + .02);
 }
+// bare hands: no sword samples. A punch or kick is a body thud with a slap of filtered noise on top; the swing is a soft rush of air (all made here, no files)
+let noiseBuf = null;
+function noiseBurst(vol, f0, f1, d, type = 'bandpass', Q = 1.1, delay = 0) {
+  if (!actx) return; const t = actx.currentTime + delay;
+  if (!noiseBuf) { noiseBuf = actx.createBuffer(1, Math.floor(actx.sampleRate * .5), actx.sampleRate); const ch = noiseBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; }
+  const s = actx.createBufferSource(), f = actx.createBiquadFilter(), a = actx.createGain(); s.buffer = noiseBuf; f.type = type; f.Q.value = Q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + d);
+  a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(vol, t + Math.min(.012, d * .3)); a.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(f); f.connect(a); a.connect(master); s.start(t, Math.random() * .2); s.stop(t + d + .02);
+}
+const bareHands = () => !!(P && P.w === 'fists');
+function punchSfx(pw, crit, mat) {
+  const k = pw >= 2 ? 1.5 : pw === 1 ? 1.15 : .9;
+  thump(.32 * k + (crit ? .15 : 0), pw >= 2 ? 105 : 150 - 12 * pw, .11 + .05 * pw);                 // the weight of the blow
+  noiseBurst(.5 * k, 1500, 520, .07 + .02 * pw);                                                 // the slap of the fist or the shin
+  if (pw >= 1) noiseBurst(.32 * k, 420, 130, .13, 'lowpass', .8);                                // a heavier one adds a dull body crack under it
+  if (crit) noiseBurst(.5, 3600, 1800, .06, 'highpass', .7);                                     // and a critical a bright crack
+  if (mat === 'metal') play('metal', .16, .7, { gap: .03 }); else if (mat === 'goo') play('goo', .4, 1.05, { gap: .03 }); else if (mat === 'shade') play('shade', .3, 1.2, { gap: .03 }); else play('cloth', .22, .85 + .1 * pw, { gap: .03 });
+}
 // what each foe is made of, and what it says when struck
 const MAT = {
   bandit: { hit: ['slash', 'cloth'], voice: null }, archer: { hit: ['slash', 'cloth'], voice: null },
@@ -74,11 +91,13 @@ function sfx(kind, type, pw = 1) {
     if (bankState === 2) {
       const M = MAT[type] || MAT.bandit;
       switch (kind) {
-        case 'swing': play('swing', .5, rand(.92, 1.12)); return;
-        case 'hit': { const heavy = pw >= 1; play(M.hit[0], .45 + .22 * pw, pw === 2 ? .8 : 1 - .05 * pw); if (M.hit[1] !== M.hit[0] && (heavy || Math.random() < .5)) play(M.hit[1], .35, 1, { gap: .02 }); thump(.14 + .14 * pw, 150 - 25 * pw, .1 + .04 * pw);
+        case 'swing': if (bareHands()) { noiseBurst(.26, 700, 2200, .13, 'bandpass', .6); return; } play('swing', .5, rand(.92, 1.12)); return;
+        case 'hit': { if (bareHands()) { const mt = type === 'slime' ? 'goo' : ['sentinel', 'golem', 'lantern'].includes(type) ? 'metal' : type === 'wisp' ? 'shade' : 'flesh'; punchSfx(pw, false, mt); if (M.voice && Math.random() < M.voice[2] * (1 + pw * .5)) play(M.voice[0], .5, M.voice[1], { delay: .03, gap: .15 }); return; }
+          const heavy = pw >= 1; play(M.hit[0], .45 + .22 * pw, pw === 2 ? .8 : 1 - .05 * pw); if (M.hit[1] !== M.hit[0] && (heavy || Math.random() < .5)) play(M.hit[1], .35, 1, { gap: .02 }); thump(.14 + .14 * pw, 150 - 25 * pw, .1 + .04 * pw);
           if (M.voice && Math.random() < M.voice[2] * (1 + pw * .5)) play(M.voice[0], .5, M.voice[1], { delay: .03, gap: .15 }); return; }
-        case 'crit': play('clash', .8, 1.05); play(M.hit[0], .5, .9, { gap: .01 }); play('metal', .3, 1.2, { gap: .02 }); thump(.34, 130, .16); if (M.voice) play(M.voice[0], .55, M.voice[1], { delay: .03, gap: .1 }); return;
-        case 'kill': { const big = pw >= 2; play(M.hit[0], .6, big ? .7 : .85); thump(big ? .55 : .3, big ? 90 : 120, big ? .3 : .18);
+        case 'crit': if (bareHands()) { punchSfx(2, true, type === 'slime' ? 'goo' : ['sentinel', 'golem', 'lantern'].includes(type) ? 'metal' : 'flesh'); if (M.voice) play(M.voice[0], .55, M.voice[1], { delay: .03, gap: .1 }); return; }
+          play('clash', .8, 1.05); play(M.hit[0], .5, .9, { gap: .01 }); play('metal', .3, 1.2, { gap: .02 }); thump(.34, 130, .16); if (M.voice) play(M.voice[0], .55, M.voice[1], { delay: .03, gap: .1 }); return;
+        case 'kill': { const big = pw >= 2; if (bareHands()) { punchSfx(2, false, type === 'slime' ? 'goo' : 'flesh'); } else play(M.hit[0], .6, big ? .7 : .85); thump(big ? .55 : .3, big ? 90 : 120, big ? .3 : .18);
           const v = M.voice ? M.voice : ['cloth', 1, 1]; play(big ? 'ogre' : v[0], big ? .9 : .6, big ? .7 : v[1] * .85, { delay: .05, gap: 0 }); if (type === 'slime') play('bubble', .45, 1, { delay: .08 }); return; }
         case 'hurt': play('mail', .6, 1); play('cloth', .45, .9, { gap: 0 }); thump(.3 + .15 * pw, 100, .2); return;
         case 'pick': play('coin', .4, rand(.95, 1.2), { gap: .05 }); return;
@@ -406,7 +425,8 @@ function doHits(m) {
 }
 function critChance(e) {
   let c = .04; if ((P.x - e.x) * e.facing < 0) c += .12; if (e.state === 'down') c += .14; else if (e.z > 6) c += .05;
-  return Math.min(.35 * 2.05, c * 2.05);
+  if (P.w === 'fists') c = c * 1.9 + .06;   // bare hands crit a lot more often (about 3x the base chance)
+  return Math.min(.35 * 2.05 * (P.w === 'fists' ? 1.6 : 1), c * 2.05);
 }
 function strike(e, m) {
   const dir = m.around ? (Math.sign(e.x - P.x) || P.facing) : P.facing, crit = !!m.crit || Math.random() < critChance(e);
@@ -1105,13 +1125,83 @@ const OFFER = [{ dx: -96, dy: -52, kind: 'bell', col: '#E8C25A', len: 8 }, { dx:
   { dx: 6, dy: -98, kind: 'bell', col: '#F0D27A', len: 8 }, { dx: 30, dy: -44, kind: 'lantern', col: '#F29A3A', len: 10 }, { dx: 54, dy: -78, kind: 'charm', col: '#F2EEDF', len: 13 }, { dx: 78, dy: -32, kind: 'orb', col: '#C99BF0', len: 8 },
   { dx: 100, dy: -62, kind: 'bell', col: '#E8C25A', len: 9 }, { dx: -4, dy: -24, kind: 'ribbon', col: '#F2EEDF', len: 12 }];
 let offerFly = [];
+// The offerings are painted once each at high resolution (shaded, lit from the upper left, with a rim light, a specular glint and a little depth) and kept as small sprites;
+// drawOffering sets one down, centred, at its place in the world. Still drawn entirely in code (placeholders until there is art).
+const OFFER_R = 6, OFFER_W = 30, OFFER_H = 40, offerCache = {};
+const hex3 = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const mixc = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
+function offeringSprite(kind, col) {
+  const key = kind + col; if (offerCache[key]) return offerCache[key];
+  const cv = document.createElement('canvas'); cv.width = OFFER_W * OFFER_R; cv.height = OFFER_H * OFFER_R; const c = cv.getContext('2d');
+  const base = hex3(col), W = [255, 255, 255], K = [20, 14, 18], lit = mixc(base, W, .5), mid = mixc(base, K, .08), dark = mixc(base, K, .55), deep = mixc(base, K, .8);
+  c.scale(OFFER_R, OFFER_R); c.translate(OFFER_W / 2, OFFER_H / 2); c.lineJoin = 'round'; c.lineCap = 'round';
+  const lg = (x0, y0, x1, y1, stops) => { const gr = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([t, v]) => gr.addColorStop(t, v)); return gr; };
+  const rg = (x, y, r0, x2, y2, r1, stops) => { const gr = c.createRadialGradient(x, y, r0, x2, y2, r1); stops.forEach(([t, v]) => gr.addColorStop(t, v)); return gr; };
+  const soft = (x, y, rx, ry, a) => { c.save(); c.translate(x, y); c.scale(1, ry / rx); const gr = c.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.beginPath(); c.arc(0, 0, rx, 0, TAU); c.fill(); c.restore(); };
+  if (kind === 'bell') {   // cast brass: a flared body with a bright left shoulder, a dark lip band, the open mouth, a hanging clapper and patches of green verdigris
+    c.strokeStyle = '#3A2A12'; c.lineWidth = .9; c.beginPath(); c.arc(0, -11.2, 1.6, 0, TAU); c.stroke();                         // the loop it hangs by
+    c.beginPath(); c.moveTo(-2.6, -9.2); c.bezierCurveTo(-3.2, -11, 3.2, -11, 2.6, -9.2); c.closePath(); c.fillStyle = dark; c.fill();   // the crown
+    c.beginPath(); c.moveTo(-2.7, -9.4); c.bezierCurveTo(-3.4, -6, -4.4, -1, -6.6, 5.4); c.quadraticCurveTo(-7.2, 7, -5.6, 7.6); c.lineTo(5.6, 7.6); c.quadraticCurveTo(7.2, 7, 6.6, 5.4); c.bezierCurveTo(4.4, -1, 3.4, -6, 2.7, -9.4); c.closePath();
+    c.fillStyle = lg(-7, 0, 7, 0, [[0, deep], [.18, mid], [.34, lit], [.5, mid], [.8, dark], [1, deep]]); c.fill();
+    c.strokeStyle = deep; c.lineWidth = .55; c.stroke();
+    c.save(); c.clip(); c.fillStyle = 'rgba(80,170,140,.5)'; for (const [x, y, r] of [[3.6, 2.6, 1.3], [-4.2, 5.2, 1.1], [1.6, -5, .8], [4.6, 5.6, .9]]) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); } c.restore();   // verdigris
+    c.fillStyle = lg(0, 4.4, 0, 7.8, [[0, mixc(base, K, .35)], [1, deep]]); c.beginPath(); c.moveTo(-6.4, 4.6); c.lineTo(6.4, 4.6); c.lineTo(6.9, 6.2); c.quadraticCurveTo(7.1, 7.6, 5.6, 7.7); c.lineTo(-5.6, 7.7); c.quadraticCurveTo(-7.1, 7.6, -6.9, 6.2); c.closePath(); c.fill();   // the lip band
+    c.strokeStyle = 'rgba(255,250,220,.55)'; c.lineWidth = .35; c.beginPath(); c.moveTo(-6.3, 4.8); c.lineTo(6.2, 4.8); c.stroke();
+    c.fillStyle = '#120C0A'; c.beginPath(); c.ellipse(0, 7.7, 5.4, 1.5, 0, 0, Math.PI); c.fill();                          // the open mouth
+    c.fillStyle = rg(-.5, 9.2, .2, 0, 9.6, 1.6, [[0, lit], [1, dark]]); c.beginPath(); c.arc(0, 9.6, 1.45, 0, TAU); c.fill();     // the clapper
+    c.strokeStyle = 'rgba(255,255,235,.75)'; c.lineWidth = .7; c.beginPath(); c.moveTo(-3.7, -6.2); c.bezierCurveTo(-4.4, -3, -5.2, 0, -5.8, 2.6); c.stroke();   // the glint down the shoulder
+  } else if (kind === 'charm') {   // a paper talisman: fibrous paper, an inked border and a brushed glyph, a torn lower edge, a red tie and a tassel
+    soft(.6, 1.2, 5.4, 11, .22);
+    c.strokeStyle = '#6A4030'; c.lineWidth = .5; c.beginPath(); c.moveTo(0, -17); c.lineTo(0, -12.4); c.stroke();
+    const edge = (x) => { c.moveTo(-4.4, -12); c.lineTo(4.4, -12); c.lineTo(4.4, 10); for (let i = 0; i <= 8; i++) c.lineTo(4.4 - i * 1.1, 10 + (i % 2 ? 1.3 : .2) + (i * 7 % 3) * .3); c.lineTo(-4.4, -12); };
+    c.beginPath(); edge(); c.fillStyle = lg(-4.4, -12, 4.4, 10, [[0, mixc(hex3('#F6EBD0'), base, .1)], [.55, mixc(hex3('#E6D6B0'), base, .22)], [1, mixc(hex3('#C8B488'), base, .3)]]); c.fill();
+    c.strokeStyle = 'rgba(60,40,28,.7)'; c.lineWidth = .35; c.stroke();
+    c.strokeStyle = mixc(base, K, .35); c.lineWidth = .55; c.strokeRect(-3.4, -11, 6.8, 19.5);                                      // the inked border
+    c.strokeStyle = deep; c.lineWidth = .95; c.beginPath(); c.moveTo(-1.8, -8); c.bezierCurveTo(2.4, -8.6, 2.2, -5, -.6, -4.6); c.bezierCurveTo(2.2, -4.2, 2.6, -.6, -1.2, -.4); c.moveTo(1.4, -9); c.lineTo(1.1, 3.4); c.moveTo(-2, 2.6); c.bezierCurveTo(-.4, 4.8, 1.6, 4.6, 2.2, 3); c.stroke();   // the glyph
+    c.fillStyle = base_rgba(base, .9); c.beginPath(); c.arc(0, 6.6, 1.1, 0, TAU); c.fill();                                          // the seal
+    c.fillStyle = 'rgba(255,250,230,.35)'; c.fillRect(-4.4, -12, 1.3, 22);                                                           // the lit edge
+    c.fillStyle = lg(0, 8, 0, 11, [[0, 'rgba(60,40,20,0)'], [1, 'rgba(60,40,20,.35)']]); c.fillRect(-4.4, 8, 8.8, 3);                // the paper curling away at the foot
+    c.strokeStyle = '#B03030'; c.lineWidth = .8; c.beginPath(); c.moveTo(-4, -11); c.lineTo(4, -11); c.stroke(); c.beginPath(); c.moveTo(0, -11); c.lineTo(-1.2, -7.6); c.moveTo(0, -11); c.lineTo(1.2, -7.2); c.stroke();
+  } else if (kind === 'orb') {   // a blown-glass bauble: dark at the rim, glowing at its core, the window reflected on its shoulder, a bright caustic below, and a gilded cap
+    soft(1, 9.6, 6, 1.6, .25);
+    c.fillStyle = rg(1.2, 1.6, .5, 0, 0, 8.6, [[0, mixc(base, W, .35)], [.45, mid], [.82, dark], [1, deep]]); c.beginPath(); c.arc(0, 0, 8, 0, TAU); c.fill();
+    c.save(); c.beginPath(); c.arc(0, 0, 8, 0, TAU); c.clip();
+    c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = .8; c.beginPath(); c.moveTo(-8, 1); c.bezierCurveTo(-3, -5, 3, 6, 8, -1); c.stroke(); c.lineWidth = .5; c.beginPath(); c.moveTo(-8, 3.6); c.bezierCurveTo(-3, -2, 3, 9, 8, 2); c.stroke();   // swirls frozen inside the glass
+    c.fillStyle = rg(2.4, 5.6, .2, 2.4, 5.6, 4.6, [[0, mixc(base, W, .75)], [1, 'rgba(255,255,255,0)']]); c.globalAlpha = .75; c.fillRect(-8, -8, 16, 16); c.globalAlpha = 1;    // the light gathered at the bottom
+    c.restore();
+    c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = .6; c.beginPath(); c.arc(0, 0, 8, 0, TAU); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.ellipse(-3, -3.6, 2.4, 1.5, -.7, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.arc(3.8, 2.4, .7, 0, TAU); c.fill();   // the reflections
+    c.fillStyle = lg(-2.6, 0, 2.6, 0, [[0, '#6A4A14'], [.35, '#F2D27A'], [1, '#6A4A14']]); c.beginPath(); c.moveTo(-2.7, -8.8); c.lineTo(2.7, -8.8); c.lineTo(2.1, -6.8); c.lineTo(-2.1, -6.8); c.closePath(); c.fill();   // the cap
+    c.strokeStyle = '#8A6A24'; c.lineWidth = .7; c.beginPath(); c.arc(0, -11, 1.5, 0, TAU); c.stroke();
+  } else if (kind === 'lantern') {   // a small hanging lantern: a pointed roof, dark frame, panes lit from within, a flame, a base and a tassel (its glow is added when it is drawn)
+    c.fillStyle = lg(-6, -12, 6, -8, [[0, mixc(base, K, .2)], [1, deep]]); c.beginPath(); c.moveTo(0, -14); c.lineTo(6.6, -8.4); c.lineTo(-6.6, -8.4); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = .5; c.stroke(); c.fillStyle = '#E8C060'; c.beginPath(); c.arc(0, -14.2, .9, 0, TAU); c.fill();
+    c.fillStyle = rg(0, 0, .5, 0, 0, 8, [[0, '#FFF1B8'], [.4, mixc(hex3('#FFC46A'), base, .35)], [1, mixc(base, K, .25)]]); c.fillRect(-5.2, -8.2, 10.4, 15.4);           // the lit panes
+    c.fillStyle = '#FFFBE0'; c.beginPath(); c.ellipse(0, 1, 1.5, 3.2, 0, 0, TAU); c.fill(); c.fillStyle = '#FFE27A'; c.beginPath(); c.ellipse(0, 1.8, 2.4, 4.4, 0, 0, TAU); c.globalAlpha = .55; c.fill(); c.globalAlpha = 1;   // the flame
+    c.strokeStyle = deep; c.lineWidth = .9; for (const x of [-5.2, -1.7, 1.7, 5.2]) { c.beginPath(); c.moveTo(x, -8.2); c.lineTo(x, 7.2); c.stroke(); } c.strokeRect(-5.2, -8.2, 10.4, 15.4);
+    c.fillStyle = lg(0, 7.2, 0, 9.6, [[0, mixc(base, K, .3)], [1, deep]]); c.beginPath(); c.moveTo(-6.4, 7.2); c.lineTo(6.4, 7.2); c.lineTo(5, 9.6); c.lineTo(-5, 9.6); c.closePath(); c.fill();
+    c.strokeStyle = '#B03030'; c.lineWidth = .7; c.beginPath(); c.moveTo(0, 9.6); c.lineTo(0, 13.6); c.stroke(); c.lineWidth = .45; for (const dx of [-1.2, 0, 1.2]) { c.beginPath(); c.moveTo(dx * .3, 13); c.lineTo(dx, 16.4); c.stroke(); }
+    c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(-5.2, -8.2, 1.6, 15.4);
+  } else {   // a silk ribbon: a band that twists as it falls, each fold lit or in shadow, with a swallow-tailed end and a bright edge
+    const N = 18, top = -15, bot = 15;
+    for (let k = 0; k < N; k++) {
+      const t0 = k / N, t1 = (k + 1) / N, y0 = top + (bot - top) * t0, y1 = top + (bot - top) * t1;
+      const cx0 = Math.sin(t0 * 5.2) * 2.6, cx1 = Math.sin(t1 * 5.2) * 2.6, w0 = 1.1 + Math.abs(Math.cos(t0 * 5.2 + .6)) * 3, w1 = 1.1 + Math.abs(Math.cos(t1 * 5.2 + .6)) * 3;
+      c.fillStyle = Math.cos(t0 * 5.2 + .6) > 0 ? mixc(base, W, .1 + .25 * Math.abs(Math.sin(t0 * 5.2))) : mixc(base, K, .16 + .16 * Math.abs(Math.sin(t0 * 5.2)));
+      c.beginPath(); c.moveTo(cx0 - w0, y0); c.lineTo(cx0 + w0, y0); c.lineTo(cx1 + w1, y1); c.lineTo(cx1 - w1, y1); c.closePath(); c.fill();
+    }
+    c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = .35; c.beginPath(); for (let k = 0; k <= N; k++) { const t = k / N, x = Math.sin(t * 5.2) * 2.6 - (1.1 + Math.abs(Math.cos(t * 5.2 + .6)) * 3), y = top + (bot - top) * t; k ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+    c.fillStyle = mixc(base, K, .25); const ex = Math.sin(5.2) * 2.6, ew = 1.1 + Math.abs(Math.cos(5.8)) * 3; c.beginPath(); c.moveTo(ex - ew, bot); c.lineTo(ex + ew, bot); c.lineTo(ex + ew * .5, bot + 4); c.lineTo(ex, bot + 1.8); c.lineTo(ex - ew * .5, bot + 4); c.closePath(); c.fill();
+    c.fillStyle = mixc(base, K, .5); c.beginPath(); c.ellipse(0, top, 1.6, 1.1, 0, 0, TAU); c.fill();      // the knot at the top
+  }
+  return (offerCache[key] = cv);
+}
+const base_rgba = (b, a) => `rgba(${b[0]},${b[1]},${b[2]},${a})`;
 function drawOffering(kind, col, x, y, rot, sc) {
-  g.save(); g.translate(x, y); g.rotate(rot); g.scale(sc || 1, sc || 1); g.lineWidth = 1;
-  if (kind === 'bell') { g.fillStyle = col; g.beginPath(); g.moveTo(-5, 4); g.quadraticCurveTo(-5, -5, 0, -6); g.quadraticCurveTo(5, -5, 5, 4); g.closePath(); g.fill(); g.strokeStyle = 'rgba(80,50,10,.8)'; g.stroke(); g.fillStyle = '#5A3A10'; g.fillRect(-1, 4, 2, 3); }
-  else if (kind === 'charm') { g.fillStyle = col; g.fillRect(-3, -7, 6, 14); g.strokeStyle = 'rgba(60,20,20,.8)'; g.strokeRect(-3, -7, 6, 14); g.fillStyle = 'rgba(40,20,20,.7)'; g.fillRect(-1, -4, 2, 8); }
-  else if (kind === 'orb') { g.fillStyle = col; g.beginPath(); g.arc(0, 0, 5, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(-1.8, -1.8, 1.6, 0, TAU); g.fill(); g.strokeStyle = 'rgba(30,60,70,.7)'; g.beginPath(); g.arc(0, 0, 5, 0, TAU); g.stroke(); }
-  else if (kind === 'lantern') { g.fillStyle = 'rgba(255,190,90,.35)'; g.beginPath(); g.arc(0, 0, 11, 0, TAU); g.fill(); g.fillStyle = col; g.fillRect(-4, -6, 8, 12); g.strokeStyle = 'rgba(70,30,10,.85)'; g.strokeRect(-4, -6, 8, 12); g.fillStyle = '#FFE9A8'; g.fillRect(-2, -3, 4, 6); }
-  else { g.fillStyle = col; g.beginPath(); g.moveTo(-2, -8); g.quadraticCurveTo(5, -2, -1, 4); g.quadraticCurveTo(4, 8, 0, 12); g.lineTo(3, 12); g.quadraticCurveTo(7, 6, 2, 3); g.quadraticCurveTo(8, -3, 1, -8); g.closePath(); g.fill(); }
+  const im = offeringSprite(kind, col), k = (sc || 1) * .72;   // (the sprites are about 24 x 32 units at full size; the hanging pieces are smaller than that)
+  g.save(); g.translate(x, y); g.rotate(rot);
+  if (kind === 'lantern') { g.globalCompositeOperation = 'lighter'; const f = .75 + .25 * Math.sin(clock * 9 + x), gr = g.createRadialGradient(0, 0, 0, 0, 0, 16 * k * 1.4); gr.addColorStop(0, `rgba(255,190,90,${.55 * f})`); gr.addColorStop(1, 'rgba(255,150,50,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 16 * k * 1.4, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
+  g.drawImage(im, -OFFER_W * k / 2, -OFFER_H * k / 2, OFFER_W * k, OFFER_H * k);
   g.restore();
 }
 function updateOfferFly(dt) {
