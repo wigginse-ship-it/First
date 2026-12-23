@@ -793,7 +793,8 @@ function updateEnemy(e, dt) {
 }
 // a body coming down: a hard fall bounces once, then it lies where it landed (the dust of it)
 function landEnemy(e) {
-  if (e.bounce && e.bounces < (e.dead ? 2 : 1) && e.vz < -140) {
+  if (e.bounce && e.bounces < (e.dead ? 2 : 1) && (e.vz < -140 || (e.slam && !e.dead))) {   // (a slam always bounces, even off its short hop)
+    if (e.slam && !e.dead && e.state === 'down') { e.state = 'air'; e.t = 0; }   // after the slam's bounce he is in the air, not lying down: open to a follow-up (a launcher, a juggle) at the top of it
     e.vz = e.slam ? 300 * (e.boss ? .4 : e.def.weight) : -e.vz * (e.dead ? .5 : .38); e.slam = false; e.bounces++; e.spin *= .5; dustAt(e.x, e.y, 7, 1.3); impact('ring', e.x, e.y, 3, { life: .28, size: 30, flat: 1, col: '255,236,200' });
     shake = Math.max(shake, 3 + (e.boss ? 4 : 0)); sfx('land', e.type, 1); return;
   }
