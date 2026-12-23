@@ -160,7 +160,7 @@ let bossReady = true, hitstop = 0, shake = 0, comboN = 0, comboT = 0, fade = 0, 
 const Inv = { owned: { fists: true }, weapon: 'fists' };
 const weaponNow = () => WEAPONS[P.w] || FISTS;
 function newPlayer() {
-  return { w: Inv.weapon, x: 80, y: 300, z: 0, vx: 0, vz: 0, facing: 1, state: 'free', t: 0, hp: MAX_HP, inv: 0, seq: '', seqT: 0, move: null, hits: null, q: null, animT: 0, flash: 0,
+  return { w: Inv.weapon, jvx: 0, x: 80, y: 300, z: 0, vx: 0, vz: 0, facing: 1, state: 'free', t: 0, hp: MAX_HP, inv: 0, seq: '', seqT: 0, move: null, hits: null, q: null, animT: 0, flash: 0,
     shrink: 1, shrinkT: 0, airN: 0, landT: 0, running: false, armT: 0, armed: false, holdL: 0, holdH: 0, diveGo: false, diveZ: 0, holdUsed: false, hurtN: 0, knocked: false };
 }
 const hwOf = (e) => e.hw * (e.shrink || 1), hhOf = (e) => e.hh * (e.shrink || 1);
@@ -318,7 +318,7 @@ function updatePlayer(dt) {
       const m = P.move; P.t += dt; const k = P.t / m.dur; const px0 = P.x;
       P.x += P.vx * dt; P.vx *= Math.pow(.02, dt);
       // air attacks keep the jump's own momentum (they used to stop dead)
-      if (P.z > 3 && !m.fly && !m.dive) { if (P.jvx) P.x += P.jvx * dt * .85; if (input.mx) P.x += input.mx * Math.max(Math.abs(P.jvx), SPX * W_SPEED * P.shrink) * dt * .8; }   // the jump's carry, and the same steering as in the air without a blow
+      if (P.z > 3 && !m.fly && !m.dive) { if (P.jvx) P.x += P.jvx * dt * .85; if (input.mx) P.x += input.mx * Math.max(Math.abs(P.jvx || 0), SPX * W_SPEED * P.shrink) * dt * .8; }   // the jump's carry, and the same steering as in the air without a blow
       // hold Heavy through a Falling Petal and it becomes the dive; the dive hangs through its wind-up poses, then is thrown down by the art's thrust frame
       { const ah = weaponNow().airHold || {};   // hold Attack or Heavy in the air through a tap's blow and it becomes the dive / the meteor strike
         if (P.z > 3 && !m.dive) {
