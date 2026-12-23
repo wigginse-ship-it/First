@@ -613,7 +613,9 @@ function killEnemy(e, dir, m) {
   if (wasLying) { e.vz = 0; e.vx = dir * 90; e.spin = 0; e.landAt = -1; }   // already lying: it stays lying, no second pop
   if (m && m.kill && !e.boss && Sprites.count(e.type, 'idle') > 0) {   // the weapon decides how it is left: cut in two, flattened into the street, or folded up
     e.corpse = m.kill; e.cdir = dir; e.vz = 0; e.spin = 0; e.landAt = -1; e.rotA = 0; e.vy = 0; e.vx = 0; e.z = 0; e.bounce = false; e.wallOK = false;   // it stays exactly where it was cut (the drawing does the flinging)
-    if (m.kill === 'halve') { burst(e.x, e.y, e.z + hhOf(e) * .5, ['#FFFFFF', '#FFE9A8', '#BFE6FF'], 14, 'glint', dir, 1.3); sfx('crit', e.type, 2); }
+    if (m.kill === 'halve') {   // a limb is cut clean off (a head, an arm or a leg); the rest of him falls where he stood
+      e.cut = ['head', 'arm', 'arm', 'leg'][Math.floor(Math.random() * 4)]; const hh = hhOf(e), cy = e.cut === 'head' ? .9 : e.cut === 'arm' ? .6 : .25;
+      burst(e.x + dir * hwOf(e) * .4, e.y, e.z + hh * cy, ['#8E1424', '#C8323F', '#E8505C'], 16, 'grit', dir, 1.5); burst(e.x, e.y, e.z + hh * cy, ['#FFFFFF', '#FFE9A8'], 6, 'glint', dir, 1.2); sfx('crit', e.type, 2); }
     else if (m.kill === 'smush') { dustAt(e.x, e.y, 14, 1.8); impact('ring', e.x, e.y, 3, { life: .4, size: 46 + e.hw, flat: 1, col: '255,236,200' }); shake = Math.max(shake, 8); sfx('break'); }
     else { sfx('crit', e.type, 1); burst(e.x, e.y, e.z + hhOf(e) * .5, ['#FFFFFF', '#E8D8A8'], 8, 'glint', dir, 1); }
   }
@@ -1290,10 +1292,16 @@ function drawCorpse(e, sx, sy) {
     g.fillStyle = 'rgba(25,18,12,.28)'; g.beginPath(); g.ellipse(0, 0, R * .8, R * .8, 0, 0, TAU); g.fill(); g.restore();
     g.scale(wx, 1); draw({ squash: sq });
   } else if (e.corpse === 'halve') {
-    const u = ease(T / .55), arc = 70 * Math.sin(Math.PI * clamp(T / .55, 0, 1));
-    g.save(); g.rotate(-dir * 1.45 * ease(T / .6)); part(false, () => draw()); g.restore();   // the legs topple the other way and lie flat
-    g.save(); g.translate(dir * 80 * u, cut + (-6 - cut) * u - arc); g.rotate(dir * 1.5 * ease(T / .5)); g.translate(0, -cut); part(true, () => draw()); g.restore();   // the upper half is thrown off and tumbles to the ground
-    if (T < .22) { g.strokeStyle = `rgba(255,244,214,${1 - T / .22})`; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-hwOf(e) - 10, cut + 5); g.lineTo(hwOf(e) + 10, cut - 5); g.stroke(); }
+    // a limb cut off: the cut-away part (a head, a forward arm or a back leg) is thrown clear and tumbles; the rest of him topples and lies where he stood
+    const hw = hwOf(e), f = e.facing < 0 ? -1 : 1, part = e.cut || 'arm';
+    const R = part === 'head' ? [-hw * 1.4, -hh * 1.4, hw * 1.4, -hh * .8] : part === 'arm' ? [Math.min(f * hw * .15, f * hw * 1.9), -hh * .78, Math.max(f * hw * .15, f * hw * 1.9), -hh * .36] : [Math.min(-f * hw, f * hw * .1), -hh * .5, Math.max(-f * hw, f * hw * .1), 2];
+    const rect = (x0, y0, x1, y1) => g.rect(x0, y0, x1 - x0, y1 - y0);
+    g.save(); g.translate(0, 0); g.rotate(-dir * (part === 'leg' ? 1.2 : 1.5) * ease(T / .55));   // the body: everything but the cut part
+    g.beginPath(); rect(-300, -600, 600, 800); rect(R[0], R[1], R[2], R[3]); g.clip('evenodd'); draw(); g.restore();
+    const u = ease(T / .6), arc = 80 * Math.sin(Math.PI * clamp(T / .6, 0, 1)), cx = (R[0] + R[2]) / 2, cyy = (R[1] + R[3]) / 2;
+    g.save(); g.translate(dir * (20 + 55 * u) + cx, cyy + (-cyy - 4) * u * .8 - arc * (part === 'head' ? 1.2 : 1)); g.rotate(dir * (part === 'head' ? 3.4 : 5) * u);   // thrown off and spinning to the ground
+    g.translate(-cx, -cyy); g.beginPath(); rect(R[0], R[1], R[2], R[3]); g.clip(); draw(); g.restore();
+    if (T < .35) { g.fillStyle = `rgba(160,24,40,${.8 - T * 2})`; g.beginPath(); g.arc(cx * (1 - u), cyy * (1 - u), 6 * (1 - T * 2), 0, TAU); g.fill(); }
   } else {   // bend
     const u = ease(T / .35);
     g.save(); g.scale(1, 1 - .18 * u); part(false, () => draw()); g.restore();
