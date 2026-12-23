@@ -533,7 +533,7 @@ function critChance(e) {
 }
 function strike(e, m) {
   const dir = m.around ? (Math.sign(e.x - P.x) || P.facing) : P.facing, crit = !!m.crit || Math.random() < critChance(e);
-  let dmg = Math.round(m.dmg * (P.w === 'fists' ? FISTS_DMG : 1) * rand(.9, 1.1) * (crit ? (P.w === 'fists' ? 3.6 : 2.8) : .78));
+  let dmg = Math.max(1, Math.round(m.dmg * PLAYER_DMG * (P.w === 'fists' ? FISTS_DMG : 1) * rand(.9, 1.1) * (crit ? (P.w === 'fists' ? 3.6 : 2.8) : .78)));
   if (P.edge > 0) dmg = Math.round(dmg * 1.5);   // just after slipping a blow
   if (P.z > 15 && e.z > 6) dmg = Math.round(dmg * 1.25);
   if (e.shrink < .8) dmg = Math.round(dmg * 1.4);
@@ -703,7 +703,7 @@ function updateEntrance(e, dt) {
 function spawnEnemy(type, side, isBoss) {
   const def = EDEF[type];
   const e = { type, def, boss: !!isBoss, x: isBoss ? camX + VWZ - 150 : camX + (side > 0 ? VWZ + 30 : -30), y: isBoss ? 296 : rand(FLOOR_TOP + 30, FLOOR_BOT - 8), z: def.move === 'fly' ? def.hover : 0, vx: 0, vz: 0, facing: -side,
-    hp: def.hp, max: def.hp, hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false, sqx: 1, sqy: 1, jit: 0, rotA: 0, spin: 0, walls: 0, jug: 0, bounces: 0 };
+    hp: Math.max(1, Math.round(def.hp * ENEMY_HP)), max: Math.max(1, Math.round(def.hp * ENEMY_HP)), hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false, sqx: 1, sqy: 1, jit: 0, rotA: 0, spin: 0, walls: 0, jug: 0, bounces: 0 };
   if (!isBoss) startEntrance(e, side);
   if (isBoss) {   // his entrance: the crown of his tree ploughs across the water, then he surges up, then he roars and the name comes up
     const L = lockX !== null && lockX !== undefined ? lockX : camX;
@@ -1230,7 +1230,7 @@ function drawShadow(x, y, w, h = 0) {
 function drawPlayer(sx, sy) {
   if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
   const [clip, fi] = playerClip(); drawShadow(sx, sy, 20 * P.shrink, Math.max(0, P.z));
-  const blink = P.inv > 0 && P.state !== 'dead' && Math.floor(clock * 20) % 2 === 0;
+  const blink = P.inv > 0 && P.state !== 'dead' && P.state !== 'dodge' && P.state !== 'pwait' && P.state !== 'parry' && Math.floor(clock * 20) % 2 === 0;
   const mv = P.state === 'atk' && P.move && P.move.reach ? P.move : null, ox = mv ? P.facing * mv.reach.sc * reachAt(mv, P.t).drawX * P.shrink : 0;   // the sprite alone is nudged (drawX); the body and its hit box are not
   const ok = Sprites.draw(g, 'corwin', clip, fi, sx + ox, sy - P.z, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1, air: P.z / 12 });
   if (!ok) Sprites.greybox(g, sx, sy - P.z, 12 * P.shrink, 62 * P.shrink, 'Corwin', clip, '#E8D8A8');
@@ -1525,7 +1525,7 @@ function devDraw() {
 // ---------- boot ----------
 $('#startBtn').onclick = () => { startGame(); };
 $('#retryBtn').onclick = retry; $('#againBtn').onclick = () => { $('#win').hidden = true; startGame(); };
-document.querySelectorAll('[data-reset]').forEach((b) => { b.onclick = () => location.reload(); });   // the whole page again, as if freshly opened
+document.querySelectorAll('[data-reset]').forEach((b) => { b.onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} save.shards = 0; save.sigils = 0; save.clears = 0; location.reload(); }; });   // the whole page again, as if freshly opened
 $('#resumeBtn').onclick = togglePause; $('#pauseBtn').onclick = togglePause;
 layout();
 function refreshArtStatus() {
