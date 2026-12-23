@@ -10,6 +10,34 @@ import json, os, sys
 from PIL import Image
 
 SHRINK = .75
+
+
+def solidify(im, cell, cols):
+    """Some painted sheets have half-transparent patches inside the figure (knees, arms, torso: he looks see-through in play).
+    Inside each cell, any partly transparent pixel that is enclosed by the silhouette is made fully opaque (colour kept)."""
+    import numpy as np
+    from scipy import ndimage as ndi
+    a = np.array(im); cw, ch = cell
+    for y0 in range(0, a.shape[0], ch):
+        for x0 in range(0, a.shape[1], cw):
+            c = a[y0:y0 + ch, x0:x0 + cw]; al = c[:, :, 3]
+            solid = ndi.binary_fill_holes(ndi.binary_closing(al > 200, iterations=3))
+            core = al > 200
+            fix = ndi.binary_erosion(solid, iterations=2) & ~core   # inside the figure but not solid: the colour of a half-transparent pixel is junk, so take the nearest solid one
+            if fix.any():
+                idx = ndi.distance_transform_edt(~core, return_distances=False, return_indices=True)
+                c[fix, :3] = c[idx[0][fix], idx[1][fix], :3]; al[fix] = 255
+            edge = solid & (al > 0) & (al < 255); al[edge] = 255
+            # small windows cut clean through the figure (a knee plate, a sleeve): fill with the colour of their surroundings
+            hole = ndi.binary_fill_holes(ndi.binary_closing(al > 60, iterations=2)) & (al <= 60)
+            lab, n = ndi.label(hole)
+            if n:
+                sizes = ndi.sum(hole, lab, range(1, n + 1)); small = np.isin(lab, [i + 1 for i, z in enumerate(sizes) if z <= 700])
+                if small.any():
+                    idx = ndi.distance_transform_edt(~(al > 200), return_distances=False, return_indices=True)
+                    c[small, :3] = c[idx[0][small], idx[1][small], :3]; al[small] = 255
+    return Image.fromarray(a, 'RGBA')
+
 src = sys.argv[1]
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'art', 'grid', 'corwin')
 M = json.load(open(os.path.join(src, 'moves.json')))
@@ -23,6 +51,7 @@ for cid, c in M['clips'].items():
     f = c['file']
     if f not in done:
         im = Image.open(os.path.join(src, f)).convert('RGBA')
+        im = solidify(im, M['cell'], M['columns'])
         im = im.resize((round(im.width * SHRINK), round(im.height * SHRINK)), Image.LANCZOS)
         out = os.path.join(root, 'weapons', os.path.dirname(f).split('/')[-1]); os.makedirs(out, exist_ok=True)
         name = os.path.splitext(os.path.basename(f))[0] + '.webp'
