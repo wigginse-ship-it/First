@@ -278,5 +278,7 @@ const PLANS = {
   mcharge:  { wind: 1.1, live: .9,  lunge: 380, reachMul: .9, dmgMul: 1.3, run: 1, clip: 'charge' },
   tailspin: { wind: 1,   live: .3,  lunge: 0,   reachMul: 1.35, dmgMul: 1.1, around: 1, clip: 'tailspin' },
   // his close-range burst (SR1's brambles): not on his list, it fires when the player stays up against him. Three rings of thorns spread out, one narrow gap runs through them all; jumping them also works
+  // his other close-range burst: he rears up, leaps over the player's head and comes down on the spot marked on the street (a ground burst all round the landing)
+  leap:     { wind: 1.0, live: .9, lunge: 0, dmgMul: 1.5, burstAtPlayer: 128, leap: 1, windClip: 'stomp', clip: 'stomp' },
   bramble:  { wind: 1.15, live: .3, lunge: 0,   dmgMul: .9, bramble: 1, clip: 'erupt' },
 };

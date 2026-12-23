@@ -816,7 +816,8 @@ function chooseAttack(e, forced) {
   const aa = artAtk(e); e.timed = aa;
   if (e.plan.hide && !aa) { e.hidden = true; }
   if (e.plan.hide) BossFX.spawn('water_wave', e.x, e.y + 2, 0, { flip: e.facing < 0 });
-  if (e.plan.burstAtPlayer) { e.tx = P.x; e.ty = P.y; if (!e.plan.hide) bursts.push({ x: P.x, y: P.y, r: e.plan.burstAtPlayer * (e.shrink || 1), t: 0, at: e.windT + (aa && aa.hasRel ? aa.rel : 0), live: e.plan.live, e, dmg: Math.round(e.def.dmg * e.plan.dmgMul), done: false }); }
+  if (e.plan.leap) { e.lx = e.x; e.ly = e.y; e.landed = false; }
+  if (e.plan.burstAtPlayer) { e.tx = P.x; e.ty = P.y; if (!e.plan.hide) bursts.push({ x: P.x, y: P.y, r: e.plan.burstAtPlayer * (e.shrink || 1), t: 0, at: e.windT + (e.plan.leap ? e.plan.live * .9 : aa && aa.hasRel ? aa.rel : 0), live: e.plan.leap ? .25 : e.plan.live, e, dmg: Math.round(e.def.dmg * e.plan.dmgMul), done: false }); }
   return true;
 }
 function updateEnemy(e, dt) {
@@ -863,7 +864,7 @@ function updateEnemy(e, dt) {
         if (Math.abs(dy) > 8) e.y += sgn(dy) * Math.min(Math.abs(dy), sp * .7 * dt);
       }
       if (e.boss && e.def.close !== false) e.closeCd = Math.max(0, (e.closeCd || 0) - dt);
-      if (e.boss && e.cd <= 0 && !(e.closeCd > 0) && P.state !== 'dead' && Math.abs(dx) < hwOf(e) + 40 && Math.abs(dy) < 34 && e.z <= 4) { e.closeCd = 4.5; if (chooseAttack(e, 'bramble')) break; }   // stay up against him and he bursts the ground: stop mashing
+      if (e.boss && e.cd <= 0 && !(e.closeCd > 0) && P.state !== 'dead' && Math.abs(dx) < hwOf(e) + 40 && Math.abs(dy) < 34 && e.z <= 4) { e.closeCd = 4.5; if (chooseAttack(e, Math.random() < .5 ? 'bramble' : 'leap')) break; }   // stay up against him and he bursts the ground: stop mashing
       if (e.cd <= 0 && e.z <= 4 + (def.move === 'fly' ? def.hover : 0)) { if (!chooseAttack(e)) e.cd = .25; }
       break; }
     case 'wind': {
@@ -899,6 +900,10 @@ function updateEnemy(e, dt) {
       break; }
     case 'atk': {
       const p = e.plan, T = e.timed;
+      if (p.leap) {   // the leap: up and over in one arc to the marked spot, then the landing
+        const LT = p.live * .9, u = clamp(e.t / LT, 0, 1); e.vx = 0; e.x = e.lx + (e.tx - e.lx) * u; e.y = e.ly + (e.ty - e.ly) * u; e.z = 190 * 4 * u * (1 - u); e.facing = sgn(e.tx - e.lx || e.facing);
+        if (u >= 1 && !e.landed) { e.landed = true; e.z = 0; shake = Math.max(shake, 12); sfx('boom'); hitstop = Math.max(hitstop, .06); dustAt(e.x, e.y, 16, 2); BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: 1.8 }); BossFX.shed(e.x, e.y, e.hh, 14, 120); impact('ring', e.x, e.y, 3, { life: .45, size: p.burstAtPlayer * 1.1, flat: 1, col: '255,236,200' }); }
+      }
       if (p.far && e.boss) {   // the roll: the whole width of the screen, faster each phase; later phases bounce off the walls
         const sp = 470 + 70 * e.phase, lo = camX + hwOf(e) * .75, hi = camX + VWZ - hwOf(e) * .75;
         e.vx = e.facing * sp; e.y = clamp(e.y + clamp(P.y - e.y, -42 * dt, 42 * dt), FLOOR_TOP + 8, FLOOR_BOT);
