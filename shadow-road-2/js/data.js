@@ -76,7 +76,7 @@ const FISTS = {
     DA:   { name: 'Flying Side Kick', dur: .49, h: [.55, .8], x1: 68, dmg: 14, kb: 360, fly: 1, power: 1, wall: 1, clip: 'f_ua6' },
     D:    { name: 'Slide Kick', dur: .5, h: [.5, .7], x1: 62, dmg: 12, kb: 280, lunge: 360, power: 1, clip: 'f_ud1' },
     DX:   { name: 'Shoulder Ram', dur: .5, h: [.5, .7], x1: 54, dmg: 15, kb: 340, lunge: 440, power: 2, wall: 1, clip: 'f_ud2' },
-    R:    { name: 'Slip Counter', dur: .43, h: [.55, .75], x1: 54, dmg: 14, kb: 280, lunge: 330, power: 1, clip: 'f_ur1' },
+    R:    { name: 'Slip Counter', dur: .43, h: [.55, .75], x1: 54, dmg: 14, kb: 280, lunge: 330, power: 1, noDown: 1, stun: .4, clip: 'f_ur1' },
     RH:   { name: 'Hammer Smash', dur: .6, h: [.6, .85], x1: 56, dmg: 18, kb: 130, lunge: 340, bounce: 1, power: 2, clip: 'f_ur2' },
   },
 };

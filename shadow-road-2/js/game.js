@@ -502,7 +502,7 @@ function hurtEnemy(e, dmg, dir, m, crit) {
   else if (e.state === 'air' || e.z > 4) { e.vz = Math.max(e.vz, e.jug > 10 ? -100 : 140); e.state = 'air'; e.spin = dir * (2 + pw) * (e.boss ? .2 : 1); }   // juggled: held up by every hit
   else if (m.far && !e.boss) { e.vz = 170 * clamp(e.def.weight, .75, 1.2); e.state = 'air'; e.t = 0; e.spin = dir * 4; e.bounce = false; }   // sent flying: round the screen, off the walls
   else if (m.knockDown || (m.power === 2 && !m.noDown)) { e.state = 'down'; e.t = 0; e.vz = 150; e.vx = dir * Math.max(Math.abs(e.vx), 150); }   // thrown down: a short skid
-  else { e.state = 'hurt'; e.t = 0; if (e.boss) e.armorT = 2.6 + .5 * Math.min(3, e.brk || 0); }
+  else { e.state = 'hurt'; e.t = 0; e.stunX = m.stun || 0; if (e.boss) e.armorT = 2.6 + .5 * Math.min(3, e.brk || 0); }
 }
 // a spinning or lateral blow sends them away from Corwin along the depth lanes too, so they fly off at an angle, not only straight along the line
 function sideKick(e, m) {
@@ -817,7 +817,7 @@ function updateEnemy(e, dt) {
         e.state = 'idle'; e.t = 0; e.plan = null; const c = def.cd; e.cd = rand(c[0], c[1]) * (e.boss && e.def.ease ? 1 : 1);
       }
       break;
-    case 'hurt': if (e.t > .28 * (e.boss ? .8 : 1)) { e.state = 'idle'; e.t = 0; } break;
+    case 'hurt': if (e.t > .28 * (e.boss ? .8 : 1) + (e.stunX || 0)) { e.state = 'idle'; e.t = 0; } break;
     case 'air': e.hitAir = e.hitAir || 0; break;
     case 'down': if (e.t > (e.boss ? 1.3 : .8) && e.z <= 0) { e.state = 'idle'; e.t = 0; e.poiseL = def.poise || 0; e.cd = .6; e.jug = 0; e.walls = 0; } break;
     case 'dead': break;   // the body stays where it fell until the zone ends
