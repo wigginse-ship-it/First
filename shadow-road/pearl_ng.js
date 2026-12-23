@@ -182,7 +182,7 @@
     const S = { picks: picks.slice(), pr, f, n, wpn: !!wpn, form, cur, cur2: pr.current[1] || null, tmp, kind: form ? KIND[form] : 'pearl',
       size: 1 + .05 * n, range: 1 + (f.has('tether') ? .33 : 0), tines: f.has('tines') ? 3 : 1, rehit: f.has('serrate') ? .12 : 0, power: 1, kb: 1,
       charge: tmp === 'patient', extraP: 0, edgeN: sc.edge || 0, shellN: sc.shell || 0, pal: PAL[cur || 'pearl'] };
-    S.dmgK = wpn ? 1.15 : .58 + .084 * n;
+    S.dmgK = wpn ? 1.4 : .58 + .15 * n; // (each pick a big step: .73, .88, 1.03, 1.18, 1.33; the reforged weapon a little past the last)
     if (f.has('moon')) { S.size *= 1.3; S.kb *= 1.4; }
     if (f.has('narwhal')) S.range *= 1.4;
     if (f.has('breaker')) S.kb *= 1.5;
@@ -400,7 +400,7 @@
   // a shot thrown back off the shell (or caught in its burst)
   function turnShot(p, S, big) {
     if (p.big && !big) { p.life = 0; sparkle(p.x, p.y, p.z || 30, 10); sfx('hit-crystal'); return true; }
-    p.owner = 'p'; p.vx = P.facing * Math.max(280, Math.abs(p.vx || 0) * 1.3); p.vy = 0; p.vz = 0; p.hit = new Set(); p.dmg = Math.round((p.dmg || 10) * (1.5 + .25 * (S ? S.n : 2))); p.life = 1.6; p.reflected = true; p.col = '#BFF0E4';
+    p.owner = 'p'; p.vx = P.facing * Math.max(280, Math.abs(p.vx || 0) * 1.3); p.vy = 0; p.vz = 0; p.hit = new Set(); p.dmg = Math.round((p.dmg || 10) * (1.5 + .4 * (S ? S.n : 2))); p.life = 1.6; p.reflected = true; p.col = '#BFF0E4';
     sfx('hit-crystal'); fx.push({ kind: 'ring', x: p.x, y: p.y, z: p.z || 30, t: .25, max: .25, r: 18, col: '#BFF0E4' });
     return true;
   }
@@ -497,7 +497,7 @@
     const dir = Math.sign((e ? e.x : fromX) - P.x) || P.facing; P.facing = dir;
     floatText(P.x, P.y, P.z + 84, 'PARRIED', '#F0A090', 15); sfx('hit-metal', .6); sfx('hit-crystal'); hitstop = Math.max(hitstop, .08);
     fx.push({ kind: 'ring', x: P.x + dir * 22, y: P.y, z: P.z + 30, t: .3, max: .3, r: 34, col: '#F0A090' }); sparkle(P.x + dir * 22, P.y, P.z + 30, 14, ['#FFFFFF', '#F0A090', '#F2D68A']);
-    if (e && !e.dead) { const d = Math.max(1, Math.round((6 + 4 * S.n) * W())); strike(e, d, dir, { dmg: d, kb: 280, power: 1, el: 1, pearl: 1 }, true); if (!e.dead && !e.boss) { e.state = 'hurt'; e.t = Math.max(e.t, .5); e.plan = null; } }
+    if (e && !e.dead) { const d = Math.max(1, Math.round((6 + 6 * S.n) * W())); strike(e, d, dir, { dmg: d, kb: 280, power: 1, el: 1, pearl: 1 }, true); if (!e.dead && !e.boss) { e.state = 'hurt'; e.t = Math.max(e.t, .5); e.plan = null; } }
   }
   { const _pd = playerDamage; playerDamage = function (dmg, fromX, big) {
     const S = P && live() ? curStats() : null;
