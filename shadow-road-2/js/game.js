@@ -203,13 +203,13 @@ function begin(m) {
   if (!m) return;
   const air = airborne();
   if (!air && m.hop && !m.launcher) P.hopFlag = true; else if (air) P.hopFlag = false;
-  P.holdT = 0; P.slamed = false; P.state = 'atk'; P.move = m; P.t = m.skipMs && m.timedBy ? m.skipMs / 1000 / (m.rate || 1) : 0;   // skipMs: the first, slowest poses of the art are left out (the second Heavy comes straight off the first)
+  P.holdT = 0; P.slamed = false; P.reachPrev = 0; P.state = 'atk'; P.move = m; P.t = m.skipMs && m.timedBy ? m.skipMs / 1000 / (m.rate || 1) : 0;   // skipMs: the first, slowest poses of the art are left out (the second Heavy comes straight off the first)
    P.q = null; P.hits = new Map(); P.winI = -1; P.seq = air ? '' : m.key; P.seqT = 0;
   if (Math.abs(input.mx) > .3) P.facing = sgn(input.mx);
   P.vx = (m.lunge || 0) * P.facing * (P.shrink < 1 ? P.shrink : 1);
   if (m.dive) { P.vz = 0; P.diveGo = false; P.diveZ = P.z; P.jvx = P.jvx || 0; }
   else if (m.hop) P.vz = m.hop; else if (air) P.vz = Math.max(P.vz, m.fly ? 70 : 110);
-  if (m.fly) P.vx = P.facing * Math.max(Math.abs(P.vx), 270);
+  if (m.fly && !m.reach) P.vx = P.facing * Math.max(Math.abs(P.vx), 270);   // (the weapon pack's swings carry their own travel)
   if (air) P.airN++;
   if (m.launcher) P.holdUsed = true;
   sfx('swing'); P.running = false;
@@ -368,6 +368,13 @@ function drawWeaponPickup(l) {
   g.font = '700 8px sans-serif'; g.textAlign = 'center'; g.lineWidth = 2.4; g.strokeStyle = 'rgba(20,12,6,.9)'; g.strokeText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 24); g.fillStyle = '#FFE08A'; g.fillText(WEAPONS[l.weapon].name.toUpperCase(), x, y - 24);
 }
 // keep an attack's forward motion from carrying him through a foe straight ahead in his lane (it stops a body's width short)
+// the weapon pack's advancing attacks: where the swing has got to (frame, and how far through it), read off the art's own frame times
+function reachAt(m, t) {
+  const R = m.reach, L = Sprites.msList('corwin', m.clip); let ms = Math.max(0, t * 1000 * (m.rate || 1)), f = 0;
+  while (f < L.length - 1 && ms >= L[f]) { ms -= L[f]; f++; }
+  const u = clamp(ms / L[f], 0, 1), x = R.rootX;
+  return { frame: f, travel: x[f] + (x[f + 1] - x[f]) * u, drawX: R.drawX[f] || 0 };
+}
 function stopAtFoe(prevX) {
   for (const e of enemies) {
     if (e.hp <= 0 || e.hidden || Math.abs(e.y - P.y) > 22) continue;
@@ -420,10 +427,14 @@ function updatePlayer(dt) {
       if (m.holdSpan && held[m.holdKey || (m.charge ? 'heavy' : 'light')] && (P.holdT = (P.holdT || 0) + dt) < (m.charge ? 1.6 : 1.2) && P.t >= m.holdSpan[1]) { P.t = m.holdSpan[0]; if (m.hover) P.vz = Math.max(P.vz, -4); }   // Rising Fist / the Great Sword's charge / the Helicopter: the held poses repeat while the key stays down
       if (m.hover && P.z > 3 && P.vz < -30) P.vz = -30;   // the staff's wheels hold him up
       const mh = m.charge ? chargedMove(m) : m;
-      if (m.dive && !P.diveGo) { P.z = P.diveZ; P.vz = 0; if (k >= m.h[0] || (m.diveAt !== undefined && P.t >= m.diveAt)) { P.diveGo = true; P.vz = -560; P.vx = P.facing * 230; } }
+      if (m.dive && !P.diveGo) { P.z = P.diveZ; P.vz = 0; if (k >= m.h[0] || (m.diveAt !== undefined && P.t >= m.diveAt)) { P.diveGo = true; P.vz = -560; P.vx = m.reach ? 0 : P.facing * 230; } }
       if (m.winK) { for (let i = 0; i < m.winK.length; i++) { const w = m.winK[i]; if (k >= w[0] && k <= w[1]) { const mw = Object.assign({}, mh, { dmg: Math.round(mh.dmg * w[2]), kb: mh.kb + w[3] }, w[4] || {}); if (weaponNow().kit && i < m.winK.length - 1 && !(w[4] && w[4].kb)) mw.kb = Math.min(mw.kb, 45); if (P.winI !== i) { P.winI = i; P.hits = new Map(); if (mw.slam) slamFx(mw); } doHits(mw); } } }
       else if (k >= m.h[0] && k <= m.h[1] && (!m.dive || P.diveGo)) { if (mh.slam && !P.slamed) { P.slamed = true; slamFx(mh); } doHits(mh); }
       if (m.stepV && k >= m.h[0] && k <= m.h[1]) P.x += P.facing * m.stepV * dt;                 // a small step into the light thrust, spread over its extension
+      if (m.reach) {   // the body travels with the swing (the sheets keep him on a fixed pivot); a wall or a foe in the way ends it
+        const trv = reachAt(m, P.t).travel, d = Math.max(0, trv - (P.reachPrev || 0)); P.reachPrev = Math.max(P.reachPrev || 0, trv);
+        if (d) { const x0 = P.x; P.x += P.facing * m.reach.sc * d * (P.shrink < 1 ? P.shrink : 1); if (P.z <= 3) stopAtFoe(x0); }
+      }
       if (P.z <= 3 && !m.fly && (P.vx || m.stepV)) stopAtFoe(px0);   // a lunge or step ends in front of the foe it is aimed at, never through it (the longer, art-timed swings arrive later than they used to)
       if (m.launcher && k >= m.h[0] && P.z <= 0) P.vz = Math.max(P.vz, m.launchVz || 330);       // the Rising Moon lifts him (the art lifts him a little too, so less here)
       const air = (P.z > 3 || P.vz > 0) && !(P.hopFlag && P.z < 40);
@@ -1217,7 +1228,8 @@ function drawPlayer(sx, sy) {
   if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
   const [clip, fi] = playerClip(); drawShadow(sx, sy, 20 * P.shrink, Math.max(0, P.z));
   const blink = P.inv > 0 && P.state !== 'dead' && Math.floor(clock * 20) % 2 === 0;
-  const ok = Sprites.draw(g, 'corwin', clip, fi, sx, sy - P.z, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1, air: P.z / 12 });
+  const mv = P.state === 'atk' && P.move && P.move.reach ? P.move : null, ox = mv ? P.facing * mv.reach.sc * reachAt(mv, P.t).drawX * P.shrink : 0;   // the sprite alone is nudged (drawX); the body and its hit box are not
+  const ok = Sprites.draw(g, 'corwin', clip, fi, sx + ox, sy - P.z, { flip: P.facing < 0, scale: P.shrink, flash: P.flash > 0 ? .8 : 0, alpha: blink ? .55 : 1, air: P.z / 12 });
   if (!ok) Sprites.greybox(g, sx, sy - P.z, 12 * P.shrink, 62 * P.shrink, 'Corwin', clip, '#E8D8A8');
   // the supplied sword streak (js/fx.js) rides on the two ground sword clips, in the sprite's own pixel space; it keys off the move's elapsed time, which stands still in hit stop
   if (ok && P.state === 'atk' && typeof swordFX === 'function' && /^(attack_(light[23]?|heavy)|flourish)$/.test(clip)) {

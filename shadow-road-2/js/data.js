@@ -190,6 +190,15 @@ function bindTimings() {
     m.chainAt = (window.KIT && KIT.chain && KIT.chain[c.src]) ? KIT.chain[c.src] / 1000 / (m.rate || 1) : 0;   // the art's own branch point: a queued press leaves the recovery frames out from here
     if (m.chainEarly) m.chainAt = t1 / 1000 / (m.rate || 1) + .04;   // a queued press leaves the Lunge's recovery out: the next blow starts just after the thrust has landed
     if (m.twin) m.winK = m.twin.map(([f, frac, kb, over]) => { const [a, b] = Sprites.spanMs('corwin', m.clip, f, f); return [a / tot, b / tot, frac, kb, over]; }); else m.winK = null;   // separate live windows, each its own hit
+    if (c.reach) {   // the weapon pack's advancing attacks: the body travels with the swing, the hit lands at the weapon tip, and the damage carries the weapon's multiplier
+      const R = c.reach, sc = R.sc, xr = (st) => Math.round((st[1] + st[3]) * sc);
+      if (m.dmg0 === undefined) m.dmg0 = m.dmg; m.dmg = Math.round(m.dmg0 * R.mult); m.lunge = 0;
+      const by = {}; for (const st of R.strikes) by[st[0] - 1] = st;
+      if (m.twin) m.winK = m.winK.map((w, i) => { const f = m.twin[i][0], st = by[f] || by[f - 1] || by[f + 1] || R.strikes[R.strikes.length - 1]; return [w[0], w[1], w[2], w[3], Object.assign({ x1: xr(st) }, w[4] || {})]; });
+      else if (R.strikes.length) m.x1 = xr(R.strikes[R.strikes.length - 1]);
+      if (R.strikes.length) m.x1 = Math.max(...R.strikes.map(xr));
+      m.reach = R;
+    }
     if (m.step) m.stepV = m.step / ((t1 - t0) / 1000 / (m.rate || 1));     // the small forward step across the extension, as a speed
     if (m.hold === 'auto') m.holdF = c.loopFrames || (c.holdFrame !== undefined ? [c.holdFrame, c.holdFrame] : null); else if (m.hold) m.holdF = m.hold;
     if (m.holdF) { const [a, b] = Sprites.spanMs('corwin', m.clip, m.holdF[0], m.holdF[1]); m.holdSpan = [a / 1000, b / 1000]; }

@@ -150,9 +150,11 @@ const Sprites = (() => {
       const c = WK.clips[n], img = await loadImg('art/grid/corwin/' + c.file); if (!img) return;
       clips[n] = Array.from({ length: c.count }, (_, i) => ({ img, x: (i % WK.cols) * WK.cell[0], y: Math.floor(i / WK.cols) * WK.cell[1], w: WK.cell[0], h: WK.cell[1], pivot: WK.pivot, k: WEAPON_KS[n.slice(0, 2)] || WEAPON_K, ms: c.ms[i], lift: c.lifts ? Math.max(0, c.lifts[i]) : c.airShift || 0 }));
       const slot = n.slice(n.indexOf('_') + 1);
+      const kk = WEAPON_KS[n.slice(0, 2)] || WEAPON_K;
       if (slot === 'idle' || slot === 'walk' || slot === 'run') a.clips[n] = { src: n, loop: 1, fps: 1000 / c.ms[0], timed: 1 };
       else if (c.active.length) a.clips[n] = { src: n, timed: 1, active: [Math.min(...c.active), Math.max(...c.active)], holdFrame: c.holdFrame, loopFrames: c.loopFrames };
       else a.clips[n] = { src: n, timed: 1 };
+      if (c.reach) a.clips[n].reach = Object.assign({ sc: .375 * kk }, c.reach);   // world units per original art px (the sheets are shrunk .75, drawn at .5 * k)
     }));
     if (K) { const img = await loadImg(a.pack.image); if (!img) return; for (const n in K.extra.clips) clips[n] = K.extra.clips[n].map(r => Object.assign({ img, k: a.pack.k }, r)); }
     loaded[id] = { img: null, meta: { clips } };
