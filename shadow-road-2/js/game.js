@@ -390,7 +390,7 @@ function updatePlayer(dt) {
   if (P.z <= 0 && P.vz <= 0) P.hopFlag = false;
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
   if (P.seqT > 0) { P.seqT -= dt; if (P.seqT <= 0) P.seq = ''; }
-  const sp = SPX * W_SPEED * P.shrink, grounded = P.z <= 0 && P.vz <= 0;
+  const MV = weaponNow().move || 1, sp = SPX * W_SPEED * P.shrink * MV, grounded = P.z <= 0 && P.vz <= 0;
   if (P.parryCd > 0) P.parryCd -= dt;
   if (held.heavy) P.holdH += dt; else P.holdH = 0;                                    // how long Heavy has been held (held in the air it becomes the dive)
   if (held.light) P.holdL += dt; else { P.holdL = 0; P.holdUsed = false; }   // how long Attack has been held, from the press (a held Attack becomes Rising Moon)
@@ -399,15 +399,15 @@ function updatePlayer(dt) {
       const mv = input.mx || input.my;
       if (mv) {
         P.running = grounded ? input.run : P.running;
-        const v = P.running ? RUN * P.shrink : sp;
+        const v = P.running ? RUN * P.shrink * MV : sp;
         if (input.mx) { P.facing = sgn(input.mx); P.x += input.mx * v * dt * (grounded ? 1 : .8); }
-        P.y += input.my * SPY * W_SPEED * dt * P.shrink * (P.running ? 1.2 : 1);
+        P.y += input.my * SPY * W_SPEED * MV * dt * P.shrink * (P.running ? 1.2 : 1);
       } else if (grounded) P.running = false;
       if (pressed.swap) swapWeapon();
       if (grounded && !P.holdUsed && held.light && P.holdL >= weaponNow().holdX) { P.holdUsed = true; begin(weaponNow().tree.X); break; }
       { const ah = weaponNow().airHold || {}; if (!grounded && ah.light && !P.holdUsed && held.light && P.holdL >= ah.t) { P.holdUsed = true; begin(weaponNow().tree[ah.light]); break; } }
       if (grounded && want('dodge')) { startDodge(); break; }
-      if (grounded && want('jump')) { P.vz = JUMP; P.jvx = (input.mx || 0) * (P.running ? RUN : sp) ; P.airN = 0; }
+      if (grounded && want('jump')) { P.vz = JUMP; P.jvx = (input.mx || 0) * (P.running ? RUN * MV : sp) ; P.airN = 0; }
       if (want('light')) begin(pickMove('light'));
       else if (want('heavy')) begin(pickMove('heavy'));
       if (!grounded && P.jvx) P.x += P.jvx * dt * .85;
