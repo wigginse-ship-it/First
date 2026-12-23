@@ -203,7 +203,7 @@ function begin(m) {
   if (!m) return;
   const air = airborne();
   if (!air && m.hop && !m.launcher) P.hopFlag = true; else if (air) P.hopFlag = false;
-  P.holdT = 0; P.state = 'atk'; P.move = m; P.t = m.skipMs && m.timedBy ? m.skipMs / 1000 / (m.rate || 1) : 0;   // skipMs: the first, slowest poses of the art are left out (the second Heavy comes straight off the first)
+  P.holdT = 0; P.slamed = false; P.state = 'atk'; P.move = m; P.t = m.skipMs && m.timedBy ? m.skipMs / 1000 / (m.rate || 1) : 0;   // skipMs: the first, slowest poses of the art are left out (the second Heavy comes straight off the first)
    P.q = null; P.hits = new Map(); P.winI = -1; P.seq = air ? '' : m.key; P.seqT = 0;
   if (Math.abs(input.mx) > .3) P.facing = sgn(input.mx);
   P.vx = (m.lunge || 0) * P.facing * (P.shrink < 1 ? P.shrink : 1);
@@ -295,8 +295,54 @@ const WEAPON_ICON = {
     // the pommel: a small round brass knob
     const pg = g.createRadialGradient(-13.5, -.6, .1, -13.2, 0, 1.9); pg.addColorStop(0, '#FFF1B8'); pg.addColorStop(.5, '#B38E43'); pg.addColorStop(1, '#4E3A12'); g.fillStyle = pg; g.beginPath(); g.arc(-13.2, 0, 1.8, 0, TAU); g.fill();
   },
+  gsword(g) {   // the Great Sword (pointing right, painted once at high resolution): a long, wide, flat dark-steel blade with a pale honed edge and a central groove, a plain brass cross-guard, a long leather grip and a round brass pommel
+    const lg = (x0, y0, x1, y1, st) => { const r = g.createLinearGradient(x0, y0, x1, y1); st.forEach(([t, c]) => r.addColorStop(t, c)); return r; };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(-2, -4.1); g.lineTo(37, -4); g.lineTo(44.5, 0); g.lineTo(37, 4); g.lineTo(-2, 4.1); g.closePath(); g.fillStyle = '#3C4048'; g.fill();      // the blade, dark steel
+    g.beginPath(); g.moveTo(-2, -4); g.lineTo(37, -3.9); g.lineTo(44, 0); g.lineTo(-2, 0); g.closePath(); g.fillStyle = lg(0, -4, 0, 0, [[0, '#9AA1AC'], [.35, '#626872'], [1, '#444952']]); g.fill();   // the lit upper face
+    g.beginPath(); g.moveTo(-2, 0); g.lineTo(44, 0); g.lineTo(37, 3.9); g.lineTo(-2, 4); g.closePath(); g.fillStyle = lg(0, 0, 0, 4, [[0, '#2F333A'], [1, '#22252B']]); g.fill();   // the shaded lower face
+    g.strokeStyle = 'rgba(232,236,244,.9)'; g.lineWidth = .35; g.beginPath(); g.moveTo(-1.5, -3.75); g.lineTo(37, -3.65); g.lineTo(43, -.3); g.stroke();                              // the honed upper edge
+    g.strokeStyle = 'rgba(150,156,168,.7)'; g.lineWidth = .3; g.beginPath(); g.moveTo(-1.5, 3.8); g.lineTo(37, 3.7); g.lineTo(43, .3); g.stroke();
+    g.strokeStyle = 'rgba(20,22,28,.75)'; g.lineWidth = .9; g.beginPath(); g.moveTo(1, 0); g.lineTo(34, 0); g.stroke(); g.strokeStyle = 'rgba(190,196,208,.45)'; g.lineWidth = .3; g.beginPath(); g.moveTo(1, -.6); g.lineTo(34, -.6); g.stroke();   // the fuller
+    g.fillStyle = 'rgba(0,0,0,.35)'; for (const [x, w] of [[12, 3], [22, 2], [30, 1.6]]) g.fillRect(x, 3.1, w, .35);                                                              // nicks along the edge
+    g.fillStyle = lg(0, -9, 0, 9, [[0, '#E3C77C'], [.5, '#A98840'], [1, '#6A4F1E']]); g.strokeStyle = '#3A290C'; g.lineWidth = .8;                                                   // the cross-guard, aged brass
+    g.beginPath(); g.moveTo(-4.4, -9.4); g.lineTo(-2.2, -9.2); g.lineTo(-1.6, -1.8); g.lineTo(-1.6, 1.8); g.lineTo(-2.2, 9.2); g.lineTo(-4.4, 9.4); g.lineTo(-4.9, 5); g.lineTo(-4.9, -5); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(255,240,190,.75)'; g.lineWidth = .3; g.beginPath(); g.moveTo(-2.6, -8.6); g.lineTo(-2.1, -2); g.stroke();
+    g.fillStyle = lg(0, -2, 0, 2, [[0, '#5A4033'], [.5, '#33231C'], [1, '#1A110E']]); g.beginPath(); g.moveTo(-5, -1.6); g.lineTo(-16.5, -1.45); g.lineTo(-16.5, 1.45); g.lineTo(-5, 1.6); g.closePath(); g.fill();   // the long leather grip
+    g.strokeStyle = 'rgba(210,180,110,.7)'; g.lineWidth = .25; for (let x = -5.6; x > -16.2; x -= 1) { g.beginPath(); g.moveTo(x, -1.6); g.lineTo(x - .6, 1.6); g.stroke(); }
+    const pg = g.createRadialGradient(-18.4, -.7, .1, -18, 0, 2.6); pg.addColorStop(0, '#FFF1B8'); pg.addColorStop(.5, '#B38E43'); pg.addColorStop(1, '#4E3A12'); g.fillStyle = pg; g.beginPath(); g.arc(-18, 0, 2.4, 0, TAU); g.fill();   // the round pommel
+  },
+  hammer(g) {   // the Hammer: a long iron-banded ash haft and a heavy squared iron head with a flat striking face and a blunt peen
+    const lg = (x0, y0, x1, y1, st) => { const r = g.createLinearGradient(x0, y0, x1, y1); st.forEach(([t, c]) => r.addColorStop(t, c)); return r; };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.fillStyle = lg(0, -1.9, 0, 1.9, [[0, '#B28A5A'], [.45, '#7A5B3A'], [1, '#3F2D1B']]); g.beginPath(); g.moveTo(-15, -1.8); g.lineTo(30, -1.6); g.lineTo(30, 1.6); g.lineTo(-15, 1.8); g.closePath(); g.fill();   // the haft
+    g.strokeStyle = 'rgba(60,40,22,.55)'; g.lineWidth = .25; for (const y of [-.7, .5]) { g.beginPath(); g.moveTo(-14, y); g.lineTo(29, y * .9); g.stroke(); }                                                      // the grain
+    g.fillStyle = lg(0, -2, 0, 2, [[0, '#5B4033'], [1, '#1A110E']]); g.fillRect(-15, -2, 11, 4); g.strokeStyle = 'rgba(210,180,110,.6)'; g.lineWidth = .25; for (let x = -14.4; x < -4.5; x += 1.1) { g.beginPath(); g.moveTo(x, -2); g.lineTo(x + .6, 2); g.stroke(); }   // the leather grip
+    g.fillStyle = '#2A2118'; g.beginPath(); g.arc(-15.5, 0, 1.6, 0, TAU); g.fill(); g.strokeStyle = '#A9AEB8'; g.lineWidth = .5; g.beginPath(); g.arc(-15.5, 0, 1.6, 0, TAU); g.stroke();                             // the lanyard ring
+    for (const x of [18, 24]) { g.fillStyle = lg(0, -2.6, 0, 2.6, [[0, '#8E949E'], [.5, '#4A4F58'], [1, '#2B2E34']]); g.fillRect(x, -2.5, 2.4, 5); }                                                              // the iron bands
+    const hx = 26.5; g.fillStyle = '#25282E'; g.beginPath(); g.moveTo(hx, -9); g.lineTo(hx + 15, -9.4); g.lineTo(hx + 15, 9.4); g.lineTo(hx, 9); g.closePath(); g.fill();                                              // the head, dark iron
+    g.fillStyle = lg(0, -9, 0, 9, [[0, '#8A9099'], [.3, '#565B64'], [1, '#2C2F36']]); g.beginPath(); g.moveTo(hx + .3, -8.5); g.lineTo(hx + 14.4, -8.9); g.lineTo(hx + 14.4, 8.9); g.lineTo(hx + .3, 8.5); g.closePath(); g.fill();
+    g.fillStyle = lg(hx + 11, 0, hx + 15.5, 0, [[0, '#6C727C'], [1, '#C7CCD4']]); g.fillRect(hx + 11, -9.2, 4.4, 18.4);                                                                                    // the flat striking face, scuffed pale
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(hx + 12.2, -3, .9, 2); g.fillRect(hx + 13.4, 2, .8, 2.4);
+    g.strokeStyle = 'rgba(235,238,246,.8)'; g.lineWidth = .35; g.beginPath(); g.moveTo(hx + .6, -8.4); g.lineTo(hx + 14.4, -8.8); g.stroke();
+    g.fillStyle = '#B9BEC7'; for (const [x, y] of [[hx + 2, -6.8], [hx + 2, 6.8], [hx + 8, -7], [hx + 8, 7]]) { g.beginPath(); g.arc(x, y, .75, 0, TAU); g.fill(); }                                                  // the rivets
+    g.fillStyle = lg(0, -3, 0, 3, [[0, '#6C727C'], [1, '#2C2F36']]); g.beginPath(); g.moveTo(hx, -3.6); g.lineTo(hx - 5.2, -2); g.lineTo(hx - 5.2, 2); g.lineTo(hx, 3.6); g.closePath(); g.fill();                  // the blunt peen behind
+  },
+  bstaff(g) {   // the Bowstaff: a long, slim, straight hardwood pole with a slight recurve at the tips, iron caps, a leather-wrapped centre and a pale tassel on one end
+    const lg = (x0, y0, x1, y1, st) => { const r = g.createLinearGradient(x0, y0, x1, y1); st.forEach(([t, c]) => r.addColorStop(t, c)); return r; };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = '#2C1D10'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(-18, -1.1); g.lineTo(-14, 0); g.lineTo(30, 0); g.lineTo(38, -1.2); g.stroke();                                                         // the outline of the shaft
+    g.strokeStyle = lg(0, -1.3, 0, 1.3, [[0, '#B88A5C'], [.5, '#8A6240'], [1, '#4A3220']]); g.lineWidth = 2.1; g.beginPath(); g.moveTo(-18, -1.1); g.lineTo(-14, 0); g.lineTo(30, 0); g.lineTo(38, -1.2); g.stroke();
+    g.strokeStyle = 'rgba(255,230,190,.55)'; g.lineWidth = .3; g.beginPath(); g.moveTo(-14, -.55); g.lineTo(30, -.55); g.stroke();
+    g.strokeStyle = 'rgba(50,32,18,.5)'; g.lineWidth = .22; for (const [a, b] of [[-8, 4], [10, 20]]) { g.beginPath(); g.moveTo(a, .35); g.lineTo(b, .35); g.stroke(); }                                          // the grain
+    g.fillStyle = lg(0, -1.7, 0, 1.7, [[0, '#5B4033'], [.5, '#33231C'], [1, '#1A110E']]); g.fillRect(5, -1.7, 8.5, 3.4); g.strokeStyle = 'rgba(210,180,110,.7)'; g.lineWidth = .24; for (let x = 5.4; x < 13.4; x += .9) { g.beginPath(); g.moveTo(x, -1.7); g.lineTo(x + .5, 1.7); g.stroke(); }   // the wrapped grip
+    for (const x of [-12.4, 33]) { g.fillStyle = '#2A2D33'; g.fillRect(x, -1.5, 1.2, 3); }                                                                                                                      // the nocks' iron rings
+    g.fillStyle = lg(0, -1.5, 0, 1.5, [[0, '#8E949E'], [1, '#33363D']]); g.beginPath(); g.moveTo(-18.4, -1.3); g.lineTo(-20.4, -.4); g.lineTo(-20.4, .4); g.lineTo(-18.4, 1.3); g.closePath(); g.fill();         // the blunt iron cap (end A)
+    g.fillStyle = lg(0, -1.5, 0, 1.5, [[0, '#8E949E'], [1, '#33363D']]); g.beginPath(); g.moveTo(38, -2.6); g.lineTo(40.2, -2); g.lineTo(40.2, -1); g.lineTo(38, -.4); g.closePath(); g.fill();                // the ferrule (end B)
+    g.strokeStyle = '#CFC7B5'; g.lineWidth = .7; g.beginPath(); g.moveTo(39.2, -1.4); g.quadraticCurveTo(42, 1, 41, 4.6); g.stroke(); g.lineWidth = .45; g.beginPath(); g.moveTo(39.2, -1.4); g.quadraticCurveTo(43, 0, 43.4, 3.6); g.stroke();   // the pale tassel
+  },
 };
-const WSPR = 7, WSPR_W = 64, WSPR_H = 24, weaponCache = {};
+const WSPR = 7, WSPR_W = 70, WSPR_H = 24, weaponCache = {};
 function weaponSprite(id) {
   if (weaponCache[id]) return weaponCache[id];
   const cv = document.createElement('canvas'); cv.width = WSPR_W * WSPR; cv.height = WSPR_H * WSPR; const c = cv.getContext('2d'); c.scale(WSPR, WSPR); c.translate(WSPR_W / 2 - 12, WSPR_H / 2);
@@ -371,10 +417,12 @@ function updatePlayer(dt) {
           if (ah.heavy && m.key === 'JH' && held.heavy && P.holdH >= ah.t) { begin(weaponNow().tree[ah.heavy]); break; }
           if (ah.light && !P.holdUsed && /^(A|AA|AAA|DA)$/.test(m.key) && held.light && P.holdL >= ah.t) { P.holdUsed = true; begin(weaponNow().tree[ah.light]); break; }
         } }
-      if (m.holdSpan && held.light && (P.holdT = (P.holdT || 0) + dt) < 1.2 && P.t >= m.holdSpan[1]) P.t = m.holdSpan[0];   // Rising Fist: the wind-up poses are held (they alternate) while Attack stays down
-      if (m.dive && !P.diveGo) { P.z = P.diveZ; P.vz = 0; if (k >= m.h[0]) { P.diveGo = true; P.vz = -560; P.vx = P.facing * 230; } }
-      if (m.winK) { for (let i = 0; i < m.winK.length; i++) { const w = m.winK[i]; if (k >= w[0] && k <= w[1]) { if (P.winI !== i) { P.winI = i; P.hits = new Map(); } doHits(Object.assign({}, m, { dmg: Math.round(m.dmg * w[2]), kb: m.kb + w[3] })); } } }
-      else if (k >= m.h[0] && k <= m.h[1] && (!m.dive || P.diveGo)) doHits(m);
+      if (m.holdSpan && held[m.holdKey || (m.charge ? 'heavy' : 'light')] && (P.holdT = (P.holdT || 0) + dt) < (m.charge ? 1.6 : 1.2) && P.t >= m.holdSpan[1]) { P.t = m.holdSpan[0]; if (m.hover) P.vz = Math.max(P.vz, -4); }   // Rising Fist / the Great Sword's charge / the Helicopter: the held poses repeat while the key stays down
+      if (m.hover && P.z > 3 && P.vz < -30) P.vz = -30;   // the staff's wheels hold him up
+      const mh = m.charge ? chargedMove(m) : m;
+      if (m.dive && !P.diveGo) { P.z = P.diveZ; P.vz = 0; if (k >= m.h[0] || (m.diveAt !== undefined && P.t >= m.diveAt)) { P.diveGo = true; P.vz = -560; P.vx = P.facing * 230; } }
+      if (m.winK) { for (let i = 0; i < m.winK.length; i++) { const w = m.winK[i]; if (k >= w[0] && k <= w[1]) { const mw = Object.assign({}, mh, { dmg: Math.round(mh.dmg * w[2]), kb: mh.kb + w[3] }, w[4] || {}); if (weaponNow().kit && i < m.winK.length - 1 && !(w[4] && w[4].kb)) mw.kb = Math.min(mw.kb, 45); if (P.winI !== i) { P.winI = i; P.hits = new Map(); if (mw.slam) slamFx(mw); } doHits(mw); } } }
+      else if (k >= m.h[0] && k <= m.h[1] && (!m.dive || P.diveGo)) { if (mh.slam && !P.slamed) { P.slamed = true; slamFx(mh); } doHits(mh); }
       if (m.stepV && k >= m.h[0] && k <= m.h[1]) P.x += P.facing * m.stepV * dt;                 // a small step into the light thrust, spread over its extension
       if (P.z <= 3 && !m.fly && (P.vx || m.stepV)) stopAtFoe(px0);   // a lunge or step ends in front of the foe it is aimed at, never through it (the longer, art-timed swings arrive later than they used to)
       if (m.launcher && k >= m.h[0] && P.z <= 0) P.vz = Math.max(P.vz, m.launchVz || 330);       // the Rising Moon lifts him (the art lifts him a little too, so less here)
@@ -403,7 +451,7 @@ function updatePlayer(dt) {
       break;
     case 'hurt':
       P.t -= dt; P.x += P.vx * dt; P.vx *= Math.pow(.01, dt);
-      if (P.t <= 0 && P.z <= 0) { if (P.knocked) { P.state = 'down'; P.t = P.w === 'fists' ? FD_T : .7; P.knocked = false; } else P.state = 'free'; }
+      if (P.t <= 0 && P.z <= 0) { if (P.knocked) { P.state = 'down'; P.t = (P.w === 'fists' || weaponNow().kit) ? FD_T : .7; P.knocked = false; } else P.state = 'free'; }
       break;
     case 'down':
       P.t -= dt; if (P.t <= 0) { P.state = 'free'; P.inv = Math.max(P.inv, 1); }
@@ -424,6 +472,21 @@ function updatePlayer(dt) {
 }
 
 // ---------- hits ----------
+// the Great Sword's charge: the longer Heavy was held in the loop poses, the harder the release (full at one second); a long charge also launches
+function chargedMove(m) {
+  const u = clamp((P.holdT || 0) / 1.0, 0, 1), cm = 1 + (m.chargeMax - 1) * u;
+  return Object.assign({}, m, { dmg: Math.round(m.dmg * cm), kb: m.kb * (1 + u * .5), power: u > .5 ? 2 : m.power, launch: u > .85 ? 300 : m.launch, slam: u > .85 ? 80 : m.slam });
+}
+// a heavy blow into the street: the ground bursts round the landing, and foes standing near it (that the blow itself does not reach) are knocked up
+function slamFx(m) {
+  const r = m.slam, x = P.x + P.facing * m.x1 * .5;
+  shake = Math.max(shake, 5 + r / 40); hitstop = Math.max(hitstop, .05); sfx('break');
+  dustAt(x, P.y, 8, 1.5); impact('ring', x, P.y, 3, { life: .35, size: r * .9, flat: 1, col: '255,236,200' });
+  for (const e of enemies) {
+    if (e.dead || e.hidden || e.boss || e.state === 'enter' || e.z > 24 || inReach(m, e)) continue;
+    if (Math.abs(e.x - x) < r && Math.abs(e.y - P.y) < r * .45) hurtEnemy(e, Math.max(2, Math.round(m.dmg * .22)), sgn(e.x - x) || P.facing, { kb: 120, launch: 230, power: 1 }, false);
+  }
+}
 // the Falling Star lands: the street bursts round him and everything near the spot that the dive did not already strike is hit
 function diveLand(m) {
   if (m.diveHold !== undefined && m.timedBy) P.t = Sprites.spanMs('corwin', m.clip, m.diveHold + 1, m.diveHold + 1)[0] / 1000 / (m.rate || 1);   // the landing pose (the art's pose after the held one) shows on the very frame he lands
@@ -517,6 +580,12 @@ function killEnemy(e, dir, m) {
   e.vx = dir * Math.max(260, ((m && m.kb) || 0) * 1.2) * (e.boss ? .3 : 1); e.vz = Math.max(e.vz, e.boss ? 200 : 300); e.spin = dir * 12 * (e.boss ? .15 : 1);   // a finishing blow throws it: up, over, off the walls
   e.vy = sideKick(e, m) * 1.2;
   if (wasLying) { e.vz = 0; e.vx = dir * 90; e.spin = 0; e.landAt = -1; }   // already lying: it stays lying, no second pop
+  if (m && m.kill && !e.boss && Sprites.count(e.type, 'idle') > 0) {   // the weapon decides how it is left: cut in two, flattened into the street, or folded up
+    e.corpse = m.kill; e.cdir = dir; e.vz = 0; e.spin = 0; e.landAt = -1; e.rotA = 0; e.vy *= .3; e.vx = m.kill === 'smush' ? 0 : dir * (m.kill === 'halve' ? 30 : 60); e.bounce = false; e.wallOK = false;
+    if (m.kill === 'halve') { burst(e.x, e.y, e.z + hhOf(e) * .5, ['#FFFFFF', '#FFE9A8', '#BFE6FF'], 14, 'glint', dir, 1.3); sfx('crit', e.type, 2); }
+    else if (m.kill === 'smush') { dustAt(e.x, e.y, 14, 1.8); impact('ring', e.x, e.y, 3, { life: .4, size: 46 + e.hw, flat: 1, col: '255,236,200' }); shake = Math.max(shake, 8); sfx('break'); }
+    else { sfx('crit', e.type, 1); burst(e.x, e.y, e.z + hhOf(e) * .5, ['#FFFFFF', '#E8D8A8'], 8, 'glint', dir, 1); }
+  }
   e.wallOK = !e.boss && !wasLying; e.walls = 0; e.bounce = !e.boss && !wasLying; e.bounces = 0; hitstop = Math.max(hitstop, .13); zoomP = Math.max(zoomP, .05);
   { foeBurst(e, e.x, e.y, e.z + hhOf(e) * .5, e.boss ? 26 : 11, dir, 2); impact('ring', e.x, e.y, e.z + hhOf(e) * .5, { life: .3, size: 30 + e.hw, col: '255,224,160' }); }
   if (!enemies.some((o) => !o.dead && o !== e) && !spawnQ.length || e.boss) slowmo = e.boss ? 1.4 : .45;
@@ -1082,8 +1151,27 @@ function fistsReaction() {
   }
   return null;
 }
+// the weapons from the pack (Great Sword, Hammer, Bowstaff) bring their own idle, walk, run, jump, dodge, hurt, knockdown, get up, KO and victory: the weapon is painted into every frame
+function kitClip(pre) {
+  const c = (n) => pre + '_' + n, ms = (n, t) => [c(n), Sprites.frameAtMs('corwin', c(n), t)];
+  if (!Sprites.count('corwin', c('idle'))) return null;
+  switch (P.state) {
+    case 'hurt': return P.knocked ? [c('down'), pf(1 - P.t / P.hurtT0, 4)] : [c('hurt'), pf(1 - P.t / P.hurtT0, 4)];
+    case 'down': { const el = (FD_T - P.t) * 1000, up = FD_T * 1000 - 640; return el < 70 ? [c('down'), 4] : el < up ? [c('down'), 5] : ms('getup', el - up); }
+    case 'dead': return ms('ko', (1.6 - P.t) * 1000);
+    case 'dodge': return ms('dodge', (.28 - P.t) * 1000);
+    case 'victory': return ms('victory', P.t * 1000);
+    case 'free':
+      if (P.z > 0 || P.vz > 0) return [c('jump'), clamp(1 + Math.floor(clamp((JUMP - P.vz) / (2 * JUMP), 0, 1) * 6), 1, 6)];
+      if (P.landT > 0) return [c('jump'), 7];
+      if (input.mx || input.my) return P.running ? [c('run'), Sprites.frameAt('corwin', c('run'), P.animT)] : [c('walk'), Sprites.frameAt('corwin', c('walk'), P.animT)];
+      return [c('idle'), Sprites.frameAt('corwin', c('idle'), P.animT)];
+  }
+  return null;
+}
 function playerClip() {
   if (P.w === 'fists') { const r = fistsReaction(); if (r) return r; }
+  else { const kk = weaponNow().kit; if (kk) { const r = kitClip(kk); if (r) return r; } }
   const m = P.move;
   flurryT = -1;
   switch (P.state) {
@@ -1153,6 +1241,33 @@ function bossOverlays(e) {
   }
   if (e.auraT > 0) { const k = e.auraT / 1.4; BossFX.loop(g, e.auraPh === 3 ? 'violet aura' : 'amber aura', 1.4 - e.auraT, 0, -hhOf(e) * .45, 0, { anchor: 'mid', scale: 1.5, add: 1, alpha: Math.min(1, k * 2) * .9 }); }
 }
+// the three ways a heavy weapon leaves a body (all drawn from the foe's own idle drawing, so every kind of foe has one):
+// halve = cut across the middle (the upper half is thrown off, the legs fall the other way), smush = flattened into the street with the cracks spreading, bend = folded over at the waist
+function drawCorpse(e, sx, sy) {
+  const T = Math.max(0, e.t), dir = e.cdir || 1, hh = hhOf(e), cut = -hh * .52, ease = (u) => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
+  const o = { flip: e.facing < 0, scale: e.shrink }, part = (top, fn) => { g.save(); g.beginPath(); if (top) g.rect(-200, -400, 400, 400 + cut); else g.rect(-200, cut, 400, 400); g.clip(); fn(); g.restore(); };
+  const draw = (extra) => Sprites.draw(g, e.type, 'idle', 0, 0, 0, Object.assign({}, o, extra));
+  g.save(); g.translate(sx + (T < .12 ? rand(-2, 2) : 0), sy - e.z);
+  if (e.corpse === 'smush') {
+    const u = ease(T / .16), sq = 1 - .91 * u, wx = 1 + .75 * u;
+    // the cracks, spreading out over the street
+    g.save(); g.scale(1, .32); g.strokeStyle = 'rgba(30,22,16,.55)'; g.lineWidth = 1.4; const R = (hwOf(e) + 14) * (.6 + .9 * u), seed = Math.abs(Math.floor(e.x * 7 + e.y * 3));
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + (seed % 7) * .3, r1 = R * (.55 + ((seed >> i) & 3) * .12); g.beginPath(); g.moveTo(Math.cos(a) * hwOf(e) * .6, Math.sin(a) * hwOf(e) * .6); g.lineTo(Math.cos(a + .12) * r1 * .6, Math.sin(a + .12) * r1 * .6); g.lineTo(Math.cos(a - .08) * r1, Math.sin(a - .08) * r1); g.stroke(); }
+    g.fillStyle = 'rgba(25,18,12,.28)'; g.beginPath(); g.ellipse(0, 0, R * .8, R * .8, 0, 0, TAU); g.fill(); g.restore();
+    g.scale(wx, 1); draw({ squash: sq });
+  } else if (e.corpse === 'halve') {
+    const u = ease(T / .55), arc = 70 * Math.sin(Math.PI * clamp(T / .55, 0, 1));
+    g.save(); g.rotate(-dir * 1.45 * ease(T / .6)); part(false, () => draw()); g.restore();   // the legs topple the other way and lie flat
+    g.save(); g.translate(dir * 80 * u, cut + (-6 - cut) * u - arc); g.rotate(dir * 1.5 * ease(T / .5)); g.translate(0, -cut); part(true, () => draw()); g.restore();   // the upper half is thrown off and tumbles to the ground
+    if (T < .22) { g.strokeStyle = `rgba(255,244,214,${1 - T / .22})`; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-hwOf(e) - 10, cut + 5); g.lineTo(hwOf(e) + 10, cut - 5); g.stroke(); }
+  } else {   // bend
+    const u = ease(T / .35);
+    g.save(); g.scale(1, 1 - .18 * u); part(false, () => draw()); g.restore();
+    g.save(); g.translate(0, cut * (1 - .18 * u)); g.rotate(dir * 2.6 * u); g.translate(0, -cut); part(true, () => draw()); g.restore();
+  }
+  g.restore();
+  return true;
+}
 function drawEnemy(e, sx, sy) {
   if (e.hidden && (e.state === 'hunt' || e.enterKind === 'intro')) {   // only the crown of his tree shows, ploughing through the water
     const hh = hhOf(e), intro = e.enterKind === 'intro', trem = intro && e.introGo ? clamp(e.tremT / .95, 0, 1) : 0, k = e.state === 'hunt' ? e.huntT : e.enterT, wob = intro ? Math.sin(k * 1.4) * .006 + Math.sin(k * 55) * .028 * trem : Math.sin(k * 9) * .035, fi = Math.floor(k * 18) % Math.max(1, Sprites.count(e.type, 'idle'));
@@ -1172,6 +1287,7 @@ function drawEnemy(e, sx, sy) {
   }
   if (e.hidden) { if (debug) Sprites.greybox(g, sx, sy, e.hw, 8, e.def.name, 'submerged', '#557'); return; }
   const clip = enemyClip(e), has = Sprites.count(e.type, clip) > 0; drawShadow(sx, sy, hwOf(e) + 4, Math.max(0, e.z));
+  if (e.corpse && e.dead && !e.boss && drawCorpse(e, sx, sy)) return;
   const k = e.state === 'wind' ? e.t / e.windT : 0;
   g.save(); g.translate(sx + (e.jit > 0 ? rand(-3, 3) : 0), sy - e.z);   // jitters while the hit stop holds; thrown bodies tumble about their middle, squashed by a blow
   { const cy = -hhOf(e) * .5; g.translate(0, cy); g.rotate(e.rotA || 0); g.translate(0, -cy); g.scale(e.sqx || 1, e.sqy || 1); }

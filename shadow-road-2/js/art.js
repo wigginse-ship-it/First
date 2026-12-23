@@ -16,6 +16,7 @@
 // Playing 0, 7, 1... gives one smooth swing; the legs' step sizes stay the same.
 const WALK_ORDER = [0, 7, 1, 2, 3, 4, 5, 6];
 // Whirlwind Kick (UL4): cells 5-12 were drawn out of turn (turning away, then back and forth); this is the order that turns the body through one smooth spin
+const WEAPON_K = .8;   // the weapon pack's figure, to the standing height of the other sets (tune here)
 const FIST_ORDER = { UL4: [0, 1, 2, 3, 5, 8, 4, 6, 9, 7, 10, 11, 12, 13, 14, 15] };
 const ART = {
   // Corwin, from two supplied kits (art/sheets/nightfall and art/sheets/corwin-kit; tools/import_grid.py and import_corwin_kit.py
@@ -138,8 +139,19 @@ const Sprites = (() => {
     if (F) await Promise.all(Object.keys(F.clips).map(async (id) => {
       const c = F.clips[id], img = await loadImg('art/grid/corwin/' + c.file), n = 'f_' + id.toLowerCase(); if (!img) return;
       const ord = FIST_ORDER[id];   // a sheet whose cells were drawn out of turn plays in the order below (cell numbers, zero-based); the frame times stay with the position
-      clips[n] = Array.from({ length: c.count }, (_, k) => { const i = ord ? ord[k] : k; return ({ img, x: (i % F.cols) * F.cell, y: Math.floor(i / F.cols) * F.cell, w: F.cell, h: F.cell, pivot: F.pivot, k: c.k || 1, ms: c.ms[k], lift: (c.lifts ? Math.max(0, c.lifts[k]) : c.airShift || 0) * (c.k || 1) }); });
+      clips[n] = Array.from({ length: c.count }, (_, k) => { const i = ord ? ord[k] : k; return ({ img, x: (i % F.cols) * F.cell, y: Math.floor(i / F.cols) * F.cell, w: F.cell, h: F.cell, pivot: F.pivot, k: c.k || 1, ms: c.ms[k], lift: c.lifts ? Math.max(0, c.lifts[k]) : c.airShift || 0 }); });
       a.clips[n] = c.active.length ? { src: n, timed: 1, active: [Math.min(...c.active), Math.max(...c.active)] } : { src: n, timed: 1, ...(c.loop ? { loop: 1, fps: 12 } : {}) };   // (a reaction clip, hurt / down / get up / jump / run, has no live poses)
+    }));
+    // the weapon pack (tools/import_weapons.py): Great Sword (gs_*), Hammer (hm_*), Bowstaff (bs_*): every move, and the idle / walk / run / jump / dodge / hurt / down / get up / KO / victory of each, its own sheet.
+    // Cells are 384 x 288 (the pack's 512 x 384 shrunk .75), pivot at his feet; the weapon and the cloak are painted in. WEAPON_K sizes the figure to the same standing height as the rest of Corwin's art.
+    const WK = (await loadJs('art/grid/corwin/weapons.js')) ? window.WEAPONS_KIT : null;
+    if (WK) await Promise.all(Object.keys(WK.clips).map(async (n) => {
+      const c = WK.clips[n], img = await loadImg('art/grid/corwin/' + c.file); if (!img) return;
+      clips[n] = Array.from({ length: c.count }, (_, i) => ({ img, x: (i % WK.cols) * WK.cell[0], y: Math.floor(i / WK.cols) * WK.cell[1], w: WK.cell[0], h: WK.cell[1], pivot: WK.pivot, k: WEAPON_K, ms: c.ms[i], lift: c.lifts ? Math.max(0, c.lifts[i]) : c.airShift || 0 }));
+      const slot = n.slice(n.indexOf('_') + 1);
+      if (slot === 'idle' || slot === 'walk' || slot === 'run') a.clips[n] = { src: n, loop: 1, fps: 1000 / c.ms[0], timed: 1 };
+      else if (c.active.length) a.clips[n] = { src: n, timed: 1, active: [Math.min(...c.active), Math.max(...c.active)], holdFrame: c.holdFrame, loopFrames: c.loopFrames };
+      else a.clips[n] = { src: n, timed: 1 };
     }));
     if (K) { const img = await loadImg(a.pack.image); if (!img) return; for (const n in K.extra.clips) clips[n] = K.extra.clips[n].map(r => Object.assign({ img, k: a.pack.k }, r)); }
     loaded[id] = { img: null, meta: { clips } };
