@@ -152,7 +152,7 @@ const BSTAFF = {
     HH:   { name: 'Turning Tide', dur: .61, h: [.3, .8], x1: 92, dmg: 24, kb: 90, around: 1, depth: 30, lunge: 90, power: 1,kill: 'bend', finKb: 60, clip: 'bs_hh' },
     HHH:  { name: 'Mountain Fall', dur: .64, h: [.4, .6], x1: 92, dmg: 22, kb: 120, launch: 220, lunge: 150, depth: 26, spike: 1, bounce: 1, slam: 80, power: 2, kill: 'bend', clip: 'bs_hhh' },
     LH:   { name: 'Rising Spiral', dur: .64, h: [.3, .9], x1: 70, dmg: 24, kb: 170, launch: 440, around: 1, lunge: 340, power: 1,clip: 'bs_lh' },
-    HL:   { name: 'Vaulting Dropkick', dur: .61, h: [.3, .9], x1: 76, dmg: 26, kb: 160, lunge: 260, power: 2, bounce: 1,kill: 'bend', finKb: 60, finOver: { slam: 70 }, clip: 'bs_hl' },
+    HL:   { name: 'Vaulting Reversal', dur: .77, h: [.3, .9], x1: 90, dmg: 30, kb: 300, power: 2,kill: 'bend', finKb: 150, clip: 'bs_rh' },
     LLH:  { name: 'Windmill', dur: .91, h: [.2, .95], x1: 70, dmg: 40, kb: 40, around: 1, lunge: 60, power: 0,finW: 2, finKb: 290, finOver: { power: 2, wall: 1, around: 0 }, clip: 'bs_llh' },
     X:    { name: 'Rising Pole', dur: .5, h: [.33, .62], x1: 68, dmg: 10, kb: 40, launch: 580, launcher: 1, power: 1, launchVz: 200, hold: 'auto', clip: 'bs_x' },
     A:    { name: 'Wheel Cut', dur: .36, h: [.4, .6], x1: 86, dmg: 10, kb: 60, launch: 110, around: 1, hover: 1, power: 1, clip: 'bs_a' },
@@ -164,8 +164,8 @@ const BSTAFF = {
     DA:   { name: 'Flying Lance', dur: .45, h: [.4, .6], x1: 96, dmg: 13, kb: 320, fly: 1, power: 1, wall: 1, clip: 'bs_da' },
     D:    { name: 'Comet Sweep', dur: .73, h: [.4, .6], x1: 80, dmg: 16, kb: 280, lunge: 360, power: 1, clip: 'bs_d' },
     DX:   { name: 'Spear Rush', dur: .5, h: [.4, .6], x1: 104, dmg: 16, kb: 400, lunge: 520, power: 2, wall: 1, kill: 'bend', clip: 'bs_dx' },
-    R:    { name: 'Darting Strike', dur: .43, h: [.4, .6], x1: 84, dmg: 13, kb: 260, lunge: 300, power: 1, clip: 'bs_r' },
-    RH:   { name: 'Vaulting Reversal', dur: .77, h: [.3, .9], x1: 90, dmg: 30, kb: 300, power: 2,kill: 'bend', finKb: 150, clip: 'bs_rh' },
+    R:    { name: 'Darting Strike', travelK: .7, dur: .43, h: [.4, .6], x1: 84, dmg: 13, kb: 260, lunge: 300, power: 1, clip: 'bs_r' },
+    RH:   { name: 'Vaulting Dropkick', dur: .61, h: [.3, .9], x1: 76, dmg: 26, kb: 160, lunge: 260, power: 2, bounce: 1,kill: 'bend', finKb: 60, finOver: { slam: 70 }, clip: 'bs_hl' },
   },
 };
 for (const W of [GSWORD, HAMMER, BSTAFF]) for (const k in W.tree) W.tree[k].key = k;
@@ -197,7 +197,7 @@ function bindTimings() {
       m.twin = S.map((st, i) => [st[0] - 1, wt[i] / tw, i === S.length - 1 ? (m.finKb || 0) : 0].concat(i === S.length - 1 && m.finOver ? [m.finOver] : []));
     } else if (W.autoTwin) m.twin = null;
     if (m.twin) m.winK = m.twin.map(([f, frac, kb, over]) => { const SB = (c.reach && c.reach.sub) || 1, [a, b] = Sprites.spanMs('corwin', m.clip, f * SB, f * SB + SB - 1); return [a / tot, b / tot, frac, kb, over]; }); else m.winK = null;   // separate live windows, each its own hit
-    if (W.travelK && c.reach && !c.reach._tk) { c.reach._tk = 1; c.reach.rootX = c.reach.rootX.map((v) => v * W.travelK); }   // (a weapon whose art slides him further than feels right: less of the pack's travel)
+    if ((m.travelK || W.travelK) && c.reach && !c.reach._tk) { c.reach._tk = 1; c.reach.rootX = c.reach.rootX.map((v) => v * (m.travelK || W.travelK)); }   // (a weapon whose art slides him further than feels right: less of the pack's travel)
     if (c.reach) {   // the weapon pack's advancing attacks: the body travels with the swing, the hit lands at the weapon tip, and the damage carries the weapon's multiplier
       const R = c.reach, sc = R.sc, xr = (st) => Math.round((st[1] + st[3]) * sc);
       if (m.dmg0 === undefined) m.dmg0 = m.dmg; m.dmg = Math.round(m.dmg0 * R.mult * (W.trim || 1)); m.lunge = 0;
