@@ -148,7 +148,7 @@ const BSTAFF = {
     LL:   { name: 'Reverse End', dur: .3, h: [.4, .6], x1: 66, dmg: 9, kb: 80, lunge: 40, depth: 26, noStun: 1, clip: 'bs_ll' },
     LLL:  { name: 'Twin Twirl', dur: .43, h: [.4, .8], x1: 66, dmg: 14, kb: 60, lunge: 40,clip: 'bs_lll' },
     LLLL: { name: 'Spinning Finish', dur: .53, h: [.3, .8], x1: 72, dmg: 22, kb: 260, around: 1, power: 1,finKb: 160, clip: 'bs_llll' },
-    H:    { name: 'Sliding Spear', travelK: 1, dur: .4, h: [.4, .6], x1: 90, dmg: 16, kb: 170, lunge: 80, power: 1, kill: 'bend', clip: 'bs_l' },   // slow and deliberate: the staff driven forward along the ground behind a long slide
+    H:    { name: 'Sliding Spear', travelK: 1, dur: .4, h: [.4, .6], x1: 90, dmg: 16, kb: 170, lunge: 80, power: 1, clip: 'bs_l' },   // slow and deliberate: the staff driven forward along the ground behind a long slide
     HH:   { name: 'Turning Tide', dur: .61, h: [.3, .8], x1: 92, dmg: 24, kb: 90, around: 1, depth: 30, lunge: 90, power: 1,kill: 'bend', finKb: 60, clip: 'bs_hh' },
     HHH:  { name: 'Mountain Fall', dur: .64, h: [.4, .6], x1: 92, dmg: 22, kb: 120, launch: 220, lunge: 150, depth: 26, spike: 1, bounce: 1, slam: 80, power: 2, kill: 'bend', clip: 'bs_hhh' },
     LH:   { name: 'Rising Spiral', dur: .64, h: [.3, .9], x1: 70, dmg: 24, kb: 170, launch: 440, around: 1, lunge: 340, power: 1,clip: 'bs_lh' },
