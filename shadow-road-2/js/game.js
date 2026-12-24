@@ -28,6 +28,7 @@ try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
 
 // ---------- sound: CC0 sample banks (audio/, see audio/LICENSES.md), chosen by what is hit, what hits and how hard; synth blips if they have not loaded ----------
+let volume = (() => { try { const v = parseFloat(localStorage.getItem('sr2.volume')); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 1; } catch (e) { return 1; } })();   // the master volume slider in the pause card (0..1, kept between visits)
 let actx = null, muted = false, master = null, bufs = {}, bankState = 0;
 const lastPlay = {}, lastPick = {}, recent = [];
 function audioInit() {
@@ -35,7 +36,7 @@ function audioInit() {
   try {
     actx = new (window.AudioContext || window.webkitAudioContext)();
     const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = .003; comp.release.value = .2;
-    master = actx.createGain(); master.gain.value = .9; master.connect(comp); comp.connect(actx.destination);
+    master = actx.createGain(); master.gain.value = .9 * volume * volume; master.connect(comp); comp.connect(actx.destination);
     bankState = 1;
     fetch('audio/manifest.json').then((r) => r.json()).then(async (man) => {
       await Promise.all(Object.entries(man).map(async ([k, fs]) => { bufs[k] = (await Promise.all(fs.map((f) => fetch(f).then((r) => r.arrayBuffer()).then((b) => actx.decodeAudioData(b)).catch(() => null)))).filter(Boolean); }));
@@ -790,8 +791,8 @@ function updateRings(dt) {
     h.t += dt; if (h.delay > 0) { h.delay -= dt; continue; }
     h.r = Math.min(h.R, h.r + 420 * dt);
     const d = Math.hypot(P.x - h.x, (P.y - h.y) * 2.2), ang = Math.atan2((P.y - h.y) * 2.2, P.x - h.x), off = Math.abs(((ang - h.gap) % TAU + TAU * 1.5) % TAU - Math.PI);
-    if (!h.hit && Math.abs(d - h.r) < 16 && P.z < 16 && off > .36 && P.state !== 'dead') { h.hit = true; playerDamage(h.dmg, h.x, true); }
-    if (h.r >= h.R && !h.popped) { h.popped = true; for (let i = 0; i < 22; i += 2) { const a = i / 22 * TAU + h.gap; if (Math.abs(((a - h.gap) % TAU + TAU * 1.5) % TAU - Math.PI) < .45) continue; BossFX.spawn('roots', h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r / 2.2, 0, { scale: .5 }); } }
+    if (!h.hit && Math.abs(d - h.r) < 26 && P.z < 18 && off > .36 && P.state !== 'dead') { h.hit = true; playerDamage(h.dmg, h.x, true); }
+    if (h.r >= h.R && !h.popped) { h.popped = true; for (let i = 0; i < 60; i++) { const a = (i + rand(-.3, .3)) / 60 * TAU + h.gap; if (Math.abs(((a - h.gap) % TAU + TAU * 1.5) % TAU - Math.PI) < .4) continue; const rr = h.r + rand(-6, 6); BossFX.spawn('roots', h.x + Math.cos(a) * rr, h.y + Math.sin(a) * rr / 2.2, 0, { w: rand(30, 46), flip: Math.random() < .5, alpha: .95 }); } }
   }
   rings = rings.filter((h) => h.t < 1.7);
 }
@@ -1608,6 +1609,9 @@ function devDraw() {
 $('#startBtn').onclick = () => { startGame(); };
 $('#retryBtn').onclick = retry; $('#againBtn').onclick = () => { $('#win').hidden = true; startGame(); };
 document.querySelectorAll('[data-reset]').forEach((b) => { b.onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} save.shards = 0; save.sigils = 0; save.clears = 0; location.reload(); }; });   // the whole page again, as if freshly opened
+{ const sl = $('#volSlider'), lab = $('#volVal');   // volume slider: a squared curve so the low end is fine
+  const apply = (v, save) => { volume = Math.max(0, Math.min(1, v)); if (master) master.gain.value = .9 * volume * volume; lab.textContent = Math.round(volume * 100) + '%'; sl.value = Math.round(volume * 100); if (save) { try { localStorage.setItem('sr2.volume', String(volume)); } catch (e) {} } };
+  apply(volume, false); sl.addEventListener('input', () => apply(sl.value / 100, true)); sl.addEventListener('keydown', (ev) => { if (ev.code.startsWith('Arrow')) ev.stopPropagation(); }); }
 $('#resumeBtn').onclick = togglePause; $('#pauseBtn').onclick = togglePause;
 layout();
 function refreshArtStatus() {

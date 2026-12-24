@@ -40,6 +40,9 @@
   #go { position:absolute; right:16%; top:44%; font:700 2.4em var(--label); color:var(--gold); text-shadow:0 2px 0 #3A2440; animation:blink .7s steps(2) infinite; }
   @keyframes blink { 50% { opacity:0; } }
   .ov { position:fixed; inset:0; display:grid; place-items:center; background:rgba(15,10,22,.86); z-index:5; text-align:center; }
+  .vol { display:flex; align-items:center; gap:12px; justify-content:center; margin:6px 0 16px; color:var(--text,#e8dcc0); font-size:15px; letter-spacing:.06em; }
+  .vol input { width:200px; accent-color:#c8607a; cursor:pointer; }
+  .vol span { min-width:42px; text-align:left; }
   .card { max-width:min(560px,92vw); padding:22px 26px; background:var(--panel); border:1.5px solid var(--line); border-radius:10px; }
   h1 { font:700 clamp(26px,6vw,44px) var(--title); margin:.1em 0 .1em; text-shadow:0 0 24px rgba(216,170,85,.5); }
   h2 { font:700 clamp(20px,4vw,30px) var(--title); margin:.2em 0 .4em; }
@@ -123,7 +126,7 @@
 </div>
 <div class="ov" id="over" hidden><div class="card"><h2>The road goes on without you</h2><button class="big" id="retryBtn">TRY AGAIN</button> <button class="big reset" type="button" data-reset>RESET GAME</button></div></div>
 <div class="ov" id="win" hidden><div class="card"><h2>Old Mossback is down</h2><div class="sub">THE FIRST SHADOW IS LIFTED</div><div id="winTxt" style="margin-bottom:14px"></div><button class="big" id="againBtn">WALK IT AGAIN</button> <button class="big reset" type="button" data-reset>RESET GAME</button></div></div>
-<div class="ov" id="pause" hidden><div class="card"><h2>Paused</h2><button class="big" id="resumeBtn">RESUME</button> <button class="big reset" type="button" data-reset>RESET GAME</button></div></div>
+<div class="ov" id="pause" hidden><div class="card"><h2>Paused</h2><label class="vol">Volume <input type="range" id="volSlider" min="0" max="100" step="1" value="100" aria-label="Volume"> <span id="volVal">100%</span></label><br><button class="big" id="resumeBtn">RESUME</button> <button class="big reset" type="button" data-reset>RESET GAME</button></div></div>
 
 <script src="js/data.js"></script>
 <script src="js/art.js"></script>
