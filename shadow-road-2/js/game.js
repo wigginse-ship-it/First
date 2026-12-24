@@ -579,10 +579,19 @@ function strike(e, m) {
 // a boss caught mid-roar or mid-change cannot be hurt: the blow glances off
 function bossSafe(e) { return e.boss && !e.dead && (e.state === 'roar' || e.state === 'phase' || e.enterKind === 'intro'); }
 // and the roar throws him clear of it: a shove that carries the player back (no damage), with a ring and a shake
-function bossShove(e) {
-  if (e.pushed) return; e.pushed = true; const d = sgn(P.x - e.x) || 1;
-  shake = Math.max(shake, 10); sfx('boom'); impact('ring', e.x, e.y, 3, { life: .5, size: 190, flat: 1, col: '255,236,200' }); dustAt(e.x + d * hwOf(e), e.y, 12, 1.8); BossFX.shed(e.x, e.y, e.hh, 10, 120);
-  if (P.state !== 'dead' && Math.abs(P.x - e.x) < hwOf(e) + 240 && Math.abs(P.y - e.y) < 60) { P.vx = d * 520; P.vy = 0; if (P.z <= 0 && P.state !== 'down') { P.state = 'hurt'; P.knocked = false; P.t = P.hurtT0 = .35; } P.inv = Math.max(P.inv, .5); }
+function bossShove(e, big) {   // big: the surge from the water and the phase changes: a real blast that throws the player clear (he is knocked down), with a long shudder
+  if (e.pushed && !big) return; if (big) { if (e.pushedBig) return; e.pushedBig = true; } e.pushed = true; const d = sgn(P.x - e.x) || 1;
+  shake = Math.max(shake, big ? 17 : 10); if (big) { e.quake = .8; hitstop = Math.max(hitstop, .09); flashT = Math.max(flashT, .04); flashCol = '255,240,210'; zoomP = Math.max(zoomP, .035); }
+  sfx('boom'); impact('ring', e.x, e.y, 3, { life: .5, size: big ? 300 : 190, flat: 1, col: '255,236,200' }); if (big) impact('ring', e.x, e.y, 3, { life: .8, size: 460, flat: 1, col: '255,236,200' });
+  dustAt(e.x + d * hwOf(e), e.y, big ? 20 : 12, big ? 2.4 : 1.8); BossFX.shed(e.x, e.y, e.hh, big ? 18 : 10, big ? 160 : 120);
+  BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: big ? 1.1 : .8, alpha: .85, vx: 220 }); BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: big ? 1.1 : .8, alpha: .85, flip: true, vx: -220 });
+  const R = hwOf(e) + (big ? 480 : 240);
+  if (P.state !== 'dead' && Math.abs(P.x - e.x) < R && Math.abs(P.y - e.y) < (big ? 130 : 60)) {
+    const f = big ? 1 : 1;
+    P.vx = d * (big ? 700 : 520) * f; P.vy = 0;
+    if (P.state !== 'down') { if (big) { P.state = 'hurt'; P.knocked = true; P.t = P.hurtT0 = .45; P.vz = 190; } else if (P.z <= 0) { P.state = 'hurt'; P.knocked = false; P.t = P.hurtT0 = .35; } P.move = null; P.seq = ''; }
+    P.inv = Math.max(P.inv, big ? .9 : .5);
+  }
 }
 function hurtEnemy(e, dmg, dir, m, crit) {
   if (bossSafe(e)) { e.flash = .06; burst(e.x + dir * -hwOf(e) * .6, e.y, e.hh * .5, ['#FFFFFF', '#FFE9A8'], 4, 'glint', dir, 1); sfx('hit', 'sentinel', 0); return; }
@@ -676,22 +685,47 @@ function playerDamage(dmg, fromX, big) {
 // ---------- enemies ----------
 // how each foe makes its entrance (they used to all walk in from the sides): dropping in from above, walking out of the background,
 // swooping in from a top corner, fading in, or the old way (boars still charge in from an edge)
-const ENTER = { bandit: ['drop', 'back', 'hide', 'hide'], archer: ['hide', 'hide', 'back'], boar: ['side', 'side', 'back'], slime: ['drop', 'hide', 'side'], sentinel: ['slam', 'back'],
-                lantern: ['swoop', 'swoop', 'fade'], wisp: ['fade', 'swoop'], golem: ['back', 'slam'] };
+const ENTER = { bandit: ['drop', 'back', 'hide', 'hide', 'smoke', 'rope', 'vault', 'perch'], archer: ['hide', 'back', 'perch', 'volley', 'volley', 'rope'], boar: ['side', 'crash', 'crash', 'burrow', 'back'],
+                slime: ['drop', 'hide', 'plop', 'puddle', 'puddle'], sentinel: ['slam', 'back', 'assemble', 'assemble', 'rise'], lantern: ['swoop', 'fade', 'kindle', 'kindle', 'drift'],
+                wisp: ['fade', 'swoop', 'zigzag', 'swarm', 'swarm'], golem: ['back', 'slam', 'rise', 'rise', 'assemble'] };
+// the new ways in, each from something about the foe: bandits throw a smoke bomb, slide down a rope, vault in from the edge, or fall out of a tree; archers loose a warning arrow first, or drop from a branch or a rope;
+// boars crash through the undergrowth or burst up out of the dirt; Jellybloom plop down from above or rise out of a puddle; sentinels and golems pull themselves together out of flying stone or climb out of the ground;
+// lantern drones are lit like a wick, or drift down like a sky lantern; Thornjaw buzz in zig-zagging, or coalesce out of a swarm
+let entryArrows = [];
+function entryBits(e, n, T, cols, kind, size) {   // bits flying in from all round to the spot, to make the body
+  const hh = hhOf(e);
+  for (let i = 0; i < n; i++) { const a = rand(0, TAU), d = rand(70, 180), z0 = rand(0, hh * 1.2), dz = rand(hh * .15, hh * .85) - z0, dx = -Math.cos(a) * d, dy = -Math.sin(a) * d * .35; parts.push({ x: e.x - dx, y: e.y - dy, z: z0, vx: dx / T * 1.55, vy: dy / T * 1.55, vz: dz / T, life: T, max: T, col: pick(cols), size: rand(size * .6, size * 1.4), rot: rand(0, TAU), vr: rand(-8, 8), kind, grav: 0 }); }
+}
+function entryRing(e, col) { impact('ring', e.x, e.y, 3, { life: .3, size: 44, flat: 1, col: col || '255,236,200' }); dustAt(e.x, e.y, 8, 1.2); }
 function startEntrance(e, side) {
   const def = e.def, L = camX + 70, R = camX + VWZ - 70;
   let kind = pick(ENTER[e.type] || ['side']); let tx = rand(L, R); if (Math.abs(tx - P.x) < 70) tx = clamp(tx + (tx < P.x ? -90 : 90), L, R);
   e.enterKind = kind; e.enterT = 0; e.enterA = 1;
   if (kind === 'side') { e.enterKind = null; return; }
   let hd = null;
-  if (kind === 'hide') {   // step out from behind a tree trunk, bush or ruin that is on screen
-    const c = scenery.hide.filter((h) => h.hgt >= 40 && h.w >= 30 && h.x > camX + 70 && h.x < camX + VWZ - 70 && Math.abs(h.x - P.x) > 80 && h.y > FLOOR_TOP + 20 && h.y < FLOOR_BOT - 30);
-    if (c.length) hd = pick(c); else e.enterKind = 'back';
+  if (kind === 'perch') {   // out of a tree or off a ruin: down from a branch, in a shower of leaves
+    const c = scenery.hide.filter((h) => h.hgt >= 100 && h.x > camX + 90 && h.x < camX + VWZ - 90 && Math.abs(h.x - P.x) > 60 && h.y + 10 < FLOOR_BOT - 8);
+    if (c.length) { const h = pick(c); e.x = h.x + rand(-.2, .2) * h.w; e.y = h.y + 10; e.ty = e.y; e.z = h.hgt * .72; e.vz = 0; e.enterDur = 99; e.enterKind = 'perch'; e.state = 'enter'; e.t = 0; e.facing = sgn(P.x - e.x) || -side; burst(e.x, e.y, e.z, ['#6E8A3A', '#8FAE55', '#C98A3A'], 7, 'leaf', 0, 1); sfx('whoosh'); return; }
+    kind = e.enterKind = 'drop';
+  }
+  if (kind === 'hide' || kind === 'crash') {   // step out from behind a tree trunk, bush or ruin that is on screen
+    const c = scenery.hide.filter((h) => h.hgt >= (kind === 'crash' ? 30 : 40) && h.w >= 30 && h.x > camX + 70 && h.x < camX + VWZ - 70 && Math.abs(h.x - P.x) > 80 && h.y > FLOOR_TOP + 20 && h.y < FLOOR_BOT - 30);
+    if (c.length) hd = pick(c); else { e.enterKind = 'back'; kind = 'back'; }
   }
   const ty = e.y; e.ty = ty; e.tx = tx; e.state = 'enter'; e.t = 0;
-  if (hd) { e.hd = hd; e.enterKind = 'hide'; e.x = hd.x + rand(-.15, .15) * hd.w; e.y = hd.y - 3; e.x0 = e.x; e.tx = hd.x + sgn(P.x - hd.x || 1) * (hd.w * .5 + 34); e.ty = clamp(hd.y + rand(8, 30), FLOOR_TOP + 30, FLOOR_BOT - 8); e.y0 = e.y; e.enterDur = 1.35; e.enterA = 1; e.facing = sgn(P.x - e.x) || -side; return; }
+  if (hd) { e.hd = hd; e.enterKind = kind; e.x = hd.x + rand(-.15, .15) * hd.w; e.y = hd.y - 3; e.x0 = e.x; e.tx = hd.x + sgn(P.x - hd.x || 1) * (hd.w * .5 + 34); e.ty = clamp(hd.y + rand(8, 30), FLOOR_TOP + 30, FLOOR_BOT - 8); e.y0 = e.y; e.enterDur = kind === 'crash' ? .95 : 1.35; e.enterA = 1; e.facing = sgn(P.x - e.x) || -side; return; }
   kind = e.enterKind;
   if (kind === 'drop' || kind === 'slam') { e.x = tx; e.z = kind === 'slam' ? 380 : 300; e.vz = 0; e.enterDur = 99; }
+  else if (kind === 'plop') { e.x = tx; e.z = 280; e.vz = 0; e.enterDur = 99; }
+  else if (kind === 'smoke') { e.x = tx; e.enterA = 0; e.enterDur = .95; }
+  else if (kind === 'rope') { e.x = tx; e.z = 300; e.vz = 0; e.enterDur = 1.25; sfx('whoosh'); }
+  else if (kind === 'vault') { e.x0 = camX + (side > 0 ? VWZ + 40 : -40); e.x = e.x0; e.enterDur = .8; sfx('whoosh'); }
+  else if (kind === 'volley') { const ax = camX + (side > 0 ? VWZ + 20 : -20), ty2 = clamp(P.y + rand(-14, 22), FLOOR_TOP + 8, FLOOR_BOT - 4); entryArrows.push({ x0: ax, y0: ty2 - 130, x1: clamp(P.x + (side > 0 ? 70 : -70) + rand(-20, 20), camX + 40, camX + VWZ - 40), y1: ty2, t0: clock, landed: false }); e.enterDur = 1.05; e.enterA = 1; sfx('shoot'); }
+  else if (kind === 'burrow' || kind === 'rise' || kind === 'puddle') { e.x = tx; e.emerge = 1; e.enterA = 1; e.enterDur = kind === 'rise' ? 1.5 : kind === 'puddle' ? 1.05 : .8; }
+  else if (kind === 'assemble' || kind === 'swarm') { e.x = tx; e.enterA = 0; e.enterDur = 1.15; e.z = kind === 'swarm' ? def.hover : 0; const cols = kind === 'swarm' ? ['#241418', '#4A2024', '#B8303A'] : e.type === 'golem' ? ['#8A8F94', '#5C6166', '#5FD8D0', '#4E7A3E'] : ['#6A5A7A', '#8E6AB0', '#4E7A3E', '#3A304A']; entryBits(e, kind === 'swarm' ? 34 : 26, .85, cols, kind === 'swarm' ? 'chip' : 'chip', kind === 'swarm' ? 1.6 : 3.4); sfx('whoosh'); }
+  else if (kind === 'kindle') { e.x = tx; e.z = def.hover; e.enterA = 0; e.enterDur = .95; }
+  else if (kind === 'drift') { e.x0 = tx; e.x = tx; e.z0 = def.hover + 300; e.z = e.z0; e.enterDur = 1.8; }
+  else if (kind === 'zigzag') { e.x0 = camX + (side > 0 ? VWZ + 30 : -30); e.x = e.x0; e.enterDur = 1.4; }
   else if (kind === 'back') { e.x = tx + rand(-30, 30); e.y = FLOOR_TOP + 2; e.enterA = 0; e.enterDur = 1.25; e.x0 = e.x; }
   else if (kind === 'swoop') { e.x0 = camX + (side > 0 ? VWZ + 30 : -30); e.x = e.x0; e.z0 = def.hover + 190; e.z = e.z0; e.enterDur = 1.0; }
   else if (kind === 'fade') { e.x = tx; e.z = def.hover; e.enterA = 0; e.enterDur = .7; }
@@ -705,14 +739,14 @@ function updateEntrance(e, dt) {
     const TREM = .95, EMD = 8 / 18;
     e.facing = -1;
     if (!e.introGo) {
-      e.hidden = true; e.introT += dt;
-      if ((Math.abs(P.x - e.x) < 240 && e.introT > .9) || e.introT > 7) { e.introGo = true; e.tremT = 0; sfx('charge'); }
+      e.hidden = true; if (bossSpawned) e.introT += dt;   // (his clock starts when the fight is set off)
+      if (bossSpawned && ((Math.abs(P.x - e.x) < 240 && e.introT > .9) || e.introT > 7)) { e.introGo = true; e.tremT = 0; sfx('charge'); }
     } else if (!e.introUp) {
       e.hidden = true; e.tremT += dt; const w = e.tremT / TREM; shake = Math.max(shake, 1 + 3 * w);
       e.ripT = (e.ripT || 0) - dt; if (e.ripT <= 0) { e.ripT = .12; BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: .45 + .5 * w, alpha: .6 }); }
       e.jingT = (e.jingT || 0) - dt; if (e.jingT <= 0) { e.jingT = rand(.07, .16); sfx('pick'); }
       if (e.tremT >= TREM) {   // up he comes: the offerings are flung off
-        e.introUp = true; e.hidden = false; e.emT = 0; sfx('boom'); shake = Math.max(shake, 11); flashT = Math.max(flashT, .05); flashCol = '210,240,250';
+        e.introUp = true; e.hidden = false; e.emT = 0; flashCol = '210,240,250'; bossShove(e, true); flashT = Math.max(flashT, .06); flashCol = '210,240,250';
         BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: 1.6 }); dustAt(e.x, e.y, 14, 1.6); BossFX.shed(e.x, e.y, e.hh, 12, 130);
         for (let i = 0; i < 30; i++) { const a = rand(0, TAU), v = rand(60, 220); parts.push({ x: e.x + Math.cos(a) * 30, y: e.y + Math.sin(a) * 10, z: rand(4, 30), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .4, vz: rand(180, 380), life: .9, max: .9, col: pick(['#CFE8EE', '#9CC8D6', '#FFFFFF']), size: rand(2, 4) }); }
         for (const o of OFFER) offerFly.push({ kind: o.kind, col: o.col, x: e.x + o.dx * ART.mossback.scale / .56 * 1.6, y: e.y + rand(-14, 14), z: -o.dy * ART.mossback.scale / .56 * 1.6, vx: o.dx * rand(2.2, 3.6) + rand(-40, 40), vy: rand(-30, 30), vz: rand(220, 420), rot: rand(0, TAU), vr: rand(-12, 12), t: 0, bounced: false });
@@ -726,8 +760,41 @@ function updateEntrance(e, dt) {
     }
     return;
   }
-  if (k === 'drop' || k === 'slam') {
+  if (k === 'smoke') {   // a smoke bomb: a cloud billows up, and when it thins he is standing in it
+    if (e.enterT < .6) { if (Math.random() < dt * 40) parts.push({ x: e.x + rand(-26, 26), y: e.y + rand(-6, 6), z: rand(0, hhOf(e) * .8), vx: rand(-30, 30), vy: rand(-6, 6), vz: rand(10, 50), life: rand(.5, .8), max: .8, col: pick(['#6A6470', '#8A8490', '#4E4A56']), size: rand(9, 14), rot: 0, vr: 0, kind: 'dust', grav: 0 }); }
+    if (!e.smoked && e.enterT >= .42) { e.smoked = true; e.enterA = 1; sfx('land', e.type, 0); for (let i = 0; i < 14; i++) parts.push({ x: e.x + rand(-20, 20), y: e.y + rand(-5, 5), z: rand(6, hhOf(e) * .9), vx: rand(-90, 90), vy: rand(-10, 10), vz: rand(10, 60), life: .6, max: .6, col: '#7A7480', size: rand(10, 16), rot: 0, vr: 0, kind: 'dust', grav: 0 }); }
+    if (u >= 1) done();
+  } else if (k === 'rope') {   // down a rope from the branches, let go a body-length above the ground
+    e.z = 300 * Math.pow(1 - Math.min(1, u / .9), 1.6);
+    if (u >= 1) { e.z = 0; entryRing(e); sfx('land', e.type, 0); e.sqy = .85; e.sqx = 1.12; done(); }
+  } else if (k === 'vault') {   // over the edge of the screen in one leap, landing in a roll
+    e.x = e.x0 + (e.tx - e.x0) * u; e.z = 120 * Math.sin(Math.PI * u) * (1 - u * .4); if (u >= 1) { e.z = 0; entryRing(e); sfx('land', e.type, 1); e.sqy = .8; e.sqx = 1.16; done(); }
+  } else if (k === 'volley') {   // the arrow comes first, thudding into the ground by his mark; then he walks in behind it
+    if (u >= 1) done();
+  } else if (k === 'crash') {   // rustling in the undergrowth, then through it at a run in a spray of leaves
+    if (e.enterT < .4) { if (Math.random() < dt * 22) burst(e.hd.x + rand(-e.hd.w * .35, e.hd.w * .35), e.hd.y, e.hd.hgt * rand(.2, .6), ['#6E8A3A', '#8FAE55', '#C98A3A'], 1, 'leaf', 0, 1); shake = Math.max(shake, .8); }
+    else { if (!e.crashed) { e.crashed = true; burst(e.hd.x, e.hd.y, e.hd.hgt * .4, ['#6E8A3A', '#8FAE55', '#C98A3A', '#5E4A2A'], 14, 'leaf', e.facing, 1); dustAt(e.hd.x, e.hd.y, 8, 1.4); shake = Math.max(shake, 4); sfx('land', e.type, 1); }
+      const w = Math.min(1, (e.enterT - .4) / (e.enterDur - .4)); e.x = e.x0 + (e.tx - e.x0) * (1 - Math.pow(1 - w, 2)); e.y = e.y0 + (e.ty - e.y0) * Math.max(0, (w - .3) / .7); e.animT += dt * 2; if (u >= 1) done(); }
+  } else if (k === 'burrow' || k === 'rise' || k === 'puddle') {   // up out of the ground (the body is clipped at the floor): dirt, rubble or petals fly
+    const w = ease; e.emerge = 1 - w; e.sqx = 1; e.sqy = 1;
+    if (Math.random() < dt * 34) { const kk = k === 'puddle' ? 'goo' : 'chip', cols = k === 'puddle' ? ['#7FE0A8', '#A8F0C0'] : k === 'rise' ? ['#8A8F94', '#5C6166', '#5FD8D0'] : ['#6B4E32', '#4A3624', '#8A6A44']; parts.push({ x: e.x + rand(-hwOf(e), hwOf(e)), y: e.y + rand(-4, 4), z: rand(0, 8), vx: rand(-60, 60), vy: rand(-8, 8), vz: rand(90, 220), life: rand(.4, .7), max: .7, col: pick(cols), size: rand(2, 4.5), rot: rand(0, TAU), vr: rand(-10, 10), kind: kk, grav: 1 }); if (k === 'puddle' && Math.random() < .3) burst(e.x, e.y, 10, ['#E8408A', '#FF7AB0'], 1, 'leaf', 0, 1); }
+    if (k === 'rise') shake = Math.max(shake, 1.8 * (1 - u));
+    if (!e.rumbled) { e.rumbled = true; sfx(k === 'rise' ? 'boom' : 'land', e.type, 0); }
+    if (u >= 1) { e.emerge = undefined; entryRing(e); shake = Math.max(shake, 2.5); done(); }
+  } else if (k === 'assemble' || k === 'swarm') {   // the bits fly in and bind, then a flash, and he is there
+    e.enterA = clamp((e.enterT - .8) / .25, 0, 1); if (!e.bound && e.enterT >= .8) { e.bound = true; entryRing(e, k === 'swarm' ? '255,150,130' : '210,190,255'); shake = Math.max(shake, 3); sfx('land', e.type, 1); e.sqy = .85; e.sqx = 1.1; }
+    if (u >= 1) done();
+  } else if (k === 'kindle') {   // a spark, a flicker, then the lamp burns steady
+    e.enterA = e.enterT < .55 ? (Math.random() < .5 ? .15 : .75) * Math.min(1, e.enterT / .2) : 1; if (Math.random() < dt * 30) parts.push({ x: e.x + rand(-10, 10), y: e.y, z: e.z + rand(-10, 14), vx: rand(-20, 20), vy: 0, vz: rand(20, 80), life: .5, max: .5, col: pick(['#FFD070', '#FFF0B0', '#FF9A40']), size: rand(1.2, 2.4), rot: 0, vr: 0, kind: 'chip', grav: 0 });
+    if (u >= 1) done();
+  } else if (k === 'drift') {   // let go like a sky lantern, swaying down on the air
+    e.x = e.x0 + Math.sin(u * 10) * 46 * (1 - u); e.z = e.z0 + (e.def.hover - e.z0) * (1 - Math.pow(1 - u, 1.6)); if (u >= 1) done();
+  } else if (k === 'zigzag') {   // a swarming insect's flight: fast, erratic, never straight
+    e.x = e.x0 + (e.tx - e.x0) * ease; e.z = e.def.hover + Math.sin(u * 19) * 38 * (1 - u) + Math.sin(u * 7) * 20 * (1 - u); if (u >= 1) done();
+  } else if (k === 'drop' || k === 'slam' || k === 'perch' || k === 'plop') {
+    if (k === 'plop') { e.sqx = .7; e.sqy = 1.35; }
     e.vz -= GRAV * dt * (k === 'slam' ? 1.3 : 1); e.z += e.vz * dt;
+    if (e.z <= 0 && k === 'plop') { for (let i = 0; i < 16; i++) { const a = rand(0, TAU), v = rand(50, 140); parts.push({ x: e.x, y: e.y, z: 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .3, vz: rand(60, 170), life: .6, max: .6, col: pick(['#7FE0A8', '#A8F0C0', '#5CC890']), size: rand(2, 4), rot: 0, vr: 0, kind: 'goo', grav: 1 }); } }
     if (e.z <= 0) { e.z = 0; e.vz = 0; dustAt(e.x, e.y, k === 'slam' ? 10 : 6, 1.2); impact('ring', e.x, e.y, 3, { life: .25, size: k === 'slam' ? 40 : 26, flat: 1, col: '255,236,200' }); sfx('land', e.type, 1); shake = Math.max(shake, k === 'slam' ? 6 : 2.5); e.sqy = .78; e.sqx = 1.18; done(); }
   } else if (k === 'hide') {   // a beat of rustling behind the cover, then out the side and down into the lane
     const w = Math.max(0, (e.enterT - .45) / (e.enterDur - .45)), ew = 1 - Math.pow(1 - Math.min(1, w), 2);
@@ -748,7 +815,7 @@ function spawnEnemy(type, side, isBoss) {
     hp: Math.max(1, Math.round(def.hp * ENEMY_HP)), max: Math.max(1, Math.round(def.hp * ENEMY_HP)), hw: def.hw, hh: def.hh, state: 'idle', t: 0, cd: rand(.6, 1.4), plan: null, planName: '', animT: Math.random(), flash: 0, shrink: 1, shrinkT: 0, poiseL: def.poise || 0, hopT: rand(0, .6), phase: 1, barT: 0, hit: false, sqx: 1, sqy: 1, jit: 0, rotA: 0, spin: 0, walls: 0, jug: 0, bounces: 0 };
   if (!isBoss) startEntrance(e, side);
   if (isBoss) {   // his entrance: the crown of his tree ploughs across the water, then he surges up, then he roars and the name comes up
-    const L = lockX !== null && lockX !== undefined ? lockX : camX;
+    const L = zone.boss ? zone.len - VWZ : lockX !== null && lockX !== undefined ? lockX : camX;
     e.cd = 1.6; e.state = 'enter'; e.t = 0; e.enterKind = 'intro'; e.enterT = 0; e.enterA = 1; e.hidden = true; e.introDone = false; e.emT = 0;
     e.tx = L + VWZ * .62; e.x = e.tx; e.y = 306; e.facing = -1; e.introT = 0; e.introGo = false; e.introUp = false; e.tremT = 0;
   }
@@ -841,6 +908,7 @@ function chooseAttack(e, forced) {
   return true;
 }
 function updateEnemy(e, dt) {
+  if (e.quake > 0) { e.quake -= dt; shake = Math.max(shake, 12 * e.quake / .8); }   // the long shudder after a big blast
   e.t += dt; e.animT += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; if (e.armorT > 0) e.armorT -= dt; e.barT = Math.max(0, e.barT - dt);
   if (e.shrinkT > 0) e.shrinkT -= dt; e.shrink += ((e.shrinkT > 0 ? .6 : 1) - e.shrink) * Math.min(1, dt * 8);
   const def = e.def, sk = e.shrink, { dx, dy } = dist(e); const x0 = e.x, y0 = e.y;
@@ -867,7 +935,7 @@ function updateEnemy(e, dt) {
   switch (e.state) {
     case 'enter': e.vx = 0; updateEntrance(e, dt); break;
     case 'roar': if (e.t > .45) bossShove(e); if (e.t > 1.4) { e.state = 'idle'; e.t = 0; } break;
-    case 'phase': e.vx = 0; if (e.t > .4) bossShove(e); if (e.t > 1.2) { e.state = 'idle'; e.t = 0; e.cd = .5; } break;
+    case 'phase': e.vx = 0; if (e.t > .4) bossShove(e, true); if (e.t > 1.2) { e.state = 'idle'; e.t = 0; e.cd = .5; } break;
     case 'idle': {
       e.facing = sgn(dx || e.facing);
       const range = def.ranged ? 190 : (def.stand || (def.reach || 40) * .75), sp = def.spd * sk;
@@ -1096,9 +1164,10 @@ function updateWorld(dt) {
       if (P.x > zone.len - 90) { fadeDir = 1; nextZone = zoneIdx + 1; }
     }
   }
+  if (zone.boss && !boss && bossReady) boss = spawnEnemy(zone.boss, 1, true);   // he is in the water from the start (off the right of the screen), so the tree comes into view as the camera scrolls up to it, and does not pop in
   if (zone.boss && !bossSpawned && P.x > zone.len - VWZ * .75 && bossReady) {
     bossSpawned = true; waveActive = true; lockX = zone.len - VWZ; $('#go').hidden = true;
-    boss = spawnEnemy(zone.boss, 1, true); $('#bossname').textContent = boss.def.name; $('#bossbar').hidden = true;   // the bar appears with his roar
+    if (!boss) boss = spawnEnemy(zone.boss, 1, true); $('#bossname').textContent = boss.def.name; $('#bossbar').hidden = true;   // the bar appears with his roar
   }
   for (const s of spawnQ) s.at -= dt;
   while (spawnQ.length && spawnQ[0].at <= 0) { const s = spawnQ.shift(); spawnEnemy(s.type, s.side, false); }
@@ -1365,6 +1434,46 @@ function drawCorpse(e, sx, sy) {
   g.restore();
   return true;
 }
+// birds roosting in the intro tree: perched on the crown and a bare branch while it stands in the water; when it starts to tremble they startle off, one after another, and fly away over the arena (drawn in code)
+const BIRD_SPOTS = [[-58, -239], [-3, -242], [42, -226], [92, -191], [137, -146], [-88, -218], [-148, -156], [-183, -194]];
+function drawBird(b) {
+  const fly = b.st === 'fly', col = b.col, belly = b.belly, f = Math.sin(b.flap * 1);
+  g.save(); g.translate(b.x, b.y); g.scale(b.dir * b.size * 1.5, b.size * 1.5);
+  if (fly) g.rotate(-.18 + Math.sin(b.flap * .5) * .05);
+  g.fillStyle = col; g.strokeStyle = 'rgba(10,8,14,.7)'; g.lineWidth = .5; g.lineJoin = 'round';
+  if (fly) {   // wings beat up and down, behind and in front of the body
+    const w = f * .95; g.beginPath(); g.moveTo(-1, -1); g.quadraticCurveTo(-3 - Math.cos(w) * 4, -1 - Math.sin(w) * 8, -7 * Math.cos(w * .5), -2 - Math.sin(w) * 9); g.quadraticCurveTo(-1, -2, 1, -1); g.fill(); g.stroke();
+  } else { g.strokeStyle = '#4A3A2A'; g.lineWidth = .6; g.beginPath(); g.moveTo(-.8, -1.5); g.lineTo(-.8, 0); g.moveTo(1, -1.5); g.lineTo(1, 0); g.stroke(); g.strokeStyle = 'rgba(10,8,14,.7)'; g.lineWidth = .5; }
+  const tilt = fly ? 0 : Math.sin(b.bob * 3) * .05;
+  g.save(); g.rotate(tilt); g.beginPath(); g.moveTo(-3.6, -2.6); g.lineTo(-8.6, -1.2 + (fly ? 1 : -.2)); g.lineTo(-8, -3.4); g.lineTo(-3.4, -4); g.closePath(); g.fill(); g.stroke();   // tail
+  g.beginPath(); g.ellipse(0, -3.6, 4.6, 3.1, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = belly; g.beginPath(); g.ellipse(.6, -2.6, 3.2, 1.7, 0, 0, TAU); g.fill();
+  const hy = fly ? -5.4 : -6.2 + (Math.sin(b.bob * 5) > .85 ? 1.2 : 0), hx = fly ? 4.6 : 3.6;
+  g.fillStyle = col; g.beginPath(); g.arc(hx, hy, 2.3, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#E8B040'; g.beginPath(); g.moveTo(hx + 1.8, hy - .7); g.lineTo(hx + 4.4, hy + .1); g.lineTo(hx + 1.8, hy + .8); g.fill();
+  g.fillStyle = '#fff'; g.fillRect(hx + .5, hy - 1, .8, .8); g.restore();
+  if (fly) { const w = Math.sin(b.flap * 1 + .6) * .95; g.fillStyle = col; g.beginPath(); g.moveTo(0, -4); g.quadraticCurveTo(-1 - Math.cos(w) * 3, -4 - Math.sin(w) * 8, -5 * Math.cos(w * .5), -5 - Math.sin(w) * 9); g.quadraticCurveTo(0, -3.4, 2, -3.6); g.fill(); g.stroke(); }
+  g.restore();
+}
+function drawBirds(e) {
+  if (!e.birds && !e.birdsDone && e.type === 'mossback' && e.enterKind === 'intro') { const k = ART.mossback.scale / .72; e.birdClock = clock; e.birds = BIRD_SPOTS.slice(0, 7 + (Math.random() < .5 ? 1 : 0)).map(([dx, dy]) => ({ x: e.x + dx * k, y: e.y + dy * k, dir: Math.random() < .5 ? -1 : 1, st: 'perch', delay: rand(0, .6), bob: rand(0, 6), size: rand(.9, 1.15), col: pick(['#2C2C3A', '#2C2C3A', '#3A5A7A', '#6A4A3A']), belly: pick(['#8A8AA0', '#D8C8A8', '#B87A5A']), vx: 0, vy: 0, t: 0, flap: rand(0, 6) })); }
+  if (!e.birds) return;
+  const dt = clamp(clock - e.birdClock, 0, .05); e.birdClock = clock;
+  for (const b of e.birds) {
+    b.bob += dt;
+    if (b.st === 'perch' && e.introGo && e.tremT > .04 + b.delay) { b.st = 'fly'; b.dir = b.x < e.x ? -1 : 1; b.vx = b.dir * rand(70, 140) + rand(-20, 20); b.vy = -rand(130, 210); sfx('whoosh'); }
+    if (b.st === 'fly') { b.t += dt; b.flap += dt * 38; b.vy = Math.max(-230, b.vy - 70 * dt); b.vx += b.dir * 50 * dt; b.x += b.vx * dt; b.y += b.vy * dt + Math.sin(b.t * 5) * .3; }
+  }
+  e.birds = e.birds.filter((b) => b.t < 3.4); if (!e.birds.length) { e.birds = null; e.birdsDone = true; return; }
+  for (const b of e.birds) { if (b.st === 'fly') g.globalAlpha = clamp(1 - (b.t - 2.6) / .8, 0, 1); drawBird(b); g.globalAlpha = 1; }
+}
+// the archer's warning shot: an arrow arcs in from the edge and thuds into the ground by the player's feet, stands there quivering, and fades; he follows it in
+function drawEntryArrow(a) {
+  const T = clock - a.t0, F = .38, u = Math.min(1, T / F), x = a.x0 + (a.x1 - a.x0) * u, y = a.y0 + (a.y1 - a.y0) * u * u, dir = sgn(a.x1 - a.x0);
+  if (u >= 1 && !a.landed) { a.landed = true; dustAt(a.x1, a.y1, 5, .9); sfx('land', 'archer', 0); shake = Math.max(shake, 1.5); }
+  g.save(); g.globalAlpha = T > 2.3 ? Math.max(0, 1 - (T - 2.3) / .7) : 1; g.lineCap = 'round';
+  if (u < 1) { const ang = Math.atan2(a.y1 - a.y0, (a.x1 - a.x0) * 1) * .5 + (dir < 0 ? Math.PI : 0) * 0; g.translate(x, y); g.rotate(Math.atan2(2 * u * (a.y1 - a.y0), a.x1 - a.x0)); g.strokeStyle = '#8A6A44'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-20, 0); g.lineTo(6, 0); g.stroke(); g.fillStyle = '#C8CCD0'; g.beginPath(); g.moveTo(6, -2.4); g.lineTo(12, 0); g.lineTo(6, 2.4); g.fill(); g.strokeStyle = '#B8303A'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(-20, -2); g.lineTo(-16, 0); g.lineTo(-20, 2); g.stroke(); }
+  else { const q = Math.sin(T * 60) * Math.max(0, 1 - (T - F) * 3) * .06, lean = -.25 * dir + q; g.translate(a.x1, a.y1 + 1); g.rotate(lean); g.strokeStyle = '#8A6A44'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -34); g.stroke(); g.strokeStyle = '#B8303A'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, -34); g.lineTo(-3, -40); g.moveTo(0, -34); g.lineTo(3, -40); g.moveTo(0, -37); g.lineTo(-3, -43); g.moveTo(0, -37); g.lineTo(3, -43); g.stroke(); }
+  g.restore();
+}
 function drawEnemy(e, sx, sy) {
   if (e.hidden && (e.state === 'hunt' || e.enterKind === 'intro')) {   // only the crown of his tree shows, ploughing through the water
     const hh = hhOf(e), intro = e.enterKind === 'intro', IB = intro ? 1.6 : 1, trem = intro && e.introGo ? clamp(e.tremT / .95, 0, 1) : 0, k = e.state === 'hunt' ? e.huntT : e.enterT, wob = intro ? Math.sin(k * 1.4) * .006 + Math.sin(k * 55) * .028 * trem : Math.sin(k * 9) * .035, fi = Math.floor(k * 18) % Math.max(1, Sprites.count(e.type, 'idle'));
@@ -1386,7 +1495,10 @@ function drawEnemy(e, sx, sy) {
   const clip = enemyClip(e), has = Sprites.count(e.type, clip) > 0; drawShadow(sx, sy, hwOf(e) + 4, Math.max(0, e.z));
   if (e.corpse && e.dead && !e.boss && drawCorpse(e, sx, sy)) return;
   const k = e.state === 'wind' ? e.t / e.windT : 0;
-  g.save(); g.translate(sx + (e.jit > 0 ? rand(-3, 3) : 0), sy - e.z);   // jitters while the hit stop holds; thrown bodies tumble about their middle, squashed by a blow
+  if (e.emerge !== undefined && e.enterKind) {   // coming up out of the ground: a patch of disturbed earth (or a puddle) under him, the body shown only above the floor line
+    g.save(); g.fillStyle = e.enterKind === 'puddle' ? 'rgba(110,210,160,.55)' : 'rgba(60,42,28,.7)'; g.beginPath(); g.ellipse(sx, sy, hwOf(e) * (1.1 + .3 * (1 - e.emerge)), 7, 0, 0, TAU); g.fill(); g.restore();
+  }
+  g.save(); if (e.emerge !== undefined && e.enterKind) { g.beginPath(); g.rect(sx - 300, sy - 800, 600, 800 + 1); g.clip(); } g.translate(sx + (e.jit > 0 ? rand(-3, 3) : 0), sy - e.z + (e.emerge !== undefined && e.enterKind ? e.emerge * hhOf(e) * 1.05 : 0));   // jitters while the hit stop holds; thrown bodies tumble about their middle, squashed by a blow
   { const cy = -hhOf(e) * .5; g.translate(0, cy); g.rotate(e.rotA || 0); g.translate(0, -cy); g.scale(e.sqx || 1, e.sqy || 1); }
   let drew = false;
   if (has) { const n = Sprites.count(e.type, clip), fi = e.enterKind === 'intro' ? Math.min(n - 1, Math.floor((e.emT || 0) * 18)) : clip === 'down' ? (e.z > 0 || e.vz > 0 ? (e.vz < 0 ? Math.min(1, n - 1) : 0) : (e.t - (e.landAt || 0) < .1 ? Math.min(1, n - 1) : n - 1)) : e.dead ? Math.min(n - 1, e.boss ? Math.floor(e.t * 18) : Math.floor((e.t - (e.landAt || 0)) / .35 * n)) : e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : (e.state === 'roar' || e.state === 'phase') && e.boss ? Math.min(n - 1, Math.floor(e.t / (e.state === 'roar' ? 1.4 : 1.2) * n)) : e.state === 'atk' && ART[e.type].clips[clip] && ART[e.type].clips[clip].loop ? Sprites.frameAt(e.type, clip, e.t) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
@@ -1423,6 +1535,9 @@ function render() {
   for (const l of loot) list.push({ y: l.y, f: () => l.kind === 'weapon' ? drawWeaponPickup(l) : Env.pickup(g, l, l.t) });
   for (const h of scenery.hide) if (h.x > camX - 200 && h.x < camX + VWZ + 200) list.push({ y: h.y, f: () => Env.hideDraw(g, h, zone) });
   for (const e of enemies) list.push({ y: e.dead && e.z <= 0 ? e.y - 40 : e.y, f: () => drawEnemy(e, e.x, e.y) });
+  for (const e of enemies) if (e.enterKind === 'rope') list.push({ y: e.y + .2, f: () => { const hy = e.y - e.z - hhOf(e) * .92; g.save(); g.strokeStyle = '#7A6240'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(e.x, hy); g.lineTo(e.x + Math.sin(clock * 3) * 2, hy - 700); g.stroke(); g.strokeStyle = 'rgba(40,28,14,.7)'; g.lineWidth = .6; g.stroke(); g.restore(); } });
+  for (const e of enemies) if (e.type === 'mossback' && (e.birds || (!e.birdsDone && e.enterKind === 'intro'))) list.push({ y: e.y + 600, f: () => drawBirds(e) });
+  entryArrows = entryArrows.filter((a) => clock - a.t0 < 3); for (const a of entryArrows) list.push({ y: a.y1, f: () => drawEntryArrow(a) });
   list.push({ y: P.y - .1, f: drawDashFx });
   list.push({ y: P.y, f: () => drawPlayer(P.x, P.y) });
   for (const it of BossFX.groundItems(g)) list.push(it);   // waves, roots and cracks stand in the street, behind or in front of the bodies by where they lie
