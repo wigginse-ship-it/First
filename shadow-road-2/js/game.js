@@ -1722,7 +1722,7 @@ let fogImg = null;
 function fogSprite() {
   if (fogImg) return fogImg;
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
-  const gr = x.createRadialGradient(128, 64, 4, 128, 64, 126); gr.addColorStop(0, 'rgba(214,236,204,.9)'); gr.addColorStop(.45, 'rgba(196,208,228,.55)'); gr.addColorStop(1, 'rgba(176,170,222,0)');
+  const gr = x.createRadialGradient(128, 64, 4, 128, 64, 126); gr.addColorStop(0, 'rgba(206,172,232,.9)'); gr.addColorStop(.45, 'rgba(172,128,214,.58)'); gr.addColorStop(1, 'rgba(132,92,196,0)');
   x.save(); x.scale(1, .5); x.translate(0, 64); x.fillStyle = gr; x.fillRect(0, -64, 256, 256); x.restore();
   return (fogImg = c);
 }
