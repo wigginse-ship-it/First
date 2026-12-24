@@ -142,7 +142,7 @@ const HAMMER = {
   },
 };
 const BSTAFF = {
-  id: 'bstaff', kit: 'bs', name: 'Bowstaff', reach: 54, parry: 0, desc: 'Long reach, spins that hit all around, and big acrobatics.', airHold: { light: 'AL', heavy: 'AH', t: .22 }, holdX: .3, autoTwin: 1,
+  id: 'bstaff', kit: 'bs', name: 'Bowstaff', reach: 54, parry: 0, desc: 'Long reach, spins that hit all around, and big acrobatics.', airHold: { light: 'AL', heavy: 'AH', t: .22 }, holdX: .3, autoTwin: 1, travelK: .5,
   tree: {
     L:    { name: 'Jab Strike', dur: .25, h: [.4, .6], x1: 72, dmg: 7, kb: 50, lunge: 50, noStun: 1, clip: 'bs_l' },
     LL:   { name: 'Reverse End', dur: .3, h: [.4, .6], x1: 66, dmg: 9, kb: 80, lunge: 40, depth: 26, noStun: 1, clip: 'bs_ll' },
@@ -196,7 +196,8 @@ function bindTimings() {
       const S = c.reach.strikes, wt = S.map((_, i) => (i === S.length - 1 ? m.finW || 1 : 1)), tw = wt.reduce((a, b) => a + b, 0);
       m.twin = S.map((st, i) => [st[0] - 1, wt[i] / tw, i === S.length - 1 ? (m.finKb || 0) : 0].concat(i === S.length - 1 && m.finOver ? [m.finOver] : []));
     } else if (W.autoTwin) m.twin = null;
-    if (m.twin) m.winK = m.twin.map(([f, frac, kb, over]) => { const [a, b] = Sprites.spanMs('corwin', m.clip, f, f); return [a / tot, b / tot, frac, kb, over]; }); else m.winK = null;   // separate live windows, each its own hit
+    if (m.twin) m.winK = m.twin.map(([f, frac, kb, over]) => { const SB = (c.reach && c.reach.sub) || 1, [a, b] = Sprites.spanMs('corwin', m.clip, f * SB, f * SB + SB - 1); return [a / tot, b / tot, frac, kb, over]; }); else m.winK = null;   // separate live windows, each its own hit
+    if (W.travelK && c.reach && !c.reach._tk) { c.reach._tk = 1; c.reach.rootX = c.reach.rootX.map((v) => v * W.travelK); }   // (a weapon whose art slides him further than feels right: less of the pack's travel)
     if (c.reach) {   // the weapon pack's advancing attacks: the body travels with the swing, the hit lands at the weapon tip, and the damage carries the weapon's multiplier
       const R = c.reach, sc = R.sc, xr = (st) => Math.round((st[1] + st[3]) * sc);
       if (m.dmg0 === undefined) m.dmg0 = m.dmg; m.dmg = Math.round(m.dmg0 * R.mult * (W.trim || 1)); m.lunge = 0;

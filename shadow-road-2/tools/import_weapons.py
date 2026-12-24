@@ -71,7 +71,7 @@ for cid, c in M['clips'].items():
     k = {'name': c['name'], 'file': path, 'count': n, 'ms': c['ms'], 'active': c['activeZeroBased'], 'hits': c['hits']}
     if slot in AIR and len(air) >= n * .5: k['airShift'] = round(sum(air) / len(air))
     if slot in ('JUMP', 'DOWN', 'GETUP', 'KO', 'DODGE'): k['lifts'] = clear   # the lift baked into each frame, so the game can seat him
-    if c.get('rootX'): k['reach'] = {'rootX': c['rootX'], 'drawX': c['drawX'], 'mult': c.get('damageMultiplier', MULT.get(wid.lower(), 1)), 'drawY': c.get('drawY', []), 'strikes': [[s['frame'], s['tipX'], s['tipY'], s['radius']] for s in c.get('strikes', [])]}   # the advance: the body travels rootX (original art px) while he swings; drawX nudges the sprite only; strikes are the weapon tip at each contact (reach.mjs in the pack)
+    if c.get('rootX'): k['reach'] = {'sub': c.get('sub', 1), 'rootX': c['rootX'], 'drawX': c['drawX'], 'mult': c.get('damageMultiplier', MULT.get(wid.lower(), 1)), 'drawY': c.get('drawY', []), 'strikes': [[s['frame'], s['tipX'], s['tipY'], s['radius']] for s in c.get('strikes', [])]}   # the advance: the body travels rootX (original art px) while he swings; drawX nudges the sprite only; strikes are the weapon tip at each contact (reach.mjs in the pack)
     if c.get('loop'): k['loop'] = 1
     if c.get('holdLast'): k['holdLast'] = 1
     if c.get('loopFrames'): k['loopFrames'] = [c['loopFrames'][0] - 1, c['loopFrames'][1] - 1]   # zero-based, inclusive
