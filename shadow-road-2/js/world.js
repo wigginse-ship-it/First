@@ -77,7 +77,7 @@ const Env = (() => {
 
   // ----- scenery: things the fighters stand among and behind (the 2 x 2 'hide' sheet), and flat ground decals (4 x 2)
   // how tall each of a place's four scenery pieces stands in the street, and the foot depths it may take (tall pieces keep to the back so they never hide the fight)
-  const HIDE_H = { bloom: [150, 140, 66, 58], bloom2: [140, 58, 52, 96], bloomBoss: [120, 108, 78, 56] };   // Vale: tree, pillar, bush, rock. Hollow: tree, thorns, log, toadstools. Grove: standing stone, leaning stone, reeds, boulder
+  const HIDE_H = { bloom: [118, 112, 66, 58], bloom2: [112, 58, 52, 96], bloomBoss: [100, 96, 78, 56] };   // Vale: tree, pillar, bush, rock. Hollow: tree, thorns, log, toadstools. Grove: standing stone, leaning stone, reeds, boulder
   const HIDE_Y = { bloom: [[244, 258], [244, 256], [258, 292], [262, 300]], bloom2: [[244, 258], [258, 290], [262, 300], [246, 262]], bloomBoss: [[244, 256], [244, 258], [258, 290], [262, 300]] };
   const DECAL_W = [42, 46, 46, 48, 44, 50, 58, 40];
   function build(z) {
@@ -97,7 +97,7 @@ const Env = (() => {
   function drawDecals(g, sc, z, camX) {
     for (const d of sc.decals) { if (d.x < camX - 60 || d.x > camX + VWZ + 60) continue; const bb = M()[`${z.id}_decals`] && M()[`${z.id}_decals`].cells[d.t]; if (!bb) continue; cell(g, `${z.id}_decals`, d.t, d.x, d.y, DECAL_W[d.t] / (bb[2] - bb[0]), { foot: true, flip: d.flip, alpha: .92 }); }
   }
-  function hideDraw(g, h, z) { cell(g, `${z.id}_hide`, h.t, h.x, h.y, h.s, { foot: true, flip: h.flip }); }
+  function hideDraw(g, h, z) { cell(g, `${z.id}_hide`, h.t, h.x, h.y + 4 * Math.max(.6, h.s / .2), h.s, { foot: true, flip: h.flip }); }   // (the painted grass fringe at the foot is thin and soft, so he sinks it a few units onto the floor: no gap under it)
 
   // ----- props: pods (idle x3, bursting, opening, remains), toadstools (glow x2, warning, puff x2, spent)
   const POD = { s: .42 }, TOAD = { s: .36 };
