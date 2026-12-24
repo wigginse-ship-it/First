@@ -1474,6 +1474,18 @@ function drawEntryArrow(a) {
   else { const q = Math.sin(T * 60) * Math.max(0, 1 - (T - F) * 3) * .06, lean = -.25 * dir + q; g.translate(a.x1, a.y1 + 1); g.rotate(lean); g.strokeStyle = '#8A6A44'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -34); g.stroke(); g.strokeStyle = '#B8303A'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, -34); g.lineTo(-3, -40); g.moveTo(0, -34); g.lineTo(3, -40); g.moveTo(0, -37); g.lineTo(-3, -43); g.moveTo(0, -37); g.lineTo(3, -43); g.stroke(); }
   g.restore();
 }
+function drawStunStars(e) {   // a broken boss sees stars: a ring of them circles over his head while he is stunned or knocked down
+  const hh = hhOf(e), cx = e.x, cy = e.y - e.z - hh * (e.state === 'down' ? .5 : 1.02) - 6, rx = clamp(hwOf(e) * .5, 34, 64), ry = 10, a = clamp(e.stunStar, 0, 1);
+  const pts = []; for (let i = 0; i < 5; i++) { const t = clock * 4.2 + i * TAU / 5; pts.push({ x: cx + Math.cos(t) * rx, y: cy + Math.sin(t) * ry, d: Math.sin(t) }); }
+  pts.sort((p, q) => p.d - q.d);
+  g.save(); g.globalAlpha = a;
+  for (const q of pts) {
+    const r = 7 + 2.5 * q.d, rot = clock * 5 + q.x;
+    g.save(); g.translate(q.x, q.y); g.rotate(rot); g.fillStyle = q.d > 0 ? '#FFE27A' : '#D9B84A'; g.strokeStyle = '#7A5A12'; g.lineWidth = 1.2;
+    g.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? r * .45 : r, an = k * Math.PI / 5 - Math.PI / 2; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } g.closePath(); g.fill(); g.stroke(); g.restore();
+  }
+  g.restore();
+}
 function drawEnemy(e, sx, sy) {
   if (e.hidden && (e.state === 'hunt' || e.enterKind === 'intro')) {   // only the crown of his tree shows, ploughing through the water
     const hh = hhOf(e), intro = e.enterKind === 'intro', IB = intro ? 1.6 : 1, trem = intro && e.introGo ? clamp(e.tremT / .95, 0, 1) : 0, k = e.state === 'hunt' ? e.huntT : e.enterT, wob = intro ? Math.sin(k * 1.4) * .006 + Math.sin(k * 55) * .028 * trem : Math.sin(k * 9) * .035, fi = Math.floor(k * 18) % Math.max(1, Sprites.count(e.type, 'idle'));
@@ -1536,6 +1548,7 @@ function render() {
   for (const h of scenery.hide) if (h.x > camX - 200 && h.x < camX + VWZ + 200) list.push({ y: h.y, f: () => Env.hideDraw(g, h, zone) });
   for (const e of enemies) list.push({ y: e.dead && e.z <= 0 ? e.y - 40 : e.y, f: () => drawEnemy(e, e.x, e.y) });
   for (const e of enemies) if (e.enterKind === 'rope') list.push({ y: e.y + .2, f: () => { const hy = e.y - e.z - hhOf(e) * .92; g.save(); g.strokeStyle = '#7A6240'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(e.x, hy); g.lineTo(e.x + Math.sin(clock * 3) * 2, hy - 700); g.stroke(); g.strokeStyle = 'rgba(40,28,14,.7)'; g.lineWidth = .6; g.stroke(); g.restore(); } });
+  for (const e of enemies) if (e.boss && !e.dead && !e.hidden) { e.stunStar = e.state === 'hurt' || (e.state === 'down' && e.t > .25) ? Math.min(1, (e.stunStar || 0) + .12) : Math.max(0, (e.stunStar || 0) - .12); if (e.stunStar > 0) list.push({ y: e.y + 500, f: () => drawStunStars(e) }); }
   for (const e of enemies) if (e.type === 'mossback' && (e.birds || (!e.birdsDone && e.enterKind === 'intro'))) list.push({ y: e.y + 600, f: () => drawBirds(e) });
   entryArrows = entryArrows.filter((a) => clock - a.t0 < 3); for (const a of entryArrows) list.push({ y: a.y1, f: () => drawEntryArrow(a) });
   list.push({ y: P.y - .1, f: drawDashFx });
