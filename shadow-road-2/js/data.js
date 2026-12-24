@@ -223,9 +223,10 @@ const LEVEL1 = {
   waves: [['bandit', 'boar', 'lantern'],
           ['archer', 'slime', 'sentinel', 'bandit', 'wisp', 'lantern'],
           ['golem', 'bandit', 'sentinel', 'archer', 'slime', 'lantern'],
-          ['boar', 'archer', 'bandit', 'wisp', 'sentinel', 'slime', 'lantern']],
+          ['boar', 'archer', 'bandit', 'wisp', 'sentinel', 'slime', 'lantern'],
+          ['bandit', 'boar', 'archer', 'slime', 'bandit', 'lantern']],
   zones: [
-    { id: 'bloom',     len: 2200, waves: [0, 1], pods: [880, 1650] },
+    { id: 'bloom',     len: 2200, waves: [0, 4, 1], pods: [880, 1650] },
     { id: 'bloom2',    len: 1700, waves: [2, 3], pods: [1180], mech: 'spores', title: 'The Thornwood Hollow', sub: 'THE SPORES SHRINK WHATEVER THEY TOUCH' },
     { id: 'bloomBoss', len: 1000, waves: [], boss: 'mossback', title: 'The Sunken Grove', sub: 'SOMETHING VAST STIRS IN THE WATER' },
   ],
