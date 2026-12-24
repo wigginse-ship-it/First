@@ -239,6 +239,14 @@ function begin(m) {
 // the dodge's whoosh (as in SR1): dark afterimages of him left along the dash, fading, and a few speed streaks off his back
 const dashGhosts = [], dashStreaks = [], dashFx = { t: 0 };
 function dashGhost(pale) { if (dashGhosts.length > 24) dashGhosts.shift(); const [clip, fi] = playerClip(); dashGhosts.push({ x: P.x, y: P.y, z: P.z, facing: P.facing, clip, fi, scale: P.shrink, t: pale ? .22 : .3, max: pale ? .22 : .3, a: pale ? .32 : .5, pale }); }
+const capeGhosts = [], capeFx = { t: 0, x: 0, y: 0 };   // a faint, always-on version of the dash's afterimage: a dark echo of the cloak trails behind him as he moves, and breathes a little when he stands
+function capeGhostTick(dt) {
+  for (let i = capeGhosts.length - 1; i >= 0; i--) if ((capeGhosts[i].t -= dt) <= 0) capeGhosts.splice(i, 1);
+  if (!P || P.hp <= 0 || P.state === 'dodge' || (capeFx.t -= dt) > 0) return; capeFx.t = .055;
+  const mv = Math.hypot(P.x - capeFx.x, P.y - capeFx.y); capeFx.x = P.x; capeFx.y = P.y; const [clip, fi] = playerClip();
+  capeGhosts.push({ x: P.x - P.facing * (mv > .8 ? 0 : 2.5), y: P.y, z: P.z, facing: P.facing, clip, fi, scale: P.shrink, t: .26, max: .26, a: mv > .8 ? .17 : .08 });
+  if (capeGhosts.length > 10) capeGhosts.shift();
+}
 function dashStreak(dir) { for (let i = 0; i < 3; i++) dashStreaks.push({ x: P.x - dir * rand(0, 14), y: P.y, z: rand(8, 58), len: rand(26, 56), dir, t: .2, max: .2 }); }
 function dashFxTick(dt) { for (const a of [dashGhosts, dashStreaks]) for (let i = a.length - 1; i >= 0; i--) { a[i].t -= dt; if (a[i].t <= 0) a.splice(i, 1); } }
 function startDodge() {
@@ -414,7 +422,7 @@ function stopAtFoe(prevX) {
 function updatePlayer(dt) {
   // the sword is drawn while a foe is about (or one is coming) and for a few seconds after a fight; otherwise he walks sheathed
   P.armT = (P.state === 'atk' || P.state === 'hurt' || enemies.some((e) => !e.dead) || spawnQ.length) ? 3.5 : Math.max(0, P.armT - dt); P.armed = P.w === 'rapier';   // the Rapier stays drawn the whole time it is equipped (the drawn idle, walk and run); bare-handed there is no sword
-  dashFxTick(dt); P.animT += dt; P.edge = Math.max(0, (P.edge || 0) - dt); P.dodgeFx = Math.max(0, (P.dodgeFx || 0) - dt); P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
+  dashFxTick(dt); capeGhostTick(dt); P.animT += dt; P.edge = Math.max(0, (P.edge || 0) - dt); P.dodgeFx = Math.max(0, (P.dodgeFx || 0) - dt); P.inv = Math.max(0, P.inv - dt); P.flash = Math.max(0, P.flash - dt); P.landT = Math.max(0, P.landT - dt);
   if (P.z <= 0 && P.vz <= 0) P.hopFlag = false;
   if (P.shrinkT > 0) { P.shrinkT -= dt; } P.shrink += ((P.shrinkT > 0 ? .6 : 1) - P.shrink) * Math.min(1, dt * 8);
   if (P.seqT > 0) { P.seqT -= dt; if (P.seqT <= 0) P.seq = ''; }
@@ -1390,6 +1398,7 @@ function drawShadow(x, y, w, h = 0) {
   g.save(); g.translate(x, y); g.scale(1, .28); const c = g.createRadialGradient(0, 0, 0, 0, 0, w * .85); c.addColorStop(0, `rgba(4,3,10,${Math.min(.75, a * 1.5)})`); c.addColorStop(1, 'rgba(4,3,10,0)'); g.fillStyle = c; g.beginPath(); g.arc(0, 0, w * .85, 0, TAU); g.fill(); g.restore();   // the dark core right under him
 }
 function drawDashFx() {
+  for (const d of capeGhosts) { const k = d.t / d.max; Sprites.draw(g, 'corwin', d.clip, d.fi, d.x, d.y - d.z, { flip: d.facing < 0, scale: d.scale, flash: .85, flashCol: '8,6,12', alpha: d.a * k, noLight: 1 }); }
   for (const d of dashGhosts) { const k = d.t / d.max; Sprites.draw(g, 'corwin', d.clip, d.fi, d.x, d.y - d.z, { flip: d.facing < 0, scale: d.scale, flash: d.pale ? .55 : .85, flashCol: d.pale ? '120,124,140' : '8,6,12', alpha: d.a * k, noLight: 1 }); }
   for (const s of dashStreaks) { const k = s.t / s.max, x0 = s.x - s.dir * (1 - k) * 18; g.save(); g.globalAlpha = .55 * k; g.strokeStyle = '#2A2630'; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, s.y - s.z); g.lineTo(x0 - s.dir * s.len * (.5 + .5 * k), s.y - s.z); g.stroke(); g.restore(); }
 }
