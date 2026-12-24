@@ -89,7 +89,7 @@ for (const k in FISTS.tree) FISTS.tree[k].key = k;
 // hold: 'auto' = the art's held pose repeats while the key stays down (Attack for X; Heavy when charge is set).  charge: Heavy held in the loop poses charges the blow (dmg up to chargeMax x).
 // kill: how a foe that dies to this move is left: 'halve' (cut in two), 'smush' (flattened into the street) or 'bend' (folded up).   slam: a ground burst of that radius when the blow lands.
 const GSWORD = {
-  id: 'gsword', kit: 'gs', move: .8, critRate: .55, trim: .8, critMul: 2.1, name: 'Great Sword', reach: 64, parry: 0, desc: 'Huge damage and long reach.', airHold: { heavy: 'AH', t: .25 }, holdX: .35,
+  id: 'gsword', kit: 'gs', move: .8, critRate: .55, trim: .66, critMul: 2.1, name: 'Great Sword', reach: 64, parry: 0, desc: 'Huge damage and long reach.', airHold: { heavy: 'AH', t: .25 }, holdX: .35,
   tree: {
     L:    { name: 'Rising Cut', dur: .43, h: [.4, .6], x1: 84, dmg: 15, kb: 180, lunge: 110, depth: 22, power: 1, clip: 'gs_l' },
     LL:   { name: 'Backhand Cleave', dur: .51, h: [.4, .6], x1: 90, dmg: 21, kb: 300, lunge: 130, depth: 28, power: 1, clip: 'gs_ll' },
@@ -115,7 +115,7 @@ const GSWORD = {
   },
 };
 const HAMMER = {
-  id: 'hammer', kit: 'hm', move: .78, critRate: .5, name: 'Hammer', reach: 46, parry: 0, desc: 'Slow and crushing. Every heavy shakes the ground.', airHold: { heavy: 'AH', t: .25 }, holdX: .35,
+  id: 'hammer', kit: 'hm', move: .78, critRate: .5, trim: .68, name: 'Hammer', reach: 46, parry: 0, desc: 'Slow and crushing. Every heavy shakes the ground.', airHold: { heavy: 'AH', t: .25 }, holdX: .35,
   tree: {
     L:    { name: 'Wrecking Swing', dur: .44, h: [.4, .6], x1: 64, dmg: 15, kb: 220, lunge: 50, depth: 24, power: 1, clip: 'hm_l' },
     LL:   { name: 'Backswing', dur: .5, h: [.4, .6], x1: 64, dmg: 17, kb: 260, lunge: 60, depth: 24, power: 1, clip: 'hm_ll' },
@@ -142,7 +142,7 @@ const HAMMER = {
   },
 };
 const BSTAFF = {
-  id: 'bstaff', kit: 'bs', name: 'Bowstaff', reach: 54, parry: 0, desc: 'Long reach, spins that hit all around, and big acrobatics.', airHold: { light: 'AL', heavy: 'AH', t: .22 }, holdX: .3, autoTwin: 1, travelK: .5,
+  id: 'bstaff', kit: 'bs', critRate: 1.4, name: 'Bowstaff', reach: 54, parry: 0, desc: 'Long reach, spins that hit all around, and big acrobatics.', airHold: { light: 'AL', heavy: 'AH', t: .22 }, holdX: .3, autoTwin: 1, travelK: .5,
   tree: {
     L:    { name: 'Jab Strike', dur: .25, h: [.4, .6], x1: 72, dmg: 7, kb: 50, lunge: 50, noStun: 1, clip: 'bs_l' },
     LL:   { name: 'Reverse End', dur: .3, h: [.4, .6], x1: 66, dmg: 9, kb: 80, lunge: 40, depth: 26, noStun: 1, clip: 'bs_ll' },
