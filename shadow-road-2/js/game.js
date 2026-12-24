@@ -667,6 +667,7 @@ function hitProp(p) {
   if (Math.random() < .25) loot.push({ kind: 'heal', x: p.x, y: p.y, z: 20, vz: 200, vx: 0, val: 20, t: 0 });
 }
 function playerDamage(dmg, fromX, big) {
+  if (practice && practiceGod) return;
   if (P.state === 'parry' && P.t >= .05 && P.t <= .27 && P.hp > 0) { parrySuccess(fromX); return; }
   if (P.state === 'pwait' || (P.move && P.move.counter && P.state === 'atk')) return;
   if (P.state === 'dodge' && P.hp > 0 && (P.dodgeFx || 0) <= 0) { P.dodgeFx = .5; P.edge = 2.2; floatText(P.x, P.y, 80, 'DODGE', '#BFE6FF', 12); sfx('crit', 'dodge', 0); }   // slipping a blow in the dodge: his next strikes hit harder for a moment
@@ -1156,6 +1157,7 @@ function beginWave() {
   wave.forEach((t, j) => spawnQ.push({ type: t, side: j % 2 ? -1 : 1, at: j * .8 }));
 }
 function updateWorld(dt) {
+  if (practice) { updatePractice(dt); return; }
   if (!zone.boss && !waveActive && waveIdx < zone.waves.length && P.x > waveAt(zone, waveIdx)) beginWave();
   const foesLeft = enemies.some((e) => !e.dead);
   if (!zone.boss && !waveActive && !nextZoneBusy() && waveIdx >= zone.waves.length) {
@@ -1177,6 +1179,32 @@ const nextZoneBusy = () => fadeDir !== 0 || nextZone >= 0;
 
 // ---------- main loop ----------
 function resetRun() { buf = null; P = newPlayer(); comboN = 0; runShards = 0; }
+// ---------- practice: a quiet street with every weapon and a foe that stands still, to try the moves ----------
+let practice = false, practiceGod = true, practiceSlow = false, practiceType = 'golem';
+function startPractice() {
+  Inv.owned = {}; for (const id of WEAPON_ORDER) Inv.owned[id] = true;
+  $('#title').hidden = true; document.body.classList.remove('titling'); $('#over').hidden = true; $('#win').hidden = true; mode = 'play'; practice = true; resetRun();
+  enterZone(0); waveIdx = 99; P.x = 230; setWeapon('bstaff'); $('#practice').hidden = false; $('#go').hidden = true; practiceUI();
+}
+function practiceDummy() {
+  for (const e of enemies) e.dead = true;
+  const e = spawnEnemy(practiceType, 1, false); e.state = 'idle'; e.enterKind = null; e.hidden = false; e.z = e.def.move === 'fly' ? e.def.hover || 40 : 0; e.t = 2; e.x = clamp(P.x + 130, camX + 80, camX + VWZ - 60); e.y = clamp(P.y, FLOOR_TOP + 30, FLOOR_BOT - 8);
+  e.def = Object.assign({}, e.def, { spd: 0 }); e.hp = e.max = 99999; e.cd = 1e9; e.practice = true;
+}
+function updatePractice(dt) {
+  if (practiceGod) P.hp = MAX_HP;
+  for (const e of enemies) if (e.practice && !e.dead) { e.cd = 1e9; if (e.hp < e.max * .5) e.hp = e.max; }
+  if (!enemies.some((e) => !e.dead)) practiceDummy();
+  const m = P.state === 'atk' && P.move ? P.move : null; if (m && m !== practiceLast) { practiceLast = m; $('#pMove').textContent = (m.name || m.clip || '') + (m.dur ? '  ' + Math.round(m.dur * 1000) + ' ms' : ''); }
+}
+let practiceLast = null;
+function practiceUI() {
+  const box = $('#pWeap'); box.innerHTML = '';
+  for (const id of WEAPON_ORDER) { const b = document.createElement('button'); b.type = 'button'; b.textContent = WEAPONS[id].name; b.className = P.w === id ? 'on' : ''; b.onclick = () => { setWeapon(id); practiceUI(); }; box.appendChild(b); }
+  const sel = $('#pType'); if (!sel.options.length) for (const t of ['golem', 'bandit', 'boar', 'archer', 'slime', 'sentinel', 'lantern', 'wisp']) if (EDEF[t]) sel.add(new Option(EDEF[t].name || t, t));
+  sel.value = practiceType; sel.onchange = () => { practiceType = sel.value; practiceDummy(); };
+  $('#pGod').textContent = 'Invincible: ' + (practiceGod ? 'on' : 'off'); $('#pSlow').textContent = 'Slow-mo: ' + (practiceSlow ? 'on' : 'off');
+}
 function startGame() {
   Inv.owned = { fists: true }; Inv.weapon = 'fists'; $('.wname').textContent = 'FISTS';
   $('#title').hidden = true; document.body.classList.remove('titling'); $('#over').hidden = true; $('#win').hidden = true; mode = 'play'; resetRun();
@@ -1234,6 +1262,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   stallWatch(now);
   let dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
+  if (practice && practiceSlow) dt *= .3;
   if (dev.on) devTick(dt);
   decayFeel(dt);
   if (slowmo > 0) { slowmo -= dt; dt *= slowmo > .2 ? .3 : .3 + .7 * (1 - slowmo / .2); }   // the last kill of a fight, and a boss's end, play in slow motion
@@ -1737,6 +1766,9 @@ function devDraw() {
 
 // ---------- boot ----------
 $('#startBtn').onclick = () => { startGame(); };
+$('#practiceBtn').onclick = () => startPractice();
+$('#pGod').onclick = () => { practiceGod = !practiceGod; practiceUI(); }; $('#pSlow').onclick = () => { practiceSlow = !practiceSlow; practiceUI(); };
+$('#pReset').onclick = () => { practiceDummy(); P.x = camX + 120; P.hp = MAX_HP; }; $('#pExit').onclick = () => { location.href = location.pathname; };
 $('#retryBtn').onclick = retry; $('#againBtn').onclick = () => { $('#win').hidden = true; startGame(); };
 document.querySelectorAll('[data-reset]').forEach((b) => { b.onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} save.shards = 0; save.sigils = 0; save.clears = 0; location.reload(); }; });   // the whole page again, as if freshly opened
 { const sl = $('#volSlider'), lab = $('#volVal');   // volume slider: a squared curve so the low end is fine
@@ -1753,7 +1785,8 @@ Promise.all([Sprites.loadAll(), Env.boot()]).then(() => {
   if (Sprites.has('corwin')) bindTimings();
   refreshArtStatus();
   $('#startBtn').disabled = false;
-  if (/[?&]autostart=1/.test(location.search)) startGame();
+  $('#practiceBtn').disabled = false;
+  if (/[?&]autostart=1/.test(location.search)) startGame(); else if (/[?&]practice=1/.test(location.search)) startPractice();
 });
 requestAnimationFrame(frame);
 window.SR2 = { get scenery() { return scenery; }, solids, playerDamage, fireBramble, get rings() { return rings; }, get dbg() { return { hitstop, slowmo, paused, mode, dtLast: last, clock, shake, zoomP, flashT, camX, lockX, impacts: impacts.length, parts: parts.length, fxs: fxs.length, projs: projs.length, bursts: bursts.length, hazards: typeof hazards !== 'undefined' ? hazards.length : -1 }; }, dev, devToggle, bindTimings, RAPIER, WEAPONS, Inv, setWeapon, gainWeapon, begin, get loot() { return loot; }, get buf() { return buf; }, get P() { return P; }, get enemies() { return enemies; }, get zone() { return zone; }, get mode() { return mode; }, get boss() { return boss; }, enterZone, startGame, spawnEnemy, get camX() { return camX; } };
