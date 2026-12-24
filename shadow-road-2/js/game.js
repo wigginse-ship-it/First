@@ -921,7 +921,10 @@ function updateEnemy(e, dt) {
       const p = e.plan, T = e.timed;
       if (p.leap) {   // the leap: up and over in one arc to the marked spot, then the landing
         const LT = p.live * .9, u = clamp(e.t / LT, 0, 1); e.vx = 0; e.x = e.lx + (e.tx - e.lx) * u; e.y = e.ly + (e.ty - e.ly) * u; e.z = 190 * 4 * u * (1 - u); e.facing = sgn(e.tx - e.lx || e.facing);
-        if (u >= 1 && !e.landed) { e.landed = true; e.z = 0; shake = Math.max(shake, 12); sfx('boom'); hitstop = Math.max(hitstop, .06); dustAt(e.x, e.y, 16, 2); BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: 1.8 }); BossFX.shed(e.x, e.y, e.hh, 14, 120); impact('ring', e.x, e.y, 3, { life: .45, size: p.burstAtPlayer * 1.1, flat: 1, col: '255,236,200' }); }
+        if (u >= 1 && !e.landed) { e.landed = true; e.z = 0; shake = Math.max(shake, 12); sfx('boom'); hitstop = Math.max(hitstop, .06); dustAt(e.x, e.y, 6, 1.4);
+          // the splash comes up out of the water at the spot he lands: a low ripple running out each way along the ground, and droplets thrown out and up from the surface (not leaves from his canopy)
+          BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: .75, alpha: .8, vx: 170 }); BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: .75, alpha: .8, flip: true, vx: -170 });
+          for (let i = 0; i < 34; i++) { const a = rand(0, TAU), r = rand(10, 70), v = rand(50, 190); parts.push({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r * .35, z: rand(0, 6), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .3, vz: rand(70, 210), life: .65, max: .65, col: pick(['#CFE8EE', '#9CC8D6', '#FFFFFF']), size: rand(2, 4.5), kind: 'dust', grav: 1 }); } impact('ring', e.x, e.y, 3, { life: .45, size: p.burstAtPlayer * 1.1, flat: 1, col: '255,236,200' }); }
       }
       if (p.far && e.boss) {   // the roll: the whole width of the screen, faster each phase; later phases bounce off the walls
         const sp = 470 + 70 * e.phase, lo = camX + hwOf(e) * .75, hi = camX + VWZ - hwOf(e) * .75;
