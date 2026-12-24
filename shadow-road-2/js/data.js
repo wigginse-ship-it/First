@@ -144,11 +144,11 @@ const HAMMER = {
 const BSTAFF = {
   id: 'bstaff', kit: 'bs', critRate: 1.4, name: 'Bowstaff', reach: 54, parry: 0, desc: 'Long reach, spins that hit all around, and big acrobatics.', airHold: { light: 'AL', heavy: 'AH', t: .22 }, holdX: .3, autoTwin: 1, travelK: .5,
   tree: {
-    L:    { name: 'Jab Strike', dur: .25, h: [.4, .6], x1: 72, dmg: 7, kb: 50, lunge: 50, noStun: 1, clip: 'bs_l' },
+    L:    { name: 'Reaping Wheel', rate: 1.6, dur: .4, h: [.4, .6], x1: 88, dmg: 10, kb: 60, lunge: 60, noStun: 1, clip: 'bs_h' },   // the wheel, quick, with a flourish of the staff at the top
     LL:   { name: 'Reverse End', dur: .3, h: [.4, .6], x1: 66, dmg: 9, kb: 80, lunge: 40, depth: 26, noStun: 1, clip: 'bs_ll' },
     LLL:  { name: 'Twin Twirl', dur: .43, h: [.4, .8], x1: 66, dmg: 14, kb: 60, lunge: 40,clip: 'bs_lll' },
     LLLL: { name: 'Spinning Finish', dur: .53, h: [.3, .8], x1: 72, dmg: 22, kb: 260, around: 1, power: 1,finKb: 160, clip: 'bs_llll' },
-    H:    { name: 'Reaping Wheel', dur: .57, h: [.4, .6], x1: 88, dmg: 13, kb: 110, launch: 240, lunge: 120, depth: 26, power: 1, kill: 'bend', clip: 'bs_h' },
+    H:    { name: 'Sliding Spear', rate: .5, travelK: 1.7, dur: .4, h: [.4, .6], x1: 90, dmg: 16, kb: 170, lunge: 80, power: 1, kill: 'bend', clip: 'bs_l' },   // slow and deliberate: the staff driven forward along the ground behind a long slide
     HH:   { name: 'Turning Tide', dur: .61, h: [.3, .8], x1: 92, dmg: 24, kb: 90, around: 1, depth: 30, lunge: 90, power: 1,kill: 'bend', finKb: 60, clip: 'bs_hh' },
     HHH:  { name: 'Mountain Fall', dur: .64, h: [.4, .6], x1: 92, dmg: 22, kb: 120, launch: 220, lunge: 150, depth: 26, spike: 1, bounce: 1, slam: 80, power: 2, kill: 'bend', clip: 'bs_hhh' },
     LH:   { name: 'Rising Spiral', dur: .64, h: [.3, .9], x1: 70, dmg: 24, kb: 170, launch: 440, around: 1, lunge: 340, power: 1,clip: 'bs_lh' },
