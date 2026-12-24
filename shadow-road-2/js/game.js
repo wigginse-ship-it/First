@@ -750,7 +750,7 @@ function updateEntrance(e, dt) {
         e.introUp = true; e.hidden = false; e.emT = 0; flashCol = '210,240,250'; bossShove(e, true); flashT = Math.max(flashT, .06); flashCol = '210,240,250';
         BossFX.spawn('water_wave', e.x, e.y + 2, 0, { scale: 1.6 }); dustAt(e.x, e.y, 14, 1.6); BossFX.shed(e.x, e.y, e.hh, 12, 130);
         for (let i = 0; i < 30; i++) { const a = rand(0, TAU), v = rand(60, 220); parts.push({ x: e.x + Math.cos(a) * 30, y: e.y + Math.sin(a) * 10, z: rand(4, 30), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .4, vz: rand(180, 380), life: .9, max: .9, col: pick(['#CFE8EE', '#9CC8D6', '#FFFFFF']), size: rand(2, 4) }); }
-        for (const o of OFFER) offerFly.push({ kind: o.kind, col: o.col, x: e.x + o.dx * ART.mossback.scale / .56 * 1.6, y: e.y + rand(-14, 14), z: -o.dy * ART.mossback.scale / .56 * 1.6, vx: o.dx * rand(2.2, 3.6) + rand(-40, 40), vy: rand(-30, 30), vz: rand(220, 420), rot: rand(0, TAU), vr: rand(-12, 12), t: 0, bounced: false });
+        for (const o of OFFER) { const [qx, qy] = e.crownGeo ? crownPoint(e.crownGeo, o.ix, o.iy) : [e.x + o.dx * 2.5, e.y + o.dy * 2.5]; offerFly.push({ kind: o.kind, col: o.col, x: qx, y: e.y + rand(-14, 14), z: e.y - qy, vx: (qx - e.x) * rand(1.1, 1.8) + rand(-40, 40), vy: rand(-30, 30), vz: rand(220, 420), rot: rand(0, TAU), vr: rand(-12, 12), t: 0, bounced: false }); }
       }
     } else {
       e.hidden = false; e.emT += dt;
@@ -1464,7 +1464,7 @@ function drawCorpse(e, sx, sy) {
   return true;
 }
 // birds roosting in the intro tree: perched on the crown and a bare branch while it stands in the water; when it starts to tremble they startle off, one after another, and fly away over the arena (drawn in code)
-const BIRD_SPOTS = [[-58, -239], [-3, -242], [42, -226], [92, -191], [137, -146], [-88, -218], [-148, -156], [-183, -194]];
+const BIRD_SPOTS = [[540, 22], [640, 48], [460, 72], [760, 98], [360, 135], [865, 150], [300, 218], [950, 250]];   // where they perch, in pixels of the crown picture
 function drawBird(b) {
   const fly = b.st === 'fly', col = b.col, belly = b.belly, f = Math.sin(b.flap * 1);
   g.save(); g.translate(b.x, b.y); g.scale(b.dir * b.size * 1.5, b.size * 1.5);
@@ -1483,11 +1483,12 @@ function drawBird(b) {
   g.restore();
 }
 function drawBirds(e) {
-  if (!e.birds && !e.birdsDone && e.type === 'mossback' && e.enterKind === 'intro') { const k = ART.mossback.scale / .72; e.birdClock = clock; e.birds = BIRD_SPOTS.slice(0, 7 + (Math.random() < .5 ? 1 : 0)).map(([dx, dy]) => ({ x: e.x + dx * k, y: e.y + dy * k, dir: Math.random() < .5 ? -1 : 1, st: 'perch', delay: rand(0, .6), bob: rand(0, 6), size: rand(.9, 1.15), col: pick(['#2C2C3A', '#2C2C3A', '#3A5A7A', '#6A4A3A']), belly: pick(['#8A8AA0', '#D8C8A8', '#B87A5A']), vx: 0, vy: 0, t: 0, flap: rand(0, 6) })); }
+  if (!e.birds && !e.birdsDone && e.type === 'mossback' && e.enterKind === 'intro' && e.crownGeo) { const k = ART.mossback.scale / .72; e.birdClock = clock; e.birds = BIRD_SPOTS.slice(0, 7 + (Math.random() < .5 ? 1 : 0)).map(([dx, dy]) => ({ ix: dx, iy: dy, x: e.x, y: e.y, dir: Math.random() < .5 ? -1 : 1, st: 'perch', delay: rand(0, .6), bob: rand(0, 6), size: rand(.9, 1.15), col: pick(['#2C2C3A', '#2C2C3A', '#3A5A7A', '#6A4A3A']), belly: pick(['#8A8AA0', '#D8C8A8', '#B87A5A']), vx: 0, vy: 0, t: 0, flap: rand(0, 6) })); }
   if (!e.birds) return;
   const dt = clamp(clock - e.birdClock, 0, .05); e.birdClock = clock;
   for (const b of e.birds) {
     b.bob += dt;
+    if (b.st === 'perch' && e.crownGeo) { const [qx, qy] = crownPoint(e.crownGeo, b.ix, b.iy); b.x = qx; b.y = qy; }   // perched on the leaves, rocking with them
     if (b.st === 'perch' && e.introGo && e.tremT > .04 + b.delay) { b.st = 'fly'; b.dir = b.x < e.x ? -1 : 1; b.vx = b.dir * rand(70, 140) + rand(-20, 20); b.vy = -rand(130, 210); sfx('whoosh'); }
     if (b.st === 'fly') { b.t += dt; b.flap += dt * 38; b.vy = Math.max(-230, b.vy - 70 * dt); b.vx += b.dir * 50 * dt; b.x += b.vx * dt; b.y += b.vy * dt + Math.sin(b.t * 5) * .3; }
   }
@@ -1504,6 +1505,32 @@ function drawEntryArrow(a) {
   g.restore();
 }
 const crownImg = new Image(); crownImg.src = 'art/mossback_crown.webp';
+const CROWN = { cx: 650, wl: 585, s: .4 }, CROWN_CELL = 40;   // the high-res crown of his shell: the image x of the trunk, the image row of the waterline, and its size in world units per image pixel
+let crownCells = null;
+crownImg.onload = () => {   // which 40px cells of the image have anything in them (so a frame does not draw the empty ones)
+  const c = document.createElement('canvas'); c.width = crownImg.naturalWidth; c.height = crownImg.naturalHeight; const x = c.getContext('2d'); x.drawImage(crownImg, 0, 0); crownCells = [];
+  for (let r = 0; r * CROWN_CELL < c.height; r++) for (let q = 0; q * CROWN_CELL < c.width; q++) { const d = x.getImageData(q * CROWN_CELL, r * CROWN_CELL, CROWN_CELL, CROWN_CELL).data; let any = false; for (let i = 3; i < d.length; i += 16) if (d[i] > 8) { any = true; break; } if (any) crownCells.push([q * CROWN_CELL, r * CROWN_CELL]); }
+};
+function crownSway(ix, iy, T) {   // a breeze through the leaves: the canopy sways, the trunk hardly; below the waterline the picture wavers like something seen through water
+  const w = Math.pow(Math.max(0, (560 - iy) / 560), 1.2), a = 7 * w;
+  let dx = a * (Math.sin(T * 1.15 + ix * .006 + iy * .004) + .45 * Math.sin(T * 2.3 + ix * .012 - iy * .006)), dy = a * .25 * Math.sin(T * 1.7 + ix * .008);
+  if (iy > 470) dx += Math.sin(T * 2.2 + iy * .06) * 2.6 * Math.min(1, (iy - 470) / 120);
+  return [dx, dy];
+}
+function crownPoint(geo, ix, iy) {   // where a point of the crown picture is in the world now (swaying, and carried round with his tremor)
+  const [dx, dy] = crownSway(ix, iy, geo.T), px = geo.sx + (ix + dx - CROWN.cx) * geo.cs, py = geo.sy - geo.D - CROWN.wl * geo.cs + (iy + dy) * geo.cs, ox = px - geo.sx, oy = py - geo.sy, c = Math.cos(geo.wob), n = Math.sin(geo.wob);
+  return [geo.sx + ox * c - oy * n, geo.sy + geo.D + ox * n + oy * c];
+}
+function drawCrown(geo) {
+  if (!crownImg.complete || !crownImg.naturalWidth || !crownCells) return false;
+  const { sx, sy, cs, D, T } = geo, S = CROWN_CELL;
+  for (const [ix, iy] of crownCells) {
+    const mx = ix + S / 2, my = iy + S / 2, [dx, dy] = crownSway(mx, my, T), u = clamp((my - 420) / 190, 0, 1), al = 1 - .94 * u * u * (3 - 2 * u);   // fading out into the water
+    if (al < .02) continue;
+    g.globalAlpha = al; g.drawImage(crownImg, ix, iy, S, S, sx + (ix + dx - CROWN.cx) * cs, sy - D - CROWN.wl * cs + (iy + dy) * cs, S * cs + .7, S * cs + .7);
+  }
+  g.globalAlpha = 1; return true;
+}
 function drawStunStars(e) {   // a broken boss sees stars: a ring of them circles over his head while he is stunned or knocked down
   const hh = hhOf(e), cx = e.x, cy = e.y - e.z - hh * (e.state === 'down' ? .5 : 1.02) - 6, rx = clamp(hwOf(e) * .5, 34, 64), ry = 10, a = clamp(e.stunStar, 0, 1);
   const pts = []; for (let i = 0; i < 5; i++) { const t = clock * 4.2 + i * TAU / 5; pts.push({ x: cx + Math.cos(t) * rx, y: cy + Math.sin(t) * ry, d: Math.sin(t) }); }
@@ -1522,15 +1549,15 @@ function drawEnemy(e, sx, sy) {
     g.save(); g.fillStyle = 'rgba(30,60,70,.28)'; g.beginPath(); g.ellipse(sx, sy, 62, 16, 0, 0, TAU); g.fill();
     g.strokeStyle = `rgba(214,240,246,${e.locked ? .85 : .45})`; g.lineWidth = 2; for (let i = 0; i < 2; i++) { const r = (e.locked ? 40 + (e.huntT * 90 + i * 30) % 60 : 50 + i * 16 + Math.sin(k * 6 + i) * 4); g.beginPath(); g.ellipse(sx, sy, r, r / 2.6, 0, 0, TAU); g.stroke(); }
     if (e.locked) { const R = e.plan.burstAtPlayer, u = clamp(1 - (e.huntDur - e.huntT) / .75, 0, 1); g.strokeStyle = `rgba(255,120,90,${.35 + .5 * u})`; g.lineWidth = 3; g.beginPath(); g.ellipse(sx, sy, R, R / 2.2, 0, 0, TAU); g.stroke(); g.fillStyle = `rgba(255,90,70,${.08 + .12 * u})`; g.fill(); }
-    g.beginPath(); g.rect(sx - 300, sy - 700, 600, 696); g.clip();
+    g.beginPath(); g.rect(sx - 300, sy - 700, 600, intro ? 760 : 696); g.clip();
     g.translate(sx, sy + (intro ? 112 * ART.mossback.scale / .56 * IB : hh * 1.12) + (intro ? 0 : Math.sin(k * 7) * 2)); g.rotate(wob); g.translate(-sx, -sy);
-    if (intro && crownImg.complete && crownImg.naturalWidth) { const cs = .48 * IB / 1.6 * (e.shrink || 1) * (ART.mossback.scale / .56 > 0 ? 1 : 1), D = 112 * ART.mossback.scale / .56 * IB; g.drawImage(crownImg, sx - 650 * cs, sy - D - 585 * cs, crownImg.naturalWidth * cs, crownImg.naturalHeight * cs); }   // the high-res crown of his shell (a hint of the mound shows at the waterline)
-    else Sprites.draw(g, e.type, 'idle', intro ? 0 : fi, sx, sy, { flip: e.facing < 0, scale: e.shrink * IB });
+    const crownOK = intro && (e.crownGeo = { sx, sy, cs: CROWN.s * IB / 1.6, D: 112 * ART.mossback.scale / .56 * IB, wob, T: clock }) && drawCrown(e.crownGeo);   // (the high-res crown of his shell; a little of the mound shows, going under)
+    if (!crownOK) Sprites.draw(g, e.type, 'idle', intro ? 0 : fi, sx, sy, { flip: e.facing < 0, scale: e.shrink * IB });
     g.restore();
-    if (intro && !e.introUp) for (let i = 0; i < OFFER.length; i++) {   // the offerings hang from the branches on strings, swinging a little (and rattling when he stirs)
-      const IS = ART.mossback.scale / .56 * IB, o = OFFER[i], sw = Math.sin(k * 1.7 + i * 1.3) * (.05 + .22 * trem) + Math.sin(k * 40 + i) * .1 * trem, ax = sx + o.dx * IS + Math.sin(k * 55) * 1.5 * trem, ay = sy + (o.dy - o.len) * IS;
-      g.strokeStyle = 'rgba(70,50,30,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + Math.sin(sw) * o.len * IS, ay + Math.cos(sw) * o.len * IS); g.stroke();
-      drawOffering(o.kind, o.col, ax + Math.sin(sw) * (o.len + 4) * IS, ay + Math.cos(sw) * (o.len + 4) * IS + 2, -sw, 1.15 * IB);
+    if (intro && !e.introUp && e.crownGeo) for (let i = 0; i < OFFER.length; i++) {   // the offerings hang from the branches on strings, swinging a little (and rattling when he stirs), carried by the breeze that moves the leaves
+      const geo = e.crownGeo, o = OFFER[i], q = geo.cs / .4, L = o.len * 1.5 * q, sw = Math.sin(k * 1.7 + i * 1.3) * (.05 + .22 * trem) + Math.sin(k * 40 + i) * .1 * trem + Math.sin(k * 1.15 + o.ix * .006) * .05 + geo.wob, [ax, ay] = crownPoint(geo, o.ix, o.iy);
+      g.strokeStyle = 'rgba(70,50,30,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + Math.sin(sw) * L, ay + Math.cos(sw) * L); g.stroke();
+      drawOffering(o.kind, o.col, ax + Math.sin(sw) * (L + 4 * q), ay + Math.cos(sw) * (L + 4 * q) + 2, -sw, 1.15 * 1.6 * q * .85);
     }
     return;
   }
@@ -1599,9 +1626,9 @@ function render() {
   if (debug) { g.fillStyle = '#ddd'; g.font = '9px monospace'; g.textAlign = 'left'; g.fillText(`zone ${zoneIdx} wave ${waveIdx}/${zone.waves.length}  x ${Math.round(P.x)}  foes ${enemies.length}  state ${P.state}  seq ${P.seq}`, 6, VH - 6); }
 }
 // the offerings hung in Old Mossback's branches while he is still "a tree": bells, paper charms, glass orbs, lanterns and ribbons (drawn in code)
-const OFFER = [{ dx: -96, dy: -52, kind: 'bell', col: '#E8C25A', len: 8 }, { dx: -70, dy: -90, kind: 'charm', col: '#D8483A', len: 12 }, { dx: -46, dy: -36, kind: 'orb', col: '#7FD6D0', len: 9 }, { dx: -22, dy: -72, kind: 'ribbon', col: '#E0505A', len: 15 },
-  { dx: 6, dy: -98, kind: 'bell', col: '#F0D27A', len: 8 }, { dx: 30, dy: -44, kind: 'lantern', col: '#F29A3A', len: 10 }, { dx: 54, dy: -78, kind: 'charm', col: '#F2EEDF', len: 13 }, { dx: 78, dy: -32, kind: 'orb', col: '#C99BF0', len: 8 },
-  { dx: 100, dy: -62, kind: 'bell', col: '#E8C25A', len: 9 }, { dx: -4, dy: -24, kind: 'ribbon', col: '#F2EEDF', len: 12 }];
+const OFFER = [{ dx: -96, dy: -52, kind: 'bell', col: '#E8C25A', len: 8 , ix: 320, iy: 332}, { dx: -70, dy: -90, kind: 'charm', col: '#D8483A', len: 12 , ix: 430, iy: 252}, { dx: -46, dy: -36, kind: 'orb', col: '#7FD6D0', len: 9 , ix: 470, iy: 398}, { dx: -22, dy: -72, kind: 'ribbon', col: '#E0505A', len: 15 , ix: 610, iy: 192},
+  { dx: 6, dy: -98, kind: 'bell', col: '#F0D27A', len: 8 , ix: 705, iy: 122}, { dx: 30, dy: -44, kind: 'lantern', col: '#F29A3A', len: 10 , ix: 770, iy: 330}, { dx: 54, dy: -78, kind: 'charm', col: '#F2EEDF', len: 13 , ix: 860, iy: 262}, { dx: 78, dy: -32, kind: 'orb', col: '#C99BF0', len: 8 , ix: 935, iy: 398},
+  { dx: 100, dy: -62, kind: 'bell', col: '#E8C25A', len: 9 , ix: 985, iy: 400}, { dx: -4, dy: -24, kind: 'ribbon', col: '#F2EEDF', len: 12 , ix: 555, iy: 296}];
 let offerFly = [];
 // The offerings are painted once each at high resolution (shaded, lit from the upper left, with a rim light, a specular glint and a little depth) and kept as small sprites;
 // drawOffering sets one down, centred, at its place in the world. Still drawn entirely in code (placeholders until there is art).
