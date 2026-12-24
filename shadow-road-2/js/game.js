@@ -1682,7 +1682,7 @@ function drawFog() {
 }
 function drawProp(p) {
   if (p.kind === 'pod') { if (!p.broken) drawShadow(p.x, p.y, 14); Env.podDraw(g, p, clock); }
-  else if (p.kind === 'shroom') { drawShadow(p.x, p.y, 14); Env.toadDraw(g, p, clock); }
+  else if (p.kind === 'shroom') { drawShadow(p.x, p.y, 21); Env.toadDraw(g, p, clock); }
 }
 function refreshHud() {
   $('#hp').style.width = Math.max(0, P.hp / MAX_HP * 100) + '%';

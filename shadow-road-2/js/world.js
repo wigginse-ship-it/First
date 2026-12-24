@@ -100,7 +100,7 @@ const Env = (() => {
   function hideDraw(g, h, z) { cell(g, `${z.id}_hide`, h.t, h.x, h.y + 4 * Math.max(.6, h.s / .2), h.s, { foot: true, flip: h.flip }); }   // (the painted grass fringe at the foot is thin and soft, so he sinks it a few units onto the floor: no gap under it)
 
   // ----- props: pods (idle x3, bursting, opening, remains), toadstools (glow x2, warning, puff x2, spent)
-  const POD = { s: .42 }, TOAD = { s: .36 };
+  const POD = { s: .42 }, TOAD = { s: .54 };
   function podDraw(g, p, t) {
     const b = boundsOf('props_pod', [0, 1, 2, 3, 4, 5]); if (!b) return false; const ay = b[3];
     let f, alpha = 1; if (!p.broken) f = [0, 1, 2, 1][Math.floor(t * 3) % 4]; else { f = p.t < .12 ? 3 : p.t < .3 ? 4 : 5; if (p.t > 3) alpha = Math.max(0, 1 - (p.t - 3)); }
