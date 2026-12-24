@@ -1503,6 +1503,7 @@ function drawEntryArrow(a) {
   else { const q = Math.sin(T * 60) * Math.max(0, 1 - (T - F) * 3) * .06, lean = -.25 * dir + q; g.translate(a.x1, a.y1 + 1); g.rotate(lean); g.strokeStyle = '#8A6A44'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -34); g.stroke(); g.strokeStyle = '#B8303A'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, -34); g.lineTo(-3, -40); g.moveTo(0, -34); g.lineTo(3, -40); g.moveTo(0, -37); g.lineTo(-3, -43); g.moveTo(0, -37); g.lineTo(3, -43); g.stroke(); }
   g.restore();
 }
+const crownImg = new Image(); crownImg.src = 'art/mossback_crown.webp';
 function drawStunStars(e) {   // a broken boss sees stars: a ring of them circles over his head while he is stunned or knocked down
   const hh = hhOf(e), cx = e.x, cy = e.y - e.z - hh * (e.state === 'down' ? .5 : 1.02) - 6, rx = clamp(hwOf(e) * .5, 34, 64), ry = 10, a = clamp(e.stunStar, 0, 1);
   const pts = []; for (let i = 0; i < 5; i++) { const t = clock * 4.2 + i * TAU / 5; pts.push({ x: cx + Math.cos(t) * rx, y: cy + Math.sin(t) * ry, d: Math.sin(t) }); }
@@ -1523,7 +1524,8 @@ function drawEnemy(e, sx, sy) {
     if (e.locked) { const R = e.plan.burstAtPlayer, u = clamp(1 - (e.huntDur - e.huntT) / .75, 0, 1); g.strokeStyle = `rgba(255,120,90,${.35 + .5 * u})`; g.lineWidth = 3; g.beginPath(); g.ellipse(sx, sy, R, R / 2.2, 0, 0, TAU); g.stroke(); g.fillStyle = `rgba(255,90,70,${.08 + .12 * u})`; g.fill(); }
     g.beginPath(); g.rect(sx - 300, sy - 700, 600, 696); g.clip();
     g.translate(sx, sy + (intro ? 112 * ART.mossback.scale / .56 * IB : hh * 1.12) + (intro ? 0 : Math.sin(k * 7) * 2)); g.rotate(wob); g.translate(-sx, -sy);
-    Sprites.draw(g, e.type, 'idle', intro ? 0 : fi, sx, sy, { flip: e.facing < 0, scale: e.shrink * IB });
+    if (intro && crownImg.complete && crownImg.naturalWidth) { const cs = .48 * IB / 1.6 * (e.shrink || 1) * (ART.mossback.scale / .56 > 0 ? 1 : 1), D = 112 * ART.mossback.scale / .56 * IB; g.drawImage(crownImg, sx - 650 * cs, sy - D - 585 * cs, crownImg.naturalWidth * cs, crownImg.naturalHeight * cs); }   // the high-res crown of his shell (a hint of the mound shows at the waterline)
+    else Sprites.draw(g, e.type, 'idle', intro ? 0 : fi, sx, sy, { flip: e.facing < 0, scale: e.shrink * IB });
     g.restore();
     if (intro && !e.introUp) for (let i = 0; i < OFFER.length; i++) {   // the offerings hang from the branches on strings, swinging a little (and rattling when he stirs)
       const IS = ART.mossback.scale / .56 * IB, o = OFFER[i], sw = Math.sin(k * 1.7 + i * 1.3) * (.05 + .22 * trem) + Math.sin(k * 40 + i) * .1 * trem, ax = sx + o.dx * IS + Math.sin(k * 55) * 1.5 * trem, ay = sy + (o.dy - o.len) * IS;
