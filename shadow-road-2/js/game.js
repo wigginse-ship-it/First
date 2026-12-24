@@ -1416,6 +1416,7 @@ function render() {
   Env.drawDecals(g, scenery, zone, camX);
   // clouds of spores, and the warning rings that mark where a blow will land
   for (const b of bursts) if (b.t < b.at) { if (b.e && b.e.boss) BossFX.loop(g, 'root_tell', clock, b.x, b.y, 0, { w: b.r * 2.6, anchor: 'mid', alpha: .5 + .5 * (b.t / b.at) }); else Env.loopFx(g, 'warning', clock, b.x, b.y, 0, { w: b.r * 2.2, alpha: .55 + .4 * (b.t / b.at), sy: .55 }); }
+  drawRings();   // the ripples lie on the floor, under everything standing on it
   // everything standing in the street, back to front
   const list = [];
   for (const p of props) list.push({ y: p.y, f: () => drawProp(p) });
@@ -1424,8 +1425,9 @@ function render() {
   for (const e of enemies) list.push({ y: e.dead && e.z <= 0 ? e.y - 40 : e.y, f: () => drawEnemy(e, e.x, e.y) });
   list.push({ y: P.y - .1, f: drawDashFx });
   list.push({ y: P.y, f: () => drawPlayer(P.x, P.y) });
+  for (const it of BossFX.groundItems(g)) list.push(it);   // waves, roots and cracks stand in the street, behind or in front of the bodies by where they lie
   list.sort((a, b) => a.y - b.y); for (const it of list) it.f();
-  drawParts(); drawImpacts(); Env.draw(g); BossFX.drawAll(g); drawRings();
+  drawParts(); drawImpacts(); Env.draw(g); BossFX.drawAll(g);
   for (const p of projs) if (p.gale) BossFX.loop(g, 'gale', p.t, p.x, p.y + 2, 0, { flip: p.vx < 0, w: 190, alpha: Math.min(1, (p.life - p.t) * 3) }); else if (p.seed) BossFX.loop(g, 'seed', p.t, p.x, p.y, p.z, { anchor: 'mid', scale: .5, rot: p.t * 8 }); else { const fxn = p.name === 'archer' ? 'arrow' : p.name === 'wisp' ? 'orb' : 'bolt'; Env.loopFx(g, fxn, p.t, p.x, p.y, p.z, { flip: p.vx < 0, w: p.sk && p.sk < 1 ? Env.FX[fxn].w * p.sk : undefined }); }
   g.textAlign = 'center'; for (const f of floats) { g.globalAlpha = 1 - f.t; g.fillStyle = f.col; g.font = `700 ${f.size}px sans-serif`; g.fillText(f.text, f.x, f.y - f.z - f.t * 26); } g.globalAlpha = 1;
   drawFog(); drawOfferFly();

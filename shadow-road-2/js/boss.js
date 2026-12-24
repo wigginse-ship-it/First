@@ -35,10 +35,16 @@ const BossFX = (() => {
     for (const l of leaves) { l.age += dt; l.t += dt; l.x += (l.vx + Math.sin(l.age * 3 + l.k) * 22) * dt; l.z += l.vz * dt; l.vz -= 46 * dt; if (l.vz < -34) l.vz = -34; if (l.z < 0) { l.z = 0; l.vz = 0; l.vx *= .8; } }
     leaves = leaves.filter((l) => l.age < l.life);
   }
+  // effects that lie on the ground (waves, roots, cracks, tells) are sorted into the street with the bodies by their own y, so the boss and Corwin stand in front of the ones behind them and behind the ones in front;
+  // the rest (sparks, auras, breaks, gusts, seeds) are drawn over everything, as before
+  const GROUND = new Set(['water_wave', 'roots', 'root_hazard', 'root_tell', 'ground_crack', 'steam', 'roll_trail', 'gale_tell']);
+  const one = (g, e) => { const f = Math.min(e.t * fpsOf(e.name), frameCount(e.name) - 1), fade = e.t > e.dur ? 1 - (e.t - e.dur) / e.hold : 1; draw(g, e.name, Math.floor(f), e.x, e.y, e.z, { scale: e.scale, flip: e.flip, alpha: (e.alpha == null ? 1 : e.alpha) * fade, add: e.add, anchor: e.anchor, w: e.w, sy: e.sy }); };
+  function groundItems(g) { return list.filter((e) => e.t >= 0 && GROUND.has(e.name)).map((e) => ({ y: e.y - 1, f: () => one(g, e) })); }
   function drawAll(g) {
-    for (const e of list) { if (e.t < 0) continue; const f = Math.min(e.t * fpsOf(e.name), frameCount(e.name) - 1), fade = e.t > e.dur ? 1 - (e.t - e.dur) / e.hold : 1; draw(g, e.name, Math.floor(f), e.x, e.y, e.z, { scale: e.scale, flip: e.flip, alpha: (e.alpha == null ? 1 : e.alpha) * fade, add: e.add, anchor: e.anchor, w: e.w, sy: e.sy }); }
+    for (const e of list) { if (e.t < 0 || GROUND.has(e.name)) continue; one(g, e); }
+    for (const e of []) { if (e.t < 0) continue; const f = Math.min(e.t * fpsOf(e.name), frameCount(e.name) - 1), fade = e.t > e.dur ? 1 - (e.t - e.dur) / e.hold : 1; draw(g, e.name, Math.floor(f), e.x, e.y, e.z, { scale: e.scale, flip: e.flip, alpha: (e.alpha == null ? 1 : e.alpha) * fade, add: e.add, anchor: e.anchor, w: e.w, sy: e.sy }); }
     for (const l of leaves) { const name = 'leaf ' + l.k, i = Math.floor(l.t * 12) % 3; draw(g, name, i, l.x, l.z <= 0 ? l.y : l.y, l.z, { scale: l.s * 2.2, anchor: 'mid', alpha: Math.min(1, (l.life - l.age) * 1.5) }); }
   }
   function clear() { list = []; leaves = []; }
-  return { cellOf, frameCount, fpsOf, draw, loop, frameAt, spawn, shed, update, drawAll, clear };
+  return { cellOf, frameCount, fpsOf, draw, loop, frameAt, spawn, shed, update, drawAll, groundItems, clear };
 })();
