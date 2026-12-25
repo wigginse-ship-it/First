@@ -103,7 +103,7 @@ const BOSS_SCALE = 0.72, BOSS_FPS = 18;
 {
   const a = ART.mossback; a.atlas = null; a.bosssets = true; a.scale = BOSS_SCALE; a.fps = BOSS_FPS; a.clips = {};
   const LOOPS = ['idle', 'walk', 'roll', 'tired', 'enrage', 'charge'];
-  for (const n of ['idle', 'hurt', 'walk', 'wind', 'down', 'ko', 'roar', 'phase', 'inflate', 'blow', 'bite', 'spit', 'sweep', 'roll', 'erupt', 'submerge', 'emerge', 'tired', 'stagger', 'enrage', 'trip', 'turn', 'stomp', 'charge', 'tailspin', 'broken_horn', 'broken_tree', 'broken_shell', 'sac_burst'])
+  for (const n of ['idle', 'hurt', 'walk', 'wind', 'down', 'ko', 'roar', 'phase', 'inflate', 'blow', 'bite', 'spit', 'sweep', 'roll', 'erupt', 'submerge', 'emerge', 'tired', 'stagger', 'enrage', 'trip', 'turn', 'stomp', 'charge', 'tailspin', 'leap', 'broken_horn', 'broken_tree', 'broken_shell', 'sac_burst'])
     a.clips[n] = { src: n, ms: 1000 / BOSS_FPS, loop: LOOPS.includes(n) ? 1 : 0 };
 }
 
@@ -161,9 +161,21 @@ const Sprites = (() => {
   }
   // the boss's package: one image per sheet; every clip is a run of cells inside a sheet (start + count, 4 columns). The effect sheets load here too (BossFX reads bossImg).
   const bossImg = {};
+  // Which Mossback: 2 is the three-painting V2.5 (art/boss2: a body per phase, Spring / Autumn / Blight), 1 is the original single body (art/boss). ?mossback=1 or 2 picks one and remembers it; the title screen has a switch.
+  let MB_VER = 2;
+  try { const q = new URLSearchParams(location.search).get('mossback'); if (q === '1' || q === '2') localStorage.setItem('sr2_mossback', q); MB_VER = +(localStorage.getItem('sr2_mossback') || 2) === 1 ? 1 : 2; } catch (err) {}
+  const mbVer = () => MB_VER;
+  const setMbVer = (v) => { MB_VER = v === 1 ? 1 : 2; try { localStorage.setItem('sr2_mossback', String(MB_VER)); } catch (err) {} };
+  const phaseClips = {}, phaseP = {};   // V2: the cut-up clips of each phase's sheets, and the promises still loading them
   async function loadBoss(id, a) {
     if (!(await loadJs('art/boss/meta.js')) || !window.BOSS_META) return;
     const M = BOSS_META;
+    if (MB_VER === 2 && (await loadJs('art/boss2/meta.js')) && window.BOSS2_META) {   // the effects from the shared package; the bodies from the three phases (one phase in memory at a time, the next fetched ahead of the change)
+      const fx = new Set(Object.values(M.effects).map((e) => e.file));
+      await Promise.all([...fx].map(async (f) => { bossImg[f] = await loadImg('art/boss/' + M.sheets[f].image); }));
+      await bossPhaseLoad(1); loaded[id] = { img: null, meta: { clips: phaseClips[1] } }; a.mbPhase = 1; return;
+    }
+    MB_VER = 1;
     await Promise.all(Object.keys(M.sheets).map(async (f) => { bossImg[f] = await loadImg('art/boss/' + M.sheets[f].image); }));
     const clips = {};
     for (const n in M.clips) {
@@ -172,9 +184,29 @@ const Sprites = (() => {
     }
     loaded[id] = { img: null, meta: { clips } };
   }
+  function bossPhaseLoad(n) {   // fetch and cut up one phase of Mossback 2 (resolves when it is ready to use)
+    if (MB_VER !== 2 || !window.BOSS2_META || !BOSS2_META.phases[n]) return Promise.resolve();
+    return phaseP[n] || (phaseP[n] = (async () => {
+      const M = BOSS2_META, P = M.phases[n], clips = {};
+      await Promise.all(Object.keys(P.clips).map(async (name) => {
+        const c = P.clips[name], im = await loadImg('art/boss2/' + c.file); if (!im) return;
+        clips[name] = Array.from({ length: c.count }, (_, i) => ({ img: im, x: (i % M.cols) * M.cell[0], y: Math.floor(i / M.cols) * M.cell[1], w: M.cell[0], h: M.cell[1], pivot: M.pivot, k: 1 }));
+      }));
+      for (const to in (P.reuse || {})) if (!clips[to] && P.reuse[to].length === 1 && clips[P.reuse[to][0]]) clips[to] = clips[P.reuse[to][0]];   // Spring has no enrage of its own: it reuses idle
+      if (!clips.enrage && clips.idle) clips.enrage = clips.idle;
+      phaseClips[n] = clips;
+    })());
+  }
+  const bossPhaseReady = (n) => !!phaseClips[n];
+  function bossPhaseUse(id, n) {   // switch the body to phase n's painting (if it has arrived) and let the other phases' sheets go
+    if (MB_VER !== 2 || !phaseClips[n] || !loaded[id]) return false;
+    loaded[id].meta.clips = phaseClips[n]; ART[id].mbPhase = n;
+    for (const k of Object.keys(phaseClips)) if (+k !== n) { delete phaseClips[k]; delete phaseP[k]; }
+    return true;
+  }
   let bossP = null;
   const ensureBoss = (id = 'mossback') => bossP || (bossP = loadBoss(id, ART[id]));
-  const dropBoss = (id = 'mossback') => { delete loaded[id]; for (const k in bossImg) delete bossImg[k]; bossP = null; };   // free the memory again
+  const dropBoss = (id = 'mossback') => { delete loaded[id]; for (const k in bossImg) delete bossImg[k]; for (const k of Object.keys(phaseClips)) { delete phaseClips[k]; delete phaseP[k]; } bossP = null; };   // free the memory again
   const has = (id) => !!loaded[id];
   // the frames of one logical clip, as atlas rectangles (empty when the art is not supplied)
   function frames(id, clip) {
@@ -241,5 +273,5 @@ const Sprites = (() => {
     g.fillStyle = col || '#cde'; g.font = '700 9px sans-serif'; g.textAlign = 'center'; g.fillText(label, x, y - hh - 11); g.fillStyle = '#9ab'; g.font = '8px sans-serif'; g.fillText(sub, x, y - hh - 2);
     g.restore();
   }
-  return { loadAll, ensureBoss, dropBoss, bossImg, has, frames, count, frameAt, frameAtMs, msList, totalMs, spanMs, strikeFrame, draw, greybox, loaded };
+  return { loadAll, ensureBoss, dropBoss, bossPhaseLoad, bossPhaseUse, bossPhaseReady, mbVer, setMbVer, bossImg, has, frames, count, frameAt, frameAtMs, msList, totalMs, spanMs, strikeFrame, draw, greybox, loaded };
 })();

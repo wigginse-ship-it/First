@@ -196,7 +196,7 @@ let camX = 0, lockX = null, waveIdx = 0, waveActive = false, bossSpawned = false
 // one buffered action (Attack, Heavy, Jump or Dodge), kept for 150 ms: a press made a moment early still happens the moment it can
 let buf = null; const BUF_T = .15;
 function want(b) { if (buf && buf.b === b && buf.age <= BUF_T) { buf = null; return true; } return false; }
-let bossReady = true, hitstop = 0, shake = 0, comboN = 0, comboT = 0, fade = 0, fadeDir = 0, nextZone = -1, retryZone = 0, winT = 0, clock = 0, runShards = 0;
+let lastWeaponDrop = -99, bossReady = true, hitstop = 0, shake = 0, comboN = 0, comboT = 0, fade = 0, fadeDir = 0, nextZone = -1, retryZone = 0, winT = 0, clock = 0, runShards = 0;
 
 // what he carries: Fists always, and any weapon found so far (a weapon drops from foes; Q / Tab swaps between what he has)
 const Inv = { owned: { fists: true }, weapon: 'fists' };
@@ -663,7 +663,7 @@ function killEnemy(e, dir, m) {
   const [a, b] = e.def.shards || [4, 7], n = e.boss ? 14 : 3 + Math.floor(Math.random() * 2), tot = Math.round(rand(a, b) * (e.boss ? 6 : 1));
   for (let i = 0; i < n; i++) loot.push({ kind: 'shard', x: e.x + rand(-14, 14), y: e.y + rand(-6, 6), z: 10, vz: rand(120, 260), vx: rand(-50, 50), val: Math.max(1, Math.round(tot / n)), t: 0 });
   if (e.def.sigil && Math.random() < e.def.sigil || e.boss) loot.push({ kind: 'sigil', x: e.x, y: e.y, z: 10, vz: 220, vx: 0, val: e.boss ? 3 : 1, t: 0 });
-  if (!e.boss && Math.random() < WEAPON_DROP) { const pool = WEAPON_ORDER.filter((id) => id !== 'fists' && !Inv.owned[id] && !loot.some((o) => o.kind === 'weapon' && o.weapon === id)); if (pool.length) loot.push({ kind: 'weapon', weapon: pool[Math.floor(Math.random() * pool.length)], x: e.x, y: e.y, z: 10, vz: 240, vx: rand(-30, 30), val: 0, t: 0 }); }
+  if (!e.boss && clock - (lastWeaponDrop || -99) > 9 && !loot.some((o) => o.kind === 'weapon') && Math.random() < WEAPON_DROP) { lastWeaponDrop = clock; const pool = WEAPON_ORDER.filter((id) => id !== 'fists' && !Inv.owned[id] && !loot.some((o) => o.kind === 'weapon' && o.weapon === id)); if (pool.length) loot.push({ kind: 'weapon', weapon: pool[Math.floor(Math.random() * pool.length)], x: e.x, y: e.y, z: 10, vz: 240, vx: rand(-30, 30), val: 0, t: 0 }); }
   if (!e.boss && Math.random() < .08) loot.push({ kind: 'heal', x: e.x, y: e.y, z: 10, vz: 200, vx: 0, val: 20, t: 0 });
   sfx('kill', e.type, e.boss ? 2 : 1); shake = Math.max(shake, e.boss ? 9 : 2); hitstop = Math.max(hitstop, e.boss ? .25 : .06);
   if (e.boss) { winT = 2.4; $('#bossbar').hidden = true; }
@@ -831,9 +831,11 @@ function spawnEnemy(type, side, isBoss) {
   enemies.push(e); return e;
 }
 // attack timing taken from the art (new-art foes only): how long the attack clip runs, when the blow is live, when a projectile or shockwave leaves
-const planClip = (e) => (e.plan && e.plan.clip) || e.planName;   // the clip a plan plays (the boss's new moves name theirs)
+const MB2 = () => Sprites.mbVer() === 2;   // Mossback 2.0 (the three-painting package) or the original
+const CONTACT_V2 = { tailspin: { hit: [2, 9] } };   // 2.0's tail-spin is 12 frames: the tail comes round on frames 3-10
+const planClip = (e) => (e.type === 'mossback' && e.plan && e.plan.leap && MB2()) ? 'leap' : (e.plan && e.plan.clip) || e.planName;   // the clip a plan plays (the boss's new moves name theirs)   // the clip a plan plays (the boss's new moves name theirs)
 function artAtk(e) {
-  const c = CONTACT[e.type] && CONTACT[e.type][e.planName], a = ART[e.type];
+  const c = (e.type === 'mossback' && MB2() && CONTACT_V2[e.planName]) || (CONTACT[e.type] && CONTACT[e.type][e.planName]), a = ART[e.type];
   if (!c || !a || !Sprites.has(e.type) || !e.plan) return null;
   const n = Sprites.count(e.type, e.plan.hide ? 'emerge' : planClip(e)); if (!n) return null;
   const fps = a.fps || 12, p = e.plan, dur = p.run || p.hop ? Math.max(p.live, n / fps) : Math.max(.12, n / fps);
@@ -916,7 +918,14 @@ function chooseAttack(e, forced) {
   if (e.plan.burstAtPlayer) { e.tx = P.x; e.ty = P.y; if (!e.plan.hide) bursts.push({ x: P.x, y: P.y, r: e.plan.burstAtPlayer * (e.shrink || 1), t: 0, at: e.windT + (e.plan.leap ? e.plan.live * .9 : aa && aa.hasRel ? aa.rel : 0), live: e.plan.leap ? .25 : e.plan.live, e, dmg: Math.round(e.def.dmg * e.plan.dmgMul), done: false }); }
   return true;
 }
+function mbArtTick(e) {   // Mossback 2.0 wears a different painting in each phase: the next one is fetched ahead of the change and swapped in once the phase's convulsion has played
+  if (!e.boss || e.type !== 'mossback' || !MB2() || !Sprites.has('mossback')) return;
+  const f = e.hp / e.max; if (!e.art) e.art = 1;
+  if (e.phase < 3 && f < (e.phase === 1 ? .8 : .45)) Sprites.bossPhaseLoad(e.phase + 1);
+  if (e.art < e.phase && !(e.state === 'phase' && e.t < .32) && Sprites.bossPhaseReady(e.phase)) { Sprites.bossPhaseUse('mossback', e.phase); e.art = e.phase; }
+}
 function updateEnemy(e, dt) {
+  mbArtTick(e);
   if (e.quake > 0) { e.quake -= dt; shake = Math.max(shake, 12 * e.quake / .8); }   // the long shudder after a big blast
   e.t += dt; e.animT += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; if (e.armorT > 0) e.armorT -= dt; e.barT = Math.max(0, e.barT - dt);
   if (e.shrinkT > 0) e.shrinkT -= dt; e.shrink += ((e.shrinkT > 0 ? .6 : 1) - e.shrink) * Math.min(1, dt * 8);
@@ -1151,7 +1160,7 @@ function floatText(x, y, z, text, col, size) { floats.push({ x, y, z, text, col,
 let bannerT = 0;
 function banner(t, s, dur) { $('#bt').textContent = t; $('#bs').textContent = s || ''; $('#banner').classList.add('on'); bannerT = dur || 2.4; }
 function enterZone(i) {
-  zoneIdx = i; zone = LEVEL1.zones[i]; setZoom(zone.boss ? 1.0 : 1.3); bossReady = !zone.boss; if (zone.boss) Sprites.ensureBoss().then(() => { bossReady = true; }, () => { bossReady = true; }); else Sprites.dropBoss(); if (i > 0) retryZone = i; Env.loadZone(zone.id).then(() => { if (zone && zone === LEVEL1.zones[i]) { } }); scenery = Env.build(zone); Env.motes(zone.id);
+  zoneIdx = i; zone = LEVEL1.zones[i]; setZoom(zone.boss ? 1.0 : 1.3); bossReady = !zone.boss; if (zone.boss) Sprites.ensureBoss().then(() => Sprites.bossPhaseLoad(1)).then(() => { Sprites.bossPhaseUse('mossback', 1); bossReady = true; }, () => { bossReady = true; }); else Sprites.dropBoss(); if (i > 0) retryZone = i; Env.loadZone(zone.id).then(() => { if (zone && zone === LEVEL1.zones[i]) { } }); scenery = Env.build(zone); Env.motes(zone.id);
   BossFX.clear(); rings = []; offerFly = []; enemies = []; projs = []; loot = []; floats = []; bursts = []; clouds = []; spawnQ = []; fxs = []; parts = []; impacts = []; slowmo = 0;
   props = (zone.pods || []).map((x) => ({ kind: 'pod', x, y: FLOOR_TOP + 46 + (x % 3) * 18, broken: false, t: 0 }));
   if (zone.mech === 'spores') LEVEL1.shrooms.forEach((x, k) => props.push({ kind: 'shroom', x, y: k % 2 ? FLOOR_BOT - 22 : FLOOR_TOP + 24, cd: 2 + k * .8, looted: false }));
@@ -1383,6 +1392,8 @@ function enemyClip(e) {
   const A = ART[e.type].clips;
   const want = { idle: e.def.move === 'hop' && e.z > 0 ? 'hop' : (Math.abs(e.vx) > 8 || e.walkT > 0 ? 'walk' : 'idle'), enter: e.enterKind === 'intro' ? 'emerge' : e.enterKind === 'back' || e.enterKind === 'hide' ? 'walk' : 'idle', wind: 'wind', atk: A[planClip(e)] ? planClip(e) : A.attack ? 'attack' : 'attack', recover: 'idle', hurt: 'hurt', air: 'hurt', down: 'down', dead: 'ko', roar: 'roar', phase: 'phase' }[e.state] || 'idle';
   if (e.boss && e.dead && Sprites.count(e.type, 'ko') > 0) return 'ko';   // Old Mossback: his own fall, held on the last frame
+  if (e.state === 'wind' && e.plan && e.plan.leap && MB2() && A.leap) return 'leap';
+  if (e.boss && e.state === 'phase' && MB2() && A.enrage) return (e.art || 1) < e.phase ? 'phase' : 'enrage';   // 2.0: the convulsion on the old painting, then (once the new one is in) he paws the ground
   if (e.state === 'wind' && e.plan && e.plan.windClip && A[e.plan.windClip]) return e.plan.windClip;   // the Gale's wind-up is the sac filling
   if ((e.state === 'air' || e.dead) && Sprites.count(e.type, 'down') > 0) return 'down';   // thrown or killed: the fall art (it falls on its back; the 'ko' sheet falls face first, so it is only for foes with no fall art)
   if (e.plan && e.plan.hide) { if (e.state === 'wind') return 'submerge'; if (e.state === 'atk') return 'emerge'; }   // new art: sinks in, comes up under the player
@@ -1580,7 +1591,7 @@ function drawEnemy(e, sx, sy) {
   g.save(); if (e.emerge !== undefined && e.enterKind) { g.beginPath(); g.rect(sx - 300, sy - 800, 600, 800 + 1); g.clip(); } g.translate(sx + (e.jit > 0 ? rand(-3, 3) : 0), sy - e.z + (e.emerge !== undefined && e.enterKind ? e.emerge * hhOf(e) * 1.05 : 0));   // jitters while the hit stop holds; thrown bodies tumble about their middle, squashed by a blow
   { const cy = -hhOf(e) * .5; g.translate(0, cy); g.rotate(e.rotA || 0); g.translate(0, -cy); g.scale(e.sqx || 1, e.sqy || 1); }
   let drew = false;
-  if (has) { const n = Sprites.count(e.type, clip), fi = e.enterKind === 'intro' ? Math.min(n - 1, Math.floor((e.emT || 0) * 18)) : clip === 'down' ? (e.z > 0 || e.vz > 0 ? (e.vz < 0 ? Math.min(1, n - 1) : 0) : (e.t - (e.landAt || 0) < .1 ? Math.min(1, n - 1) : n - 1)) : e.dead ? Math.min(n - 1, e.boss ? Math.floor(e.t * 18) : Math.floor((e.t - (e.landAt || 0)) / .35 * n)) : e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : (e.state === 'roar' || e.state === 'phase') && e.boss ? Math.min(n - 1, Math.floor(e.t / (e.state === 'roar' ? 1.4 : 1.2) * n)) : e.state === 'atk' && ART[e.type].clips[clip] && ART[e.type].clips[clip].loop ? Sprites.frameAt(e.type, clip, e.t) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
+  if (has) { const n = Sprites.count(e.type, clip), mbLeap = e.boss && MB2() && clip === 'leap' && e.plan, mbPh = e.boss && MB2() && e.state === 'phase', fi = mbLeap ? (e.state === 'wind' ? Math.min(1, Math.floor(k * 2)) : (() => { const LT = e.plan.live * .9; return e.t < LT ? 2 + Math.min(3, Math.floor(e.t / LT * 4)) : e.t < LT + .12 ? 6 : 7; })()) : mbPh ? (clip === 'phase' ? Math.min(n - 1, Math.floor(e.t * 18)) : Sprites.frameAt(e.type, clip, e.animT)) : e.enterKind === 'intro' ? Math.min(n - 1, Math.floor((e.emT || 0) * 18)) : clip === 'down' ? (e.z > 0 || e.vz > 0 ? (e.vz < 0 ? Math.min(1, n - 1) : 0) : (e.t - (e.landAt || 0) < .1 ? Math.min(1, n - 1) : n - 1)) : e.dead ? Math.min(n - 1, e.boss ? Math.floor(e.t * 18) : Math.floor((e.t - (e.landAt || 0)) / .35 * n)) : e.state === 'wind' ? Math.min(n - 1, Math.floor(k * n)) : (e.state === 'roar' || e.state === 'phase') && e.boss ? Math.min(n - 1, Math.floor(e.t / (e.state === 'roar' ? 1.4 : 1.2) * n)) : e.state === 'atk' && ART[e.type].clips[clip] && ART[e.type].clips[clip].loop ? Sprites.frameAt(e.type, clip, e.t) : e.state === 'atk' || e.state === 'hurt' || e.state === 'dead' ? Math.min(n - 1, Math.floor(e.t / (e.state === 'atk' && e.timed ? e.timed.dur : .35) * n)) : Sprites.frameAt(e.type, clip, e.animT);
     drew = Sprites.draw(g, e.type, clip, fi, 0, 0, { flip: e.facing < 0, scale: e.shrink * (e.enterKind === 'back' ? .86 + .14 * e.enterA : 1), flash: e.flash > 0 ? .8 : 0, alpha: e.enterKind ? e.enterA : 1 }); }
   if (e.boss && drew) bossOverlays(e);
   if (!drew) {
@@ -1805,6 +1816,7 @@ function devDraw() {
 // ---------- boot ----------
 $('#startBtn').onclick = () => { startGame(); };
 $('#practiceBtn').onclick = () => startPractice();
+{ const b = $('#mbBtn'), show = () => { b.textContent = 'MOSSBACK ' + (Sprites.mbVer() === 2 ? '2.0' : '1.0'); }; show(); b.onclick = () => { Sprites.setMbVer(Sprites.mbVer() === 2 ? 1 : 2); Sprites.dropBoss(); show(); }; }   // the boss: the three-painting 2.0, or the original single body
 $('#pGod').onclick = () => { practiceGod = !practiceGod; practiceUI(); }; $('#pSlow').onclick = () => { practiceSlow = !practiceSlow; practiceUI(); };
 $('#pReset').onclick = () => { practiceDummy(); P.x = camX + 120; P.hp = MAX_HP; }; $('#pExit').onclick = () => { location.href = location.pathname; };
 $('#retryBtn').onclick = retry; $('#againBtn').onclick = () => { $('#win').hidden = true; startGame(); };
