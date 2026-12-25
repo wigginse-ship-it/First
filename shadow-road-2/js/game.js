@@ -1431,7 +1431,7 @@ function bossOverlays(e) {
   const S = BOSS_SCALE, f = e.facing < 0 ? -1 : 1;
   if (e.state === 'wind' && e.plan && (e.plan.gale || e.plan.spit || e.plan.roar)) {
     const k = clamp(e.t / e.windT, 0, 1);
-    BossFX.draw(g, 'sac_glow', BossFX.frameAt('sac_glow', clock, true), f * 136 * S, -135 * S, 0, { anchor: 'mid', scale: .3 + k * .5, add: 1, alpha: .3 + .45 * k });
+    BossFX.draw(g, 'sac_glow', BossFX.frameAt('sac_glow', clock, true), MB2() ? f * -2 * S : f * 136 * S, (MB2() ? -156 : -135) * S, 0, { anchor: 'mid', scale: MB2() ? .2 + k * .3 : .3 + k * .5, add: 1, alpha: MB2() ? .25 + .4 * k : .3 + .45 * k });
     if (e.plan.gale) BossFX.loop(g, 'gale_tell', clock, f * (e.hw + 150), 2, 0, { flip: f < 0, alpha: .35 + .5 * k * (.7 + .3 * Math.sin(clock * 14)) });
   }
   if (e.state === 'wind' && e.plan && e.plan.bramble) {   // the ground cracks in rings round him, leaving the gap unbroken

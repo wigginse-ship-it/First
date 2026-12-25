@@ -241,7 +241,7 @@ const Sprites = (() => {
   function draw(g, id, clip, i, x, y, o) {
     const fr = frames(id, clip)[i]; if (!fr) return false;
     o = o || {};
-    const s = (ART[id].scale || 1) * (fr.k || 1) * (o.scale || 1), img = fr.img || loaded[id].img, dir = o.flip ? -1 : 1;
+    const s = (ART[id].scale || 1) * (fr.k || 1) * (o.scale || 1), img = fr.img || loaded[id].img, dir = (o.flip ? -1 : 1) * (id === 'mossback' && MB_VER === 2 ? -1 : 1);   // (Mossback 2.0's sheets face left; the original's face right)
     if (o.air && fr.lift) y += fr.lift * s * Math.min(1, o.air);   // an airborne clip that already lifts him: seat it on the jump's own height instead of lifting twice
     g.save(); g.translate(x, y); g.scale(dir * s, s * (o.squash || 1)); if (o.rot) g.rotate(o.rot);
     if (o.alpha !== undefined) g.globalAlpha = o.alpha;
