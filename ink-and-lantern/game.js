@@ -23,8 +23,8 @@
   ].map(p => Object.assign(p, { y: base(p.zone) - p.up }));
   // [drawing, zone, x, distance north of the zone's southern edge]
   const SCENERY = [
-    ['torii', 0, 240, 60], ['village', 0, 130, 560], ['tree', 0, 420, 420], ['tree', 0, 40, 650], ['tree', 0, 440, 750], ['stone', 0, 60, 300],
-    ['ropeway', 1, 240, 640], ['stone', 1, 50, 200], ['stone', 1, 430, 200], ['pine', 1, 440, 520], ['pine', 1, 40, 420],
+    ['torii', 0, 240, 60], ['village', 0, 95, 560], ['tree', 0, 420, 420], ['tree', 0, 440, 750], ['stone', 0, 60, 300],
+    ['ropeway', 1, 110, 640], ['stone', 1, 50, 200], ['stone', 1, 430, 200], ['pine', 1, 440, 520], ['pine', 1, 40, 420],
     ['stall', 2, 140, 450], ['stall', 2, 400, 560], ['bamboo', 2, 40, 650], ['bamboo', 2, 445, 300], ['stone', 2, 430, 760],
     ['teahouse', 3, 330, 460], ['bamboo', 3, 40, 300], ['bamboo', 3, 445, 700], ['stone', 3, 60, 620], ['tree', 3, 60, 450],
     ['torii', 4, 240, 640], ['shrine', 4, 410, 420], ['pine', 4, 40, 300], ['pine', 4, 440, 180], ['stone', 4, 60, 540],
