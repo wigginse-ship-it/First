@@ -3,34 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bridge Breakers</title>
-<meta name="claude:search" content="Bridge Breakers is a game for learning Japanese: build commands from word cards to push, pull, drop and throw mischievous spirits off a swaying rope bridge. Particles decide where things go, with spoken Japanese audio and ink-style art. A physics puzzle and tower defense in one.">
+<title>Tokyo Bridges</title>
+<meta name="claude:search" content="Tokyo Bridges is a game for learning travel Japanese before visiting Tokyo. Build phrases from word cards that drop into place as the planks of a springy bridge, then understand the spoken reply from a local. Covers the airport, trains, ramen shops, shopping and directions, with a phrasebook.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="app">
   <header id="hud">
-    <button id="menuBtn" aria-label="Waves">☰</button>
-    <span id="waveName">Bridge Breakers</span>
-    <span id="lanterns" aria-label="Lanterns left"></span>
-    <span id="score">0</span>
+    <button id="menuBtn" aria-label="Places">☰</button>
+    <span id="title">Tokyo Bridges</span>
+    <span id="progress"></span>
+    <button id="bookBtn" aria-label="Phrasebook">📖</button>
     <button id="soundBtn" aria-label="Sound">🔊</button>
   </header>
   <div id="stage"><canvas id="cv" aria-label="The bridge"></canvas><div id="toast" aria-live="polite"></div></div>
   <section id="panel">
-    <div id="order"></div>
+    <div id="ask"></div>
     <div id="slots"></div>
     <div id="tray"></div>
     <div id="actions">
       <button id="hintBtn">Hint</button>
       <button id="clearBtn">Clear</button>
-      <button id="goBtn" class="primary">Strike!</button>
+      <button id="goBtn" class="primary">Say it!</button>
     </div>
   </section>
 </main>
 <div id="overlay"></div>
 <script src="data.js"></script>
-<script src="logic.js"></script>
 <script src="physics.js"></script>
 <script src="art.js"></script>
 <script src="game.js"></script>
