@@ -1,6 +1,6 @@
 # Ink & Lantern
 
-A beginner Japanese card battle: hear words, build sentences with particle cards, fight up a mountain.
+A beginner travel-Japanese action adventure: climb a haunted mountain, throw word cards to build phrases, and relight its spirits. No fighting.
 
 - Play: serve this folder over HTTP and open `index.html`.
 - Test: `node test.js`

@@ -15,12 +15,11 @@ GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VOICE = "jf_alpha"
 
 LIST = """
-const D=require('./data.js'), E=require('./engine.js');
+const D=require('./data.js');
 const out={};
-for (const c of D.CARDS) out[c.id]=c.kana;
-for (const p of D.PROMPTS) out[p.id]=p.kana;
-for (const c of D.CARDS.filter(c=>c.type==='noun')) out['q_'+c.id]=c.kana+'ですか';
-for (const g of E.GOALS) for (const ids of E.orders(g.ids)) out['s_'+ids.join('-')]=ids.map(i=>E.BY[i].kana).join('');
+for (const [k,w] of Object.entries(D.WORDS)) out[k]=w.say||w.kana;
+for (const [k,w] of Object.entries(D.LINES)) out[k]=w.say||w.kana;
+for (const [k,p] of Object.entries(D.PHRASES)) out[k]=p.parts.map(i=>D.WORDS[i].kana).join('');
 console.log(JSON.stringify(out));
 """
 
@@ -33,9 +32,8 @@ def main(model_dir):
     os.makedirs(out, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         for key, kana in lines.items():
-            end = "" if kana.endswith("ですか") or key == "p_genki" else "。"
-            if not end:
-                end = "？"
+            question = kana.endswith("か")
+            end = "？" if question else "。"
             phonemes = g2p(kana + end)
             phonemes = phonemes[0] if isinstance(phonemes, tuple) else phonemes
             samples, rate = tts.create(phonemes, voice=VOICE, speed=0.9, is_phonemes=True)
