@@ -1,12 +1,15 @@
 (function () {
-  const { WORDS, CHAPTERS } = DATA, P = PHYS;
+  const { WORDS, CHAPTERS } = DATA, P = PHYS, L = LESSON;
   const $ = id => document.getElementById(id);
   const cv = $('cv'), ctx = cv.getContext('2d');
 
   /* ---------- saved progress (this browser only) ---------- */
   const SAVE = 'tokyo-bridges-v1';
-  let save = { mastery: {}, stamps: {}, seen: {}, mute: false };
+  let save = { boxes: {}, stamps: {}, mute: false };
   try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE)) || {}); } catch (e) { /* storage unavailable */ }
+  save.boxes = save.boxes || {};
+  // Days since 1970 in the player's own time zone, for spacing reviews.
+  const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
   const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) { /* ignore */ } };
 
   /* ---------- sound ---------- */
@@ -57,91 +60,75 @@
   const kana = p => p.words.map(w => WORDS[w].kana).join('');
   const romaji = p => p.words.map(w => WORDS[w].romaji).join(' ');
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  // Full help for a new phrase, then meaning plus audio, then meaning only.
-  const level = () => S.hint ? 0 : Math.min(2, save.mastery[S.phrase.id] || 0);
+  const chapterOf = p => CHAPTERS.find(c => c.phrases.includes(p));
+  const sentence = ids => ids.map(w => WORDS[w].kana).join('');
+  const reading = ids => ids.map(w => WORDS[w].romaji).join(' ');
 
-  function start(ci) {
-    S = { ci, ch: CHAPTERS[ci], i: -1, me: HOME, mood: 'idle' };
-    $('title').textContent = S.ch.name;
+  function start(queue, ci) {
+    S = { ci, queue, missed: {}, seen: new Set(), done: 0 };
     next();
   }
 
   function next() {
-    S.i++;
-    if (S.i >= S.ch.phrases.length) return finish();
     world = P.makeWorld(); parts = [];
-    const p = S.phrase = S.ch.phrases[S.i];
-    Object.assign(S, { phase: 'build', built: [], hint: false, clean: true, me: HOME, mood: 'idle', t: 0, wrong: [] });
-    // The words needed, plus a few others from this place to choose between.
-    const others = shuffle([...new Set([].concat(...S.ch.phrases.map(x => x.words)))].filter(w => !p.words.includes(w)));
-    S.tray = shuffle([...new Set(p.words)].concat(others.slice(0, 4)));
-    $('progress').textContent = (S.i + 1) + ' / ' + S.ch.phrases.length;
+    if (!S.queue.length) return finish();
+    const q = S.queue[0], p = q.p, type = q.type;
+    S.ch = chapterOf(p); S.phrase = p; S.seen.add(p);
+    Object.assign(S, { type, phase: 'answer', built: [], me: HOME, mood: 'idle', t: 0, tries: 0, removed: [], picked: null, ok: false });
+    $('title').textContent = S.ci === null ? 'Review' : S.ch.name;
+    $('progress').textContent = S.queue.reduce((n, x) => n + 1 + x.rest.length, 0) + ' left';
+    if (type === 'meet') { layPlanks(p.words); setTimeout(() => S.phrase === p && S.type === 'meet' && say('p-' + p.id), 400); }
+    if (type === 'choice') S.options = L.choiceOptions(p);
+    if (type === 'blank') { S.quiz = L.blank(p); layPlanks(p.words.map((w, i) => i === S.quiz.index ? null : w)); }
+    if (type === 'fix') { S.quiz = L.fix(p); layPlanks(S.quiz.words); }
+    if (type === 'build') S.tray = L.tray(p, S.ch);
     render();
-    if (level() < 2) setTimeout(() => S.phrase === p && S.phase === 'build' && say('p-' + p.id), 500);
   }
 
-  function card(id) {
-    const w = WORDS[id], b = document.createElement('button');
-    b.className = 'card ' + w.type; b.dataset.id = id; b.title = w.en;
-    b.innerHTML = '<b>' + w.kana + '</b><small>' + w.romaji + '</small>';
-    return b;
+  /* ---------- planks ---------- */
+  const widthFor = n => (P.R - P.L) / Math.max(n, 1);
+  function plankFor(id, k, n, wait) {
+    const w = widthFor(n);
+    return P.plank({ id, k, x: P.L + w * (k + 0.5), y: -20, w, wait: wait || 0, a: (Math.random() - 0.5) * 0.7 });
   }
-  function playButton(key, label) {
-    const b = document.createElement('button'); b.className = 'say'; b.textContent = label || '▶'; b.setAttribute('aria-label', 'Play');
-    b.onclick = () => say(key); return b;
-  }
+  function layPlanks(ids) { world.planks = ids.map((id, k) => id ? plankFor(id, k, ids.length, k * 0.08) : null).filter(Boolean); }
+  function dropAll(ids) { world.planks = ids.map((id, k) => plankFor(id, k, Math.max(ids.length, S.phrase.words.length), k * 0.16)); }
 
-  function render() {
-    const p = S.phrase, lv = level(), ask = $('ask'), tray = $('tray'), slots = $('slots');
-    ask.innerHTML = ''; tray.innerHTML = ''; slots.innerHTML = '';
-    $('panel').classList.toggle('reply', S.phase === 'reply' || S.phase === 'walk');
-    const txt = document.createElement('div'); txt.className = 'txt';
-
-    if (S.phase === 'reply' || S.phase === 'walk') {
-      const r = p.reply, fresh = !save.seen[p.id] || S.showReply || S.phase === 'walk';
-      txt.innerHTML = '<div class="jp">' + (fresh ? r.kana : '🗨️ ？？？') + '</div><div class="ro">' + (S.phase === 'walk' ? r.romaji : fresh ? r.romaji + ' — what did they say?' : 'Listen: what did they say?') + '</div>' + (S.phase === 'walk' ? '<div class="en">' + r.en + '</div>' : '');
-      ask.append(playButton('r-' + p.id), txt);
-      const slow = document.createElement('button'); slow.textContent = '🐢'; slow.setAttribute('aria-label', 'Play slowly'); slow.onclick = () => say('r-' + p.id, 0.8); ask.append(slow);
-      if (S.phase === 'reply') {
-        S.choices.forEach(en => {
-          const b = document.createElement('button'); b.className = 'choice'; b.textContent = en; b.disabled = S.wrong.includes(en);
-          b.onclick = () => answer(en); tray.append(b);
-        });
-        if (!fresh) { const b = document.createElement('button'); b.textContent = 'Show the words'; b.onclick = () => { S.showReply = true; render(); }; tray.append(b); }
-      }
-      return;
-    }
-
-    if (lv === 0) txt.innerHTML = '<div class="en">' + p.en + '</div><div class="jp">' + kana(p) + '</div><div class="ro">' + romaji(p) + '</div>';
-    else txt.innerHTML = '<div class="en">' + p.en + '</div><div class="ro">' + (lv === 1 ? 'Say it in Japanese. ▶ plays it.' : 'From memory now. Hint if you need it.') + '</div>';
-    ask.append(txt);
-    if (lv < 2) ask.prepend(playButton('p-' + p.id));
-
-    if (!S.built.length) slots.innerHTML = '<span class="empty">Tap words in order. Each one becomes a plank.</span>';
-    S.built.forEach((id, k) => { const c = card(id); c.onclick = () => { if (S.phase !== 'build') return; S.built.splice(k, 1); render(); }; slots.append(c); });
-    const onTrack = S.built.every((w, k) => p.words[k] === w), want = lv === 0 && onTrack ? p.words[S.built.length] : null;
-    S.tray.forEach(id => {
-      const c = card(id); if (id === want) c.classList.add('glow');
-      c.onclick = () => { if (S.phase !== 'build' || S.built.length >= 8) return; S.built.push(id); say('w-' + id); render(); };
-      tray.append(c);
-    });
-    $('goBtn').classList.toggle('glow', lv === 0 && S.built.join() === p.words.join());
-    ['goBtn', 'clearBtn', 'hintBtn'].forEach(id => $(id).disabled = S.phase !== 'build');
-  }
-
-  /* ---------- saying a phrase ---------- */
-  function speak() {
-    if (!S || S.phase !== 'build') return;
-    if (!S.built.length) return toast('Tap some words first.');
-    audio();
-    const p = S.phrase, n = S.built.length, width = (P.R - P.L) / Math.max(n, p.words.length);
-    let bad = 0; while (bad < n && S.built[bad] === p.words[bad]) bad++;
-    S.ok = bad === p.words.length && n === p.words.length;
-    S.firstBad = bad;
-    world.planks = S.built.map((id, k) => P.plank({ id, x: P.L + width * (k + 0.5), y: -20, w: width, wait: k * 0.16, a: (Math.random() - 0.5) * 0.7 }));
+  /* ---------- answering ---------- */
+  function submit(ids) {
+    S.said = ids;
+    S.ok = L.same(ids, S.phrase.words);
+    let k = 0; while (k < ids.length && ids[k] === S.phrase.words[k]) k++;
+    S.firstBad = k;
     S.phase = 'drop'; S.t = 0;
     render();
-    ['goBtn', 'clearBtn', 'hintBtn'].forEach(id => $(id).disabled = true);
+  }
+
+  function pick(word) {
+    if (S.phase !== 'answer') return;
+    const p = S.phrase, i = S.quiz.index, ids = (S.type === 'fix' ? S.quiz.words : p.words).map((w, k) => k === i ? word : w);
+    world.planks = world.planks.filter(pl => pl.k !== i).concat(plankFor(word, i, ids.length));
+    submit(ids);
+  }
+
+  // In "fix the error", first find the wrong plank.
+  function accuse(k) {
+    if (S.phase !== 'answer') return;
+    if (k !== S.quiz.index) { S.missed[S.phrase.id] = true; S.removed.push(k); tone(220, 150, 0.2, 0.15, 'square'); toast('That one is fine. Look again.'); return render(); }
+    S.picked = k; S.removed = [];
+    world.planks.forEach(pl => { if (pl.k === k) P.sink(pl); });
+    render();
+  }
+
+  function speak() {
+    if (!S) return;
+    audio();
+    if (S.phase === 'told') return S.queue.length && (L.advance(S.queue, false), next());
+    if (S.type === 'meet' && S.phase === 'answer') { L.advance(S.queue, true); return next(); }
+    if (S.type !== 'build' || S.phase !== 'answer') return;
+    if (!S.built.length) return toast('Tap some words first.');
+    dropAll(S.built);
+    submit(S.built.slice());
   }
 
   function judged() {
@@ -150,16 +137,41 @@
       S.phase = 'cheer'; S.t = 0; S.mood = 'happy';
       say('p-' + p.id);
       tone(520, 1040, 0.25, 0.18, 'triangle');
-      toast('つうじた！ They understood you.');
+      toast('つうじた！ Now say it out loud yourself.');
       if (p.item) world.bodies.push(P.body({ kind: p.item, x: 300, y: 20, vx: -90, va: 4 }));
     } else {
-      S.phase = 'fail'; S.t = 0; S.mood = 'puzzled'; S.clean = false;
-      world.planks.forEach((pl, k) => { if (k >= S.firstBad) { P.sink(pl); } });
-      if (S.firstBad === S.built.length) world.planks.forEach(P.sink);
+      S.phase = 'fail'; S.t = 0; S.mood = 'puzzled'; S.missed[p.id] = true; S.tries++;
+      world.planks.forEach(pl => { if (pl.k >= S.firstBad) P.sink(pl); });
+      if (S.firstBad === S.said.length) world.planks.forEach(P.sink);
       tone(220, 130, 0.3, 0.2, 'square');
-      const short = S.firstBad === S.built.length;
-      toast(short ? 'Good so far, but the bridge stops short. More words.' : S.firstBad ? 'The first ' + S.firstBad + ' held. Word ' + (S.firstBad + 1) + ' is off.' : 'The first word is off. Try Hint.', 3200);
     }
+  }
+
+  // After a miss: build gets one more try, everything else is shown the answer and comes back later.
+  function afterFail() {
+    S.mood = 'idle';
+    if (S.type === 'build' && S.tries < 2) {
+      S.phase = 'answer'; world.planks = []; S.built = S.built.slice(0, S.firstBad);
+      toast(S.firstBad ? 'The first ' + S.firstBad + ' held. Fix the rest.' : 'The first word is off.', 3000);
+    } else {
+      S.phase = 'told'; dropAll(S.phrase.words); say('p-' + S.phrase.id);
+    }
+    render();
+  }
+
+  function hint() {
+    if (!S || S.phase !== 'answer' || S.type === 'meet') return;
+    S.missed[S.phrase.id] = true;
+    if (S.type === 'build') {
+      let k = 0; while (k < S.built.length && S.built[k] === S.phrase.words[k]) k++;
+      S.built = S.phrase.words.slice(0, k + 1); say('w-' + S.built[k]);
+    } else if (S.type === 'fix' && S.picked === null) return accuse(S.quiz.index);
+    else {
+      const wrong = S.type === 'choice' ? S.options.map((o, i) => L.same(o, S.phrase.words) ? -1 : i).filter(i => i >= 0) : S.quiz.options.filter(w => w !== S.phrase.words[S.quiz.index]);
+      const out = wrong.find(x => !S.removed.includes(x));
+      if (out !== undefined) S.removed.push(out);
+    }
+    render();
   }
 
   function hear() {
@@ -173,14 +185,77 @@
   function answer(en) {
     if (S.phase !== 'reply') return;
     const p = S.phrase;
-    if (en !== p.reply.en) { S.wrong.push(en); S.clean = false; tone(220, 150, 0.2, 0.15, 'square'); say('r-' + p.id, 0.85); return render(); }
-    save.seen[p.id] = true;
-    const m = save.mastery[p.id] || 0;
-    save.mastery[p.id] = S.clean && !S.hint ? m + 1 : Math.max(0, m - (S.hint ? 1 : 0));
-    persist();
+    if (en !== p.reply.en) { S.wrong.push(en); S.missed[p.id] = true; tone(220, 150, 0.2, 0.15, 'square'); say('r-' + p.id, 0.85); return render(); }
     tone(660, 1320, 0.3, 0.18, 'triangle');
-    S.phase = 'walk'; S.t = 0; S.mood = 'happy';
-    render();
+    walk();
+  }
+  function walk() { S.phase = 'walk'; S.t = 0; S.mood = 'happy'; render(); }
+
+  /* ---------- panel ---------- */
+  function card(id) {
+    const w = WORDS[id], b = document.createElement('button');
+    b.className = 'card ' + w.type; b.dataset.id = id;
+    b.innerHTML = '<b>' + w.kana + '</b><small>' + w.romaji + '</small>';
+    return b;
+  }
+  function playButton(key) {
+    const b = document.createElement('button'); b.className = 'say'; b.textContent = '▶'; b.setAttribute('aria-label', 'Play');
+    b.onclick = () => say(key); return b;
+  }
+  function info(html) { const d = document.createElement('div'); d.className = 'txt'; d.innerHTML = html; return d; }
+  function button(label, cls, fn) { const b = document.createElement('button'); b.className = cls; b.innerHTML = label; b.onclick = fn; return b; }
+  const full = p => '<div class="jp">' + sentence(p.words) + '</div><div class="ro">' + reading(p.words) + '</div><div class="en">' + p.en + '</div>';
+
+  function render() {
+    const p = S.phrase, type = S.type, ph = S.phase, ask = $('ask'), tray = $('tray'), slots = $('slots');
+    ask.innerHTML = ''; tray.innerHTML = ''; slots.innerHTML = ''; slots.hidden = true;
+    const answering = ph === 'answer';
+    const main = $('goBtn');
+    main.textContent = ph === 'told' || type === 'meet' ? 'Continue' : 'Say it!';
+    main.disabled = !(ph === 'told' || (answering && (type === 'meet' || type === 'build')));
+    main.classList.remove('glow');
+    $('hintBtn').disabled = !answering || type === 'meet';
+    $('clearBtn').disabled = !answering || type !== 'build';
+    $('panel').classList.toggle('reply', ph === 'reply' || ph === 'walk');
+
+    if (ph === 'reply' || ph === 'walk') {
+      const r = p.reply, shown = S.showReply || ph === 'walk';
+      ask.append(playButton('r-' + p.id), info('<div class="jp">' + (shown ? r.kana : '🗨️ ？？？') + '</div><div class="ro">' + (shown ? r.romaji : 'Listen. What did they say?') + '</div>' + (ph === 'walk' ? '<div class="en">' + r.en + '</div>' : '')),
+        button('🐢', '', () => say('r-' + p.id, 0.8)));
+      if (ph === 'reply') {
+        S.choices.forEach(en => { const b = button(en, 'choice', () => answer(en)); b.disabled = S.wrong.includes(en); tray.append(b); });
+        if (!shown) tray.append(button('Show the words', '', () => { S.showReply = true; S.missed[p.id] = true; render(); }));
+      }
+      return;
+    }
+    if (type === 'meet') {
+      ask.append(playButton('p-' + p.id), info('<div class="ro">New phrase · ' + p.situation + '</div>' + full(p)));
+      p.words.forEach(id => { const c = card(id); c.querySelector('small').textContent = WORDS[id].romaji + ' · ' + WORDS[id].en; c.onclick = () => say('w-' + id); tray.append(c); });
+      return;
+    }
+    if (ph === 'told') { ask.append(playButton('p-' + p.id), info('<div class="ro">The answer. It will come back in a moment.</div>' + full(p))); return; }
+    if (ph === 'cheer') { ask.append(playButton('p-' + p.id), info(full(p))); return; }
+
+    const task = { choice: 'Which do you say?', blank: 'Fill the gap.', fix: S.picked === null ? 'One word is wrong. Tap it.' : 'What belongs there?', build: 'Say it from memory.' }[type];
+    ask.append(info('<div class="en"><b>' + p.situation + '</b></div><div class="ro">' + task + '</div>'));
+    if (!answering) return;
+    if (type === 'choice') {
+      S.options.forEach((ids, i) => {
+        // Romaji is only offered while a phrase is new.
+        const b = button('<b>' + sentence(ids) + '</b>' + (save.boxes[p.id] ? '' : '<small>' + reading(ids) + '</small>'), 'choice', () => { if (S.phase !== 'answer') return; dropAll(ids); submit(ids); });
+        b.dataset.ok = L.same(ids, p.words) ? '1' : ''; b.disabled = S.removed.includes(i); tray.append(b);
+      });
+    } else if (type === 'blank') {
+      S.quiz.options.forEach(id => { const c = card(id); c.disabled = S.removed.includes(id); c.onclick = () => pick(id); tray.append(c); });
+    } else if (type === 'fix') {
+      if (S.picked === null) S.quiz.words.forEach((id, k) => { const c = card(id); c.disabled = S.removed.includes(k); c.onclick = () => accuse(k); tray.append(c); });
+      else S.quiz.options.forEach(id => { const c = card(id); c.disabled = S.removed.includes(id); c.onclick = () => pick(id); tray.append(c); });
+    } else {
+      slots.hidden = false;
+      if (!S.built.length) slots.innerHTML = '<span class="empty">Tap words in order.</span>';
+      S.built.forEach((id, k) => { const c = card(id); c.onclick = () => { if (S.phase !== 'answer') return; S.built.splice(k, 1); render(); }; slots.append(c); });
+      S.tray.forEach(id => { const c = card(id); c.onclick = () => { if (S.phase !== 'answer' || S.built.length >= 8) return; S.built.push(id); say('w-' + id); render(); }; tray.append(c); });
+    }
   }
 
   /* ---------- sheets ---------- */
@@ -188,41 +263,53 @@
   const closeSheet = () => $('overlay').classList.remove('show');
 
   function menu() {
-    const o = sheet('<h1>Tokyo Bridges</h1><p><span class="seal">とうきょう の たび</span></p><p>Learn the Japanese you need on a visit. <b>Your words become the bridge</b>: say a phrase correctly and you cross, then understand what comes back.</p><div id="places"></div><button class="wide" id="openBook">📖 Phrasebook</button>');
+    S = null; world = P.makeWorld();
+    const due = L.due(save.boxes, today()).length;
+    const o = sheet('<h1>Tokyo Bridges</h1><p><span class="seal">とうきょう の たび</span></p><p>Learn the Japanese you need on a visit. <b>Your words become the bridge</b>: choose them, repair them, then say them from memory.</p><div id="places"></div><button class="wide" id="openBook">📖 Phrasebook</button>');
+    const places = o.querySelector('#places');
+    if (due) places.append(button('🔁 Daily review<small>' + due + (due === 1 ? ' phrase is due' : ' phrases are due') + '</small>', 'wide primary', () => { audio(); closeSheet(); start(L.reviewQueue(save.boxes, today()), null); }));
     CHAPTERS.forEach((c, i) => {
-      const b = document.createElement('button'); b.className = 'wide';
-      b.innerHTML = (save.stamps[c.id] ? '💮 ' : '') + (i + 1) + '. ' + c.name + '<small>' + c.phrases.length + ' phrases</small>';
-      b.onclick = () => { audio(); intro(i); };
-      o.querySelector('#places').append(b);
+      const known = c.phrases.filter(p => save.boxes[p.id]).length;
+      places.append(button((save.stamps[c.id] ? '💮 ' : '') + (i + 1) + '. ' + c.name + '<small>' + known + ' of ' + c.phrases.length + ' phrases learned</small>', 'wide', () => { audio(); intro(i); }));
     });
     $('openBook').onclick = () => book();
   }
   function intro(i) {
     const c = CHAPTERS[i];
-    const o = sheet('<span class="seal">' + c.jp + '</span><h2>' + c.name + '</h2><p>' + c.tip + '</p><p>Tap ▶ to hear each phrase first, if you like.</p><div id="list"></div><button class="wide primary" id="begin">いきましょう！ Let’s go</button><button class="wide" id="back">Back</button>');
-    list(o.querySelector('#list'), c);
-    $('begin').onclick = () => { audio(); closeSheet(); start(i); };
+    const o = sheet('<span class="seal">' + c.jp + '</span><h2>' + c.name + '</h2><p>' + c.tip + '</p><p>Answer before you hear it. A miss is fine: it comes back.</p><button class="wide primary" id="begin">いきましょう！ Let’s go</button><button class="wide" id="back">Back</button>');
+    $('begin').onclick = () => { audio(); closeSheet(); start(L.chapterQueue(c, save.boxes), i); };
     $('back').onclick = menu;
   }
   function list(into, c) {
     c.phrases.forEach(p => {
       const row = document.createElement('div'); row.className = 'row';
-      const txt = document.createElement('div'); txt.innerHTML = '<b>' + kana(p) + '</b><small>' + romaji(p) + '</small>' + p.en;
-      row.append(playButton('p-' + p.id), txt); into.append(row);
+      row.append(playButton('p-' + p.id), info('<b>' + sentence(p.words) + '</b><small>' + reading(p.words) + '</small>' + p.en));
+      into.append(row);
     });
   }
   function book() {
+    // Looking a phrase up mid-exercise counts as help.
+    if (S && S.phase === 'answer' && S.type !== 'meet') S.missed[S.phrase.id] = true;
     const o = sheet('<h2>Phrasebook</h2><div id="list"></div><button class="wide primary" id="close">Close</button>');
     const into = o.querySelector('#list');
     CHAPTERS.forEach(c => { const h = document.createElement('p'); h.innerHTML = '<span class="seal">' + c.name + '</span>'; into.append(h); list(into, c); });
     $('close').onclick = () => S && S.phase !== 'done' ? closeSheet() : menu();
   }
   function finish() {
-    S.phase = 'done'; save.stamps[S.ch.id] = true; persist(); tone(520, 1560, 0.5, 0.2, 'triangle');
-    const last = S.ci === CHAPTERS.length - 1;
-    sheet('<div class="stamp">' + S.ch.jp + '</div><h2>Stamp collected!</h2><p>You got through “' + S.ch.name + '” in Japanese.</p><button class="wide primary" id="nx">' + (last ? 'All places' : 'Next: ' + CHAPTERS[S.ci + 1].name) + '</button><button class="wide" id="again">Practise this place again</button><button class="wide" id="back">All places</button>');
+    S.phase = 'done';
+    const missed = [];
+    S.seen.forEach(p => {
+      const clean = !S.missed[p.id], old = save.boxes[p.id];
+      // Practising again before a phrase is due does not push it further out.
+      if (!(clean && old && old.due > today())) save.boxes[p.id] = L.grade(old, clean, today());
+      if (!clean) missed.push(p);
+    });
+    if (S.ci !== null) save.stamps[CHAPTERS[S.ci].id] = true;
+    persist(); tone(520, 1560, 0.5, 0.2, 'triangle');
+    const c = S.ci === null ? null : CHAPTERS[S.ci], last = !c || S.ci === CHAPTERS.length - 1;
+    const o = sheet('<div class="stamp">' + (c ? c.jp : 'ふくしゅう') + '</div><h2>' + (c ? 'Stamp collected!' : 'Review done!') + '</h2><p>' + (S.seen.size - missed.length) + ' of ' + S.seen.size + ' with no help. ' + (missed.length ? 'These come back first:' : 'Come back tomorrow to keep them.') + '</p><div id="list"></div><button class="wide primary" id="nx">' + (last ? 'All places' : 'Next: ' + CHAPTERS[S.ci + 1].name) + '</button><button class="wide" id="back">All places</button>');
+    list(o.querySelector('#list'), { phrases: missed });
     $('nx').onclick = () => last ? menu() : intro(S.ci + 1);
-    $('again').onclick = () => { closeSheet(); start(S.ci); };
     $('back').onclick = menu;
   }
 
@@ -242,12 +329,12 @@
     if (!S) return;
     S.t += dt;
     if (S.phase === 'drop' && ((world.planks.every(p => p.state === 'set') && S.t > 0.5) || S.t > 4)) judged();
-    else if (S.phase === 'cheer' && S.t > 2) hear();
-    else if (S.phase === 'fail' && S.t > 2) { S.phase = 'build'; S.mood = 'idle'; world.planks = []; S.built = S.built.slice(0, S.firstBad); render(); }
+    else if (S.phase === 'cheer' && S.t > 2) (S.type === 'choice' || S.type === 'blank' ? walk() : hear());
+    else if (S.phase === 'fail' && S.t > 1.8) afterFail();
     else if (S.phase === 'walk') {
       S.me = Math.min(FAR - 34, HOME + Math.max(0, S.t - 0.3) * 150);
       if (S.me > P.L && S.me < P.R) P.jolt(world, S.me, 90 * dt);
-      if (S.t > 3) next();
+      if (S.t > 2.4) { L.advance(S.queue, true); next(); }
     }
   }
 
@@ -258,12 +345,14 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#f3ead7'; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.setTransform(s, 0, 0, s, (cv.width - 400 * s) / 2, (cv.height - 300 * s) / 2 - 10 * s);
     ctx.lineJoin = 'round';
-    ART.scene(ctx, S ? S.ch.id : 'arrive', time);
+    ART.scene(ctx, S && S.ch ? S.ch.id : 'arrive', time);
     ART.rails(ctx, world);
     for (const p of world.planks) if (!p.gone && p.wait <= 0) ART.plank(ctx, p, WORDS[p.id]);
+    // The empty space in a fill-the-gap bridge.
+    if (S && S.type === 'blank' && S.phase === 'answer') { const w = widthFor(S.phrase.words.length), x = P.L + w * (S.quiz.index + 0.5); ART.plank(ctx, { x, y: P.surface(world, x), a: 0, w }, null); }
     const me = S ? S.me : HOME, mood = S ? S.mood : 'idle';
     ART.person(ctx, 'me', me, P.surface(world, me), time, S && S.phase === 'walk' && me < FAR - 34, mood);
-    ART.person(ctx, S ? S.ch.who : 'staff', FAR, P.DECK, time, false, mood === 'puzzled' ? 'puzzled' : S && S.phase === 'walk' ? 'happy' : 'idle');
+    ART.person(ctx, S && S.ch ? S.ch.who : 'staff', FAR, P.DECK, time, false, mood === 'puzzled' ? 'puzzled' : S && S.phase === 'walk' ? 'happy' : 'idle');
     for (const b of world.bodies) if (!b.gone) ART.item(ctx, b);
     ctx.fillStyle = ART.BLUE; for (const p of parts) { ctx.globalAlpha = Math.min(1, p.life * 2.5); ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
@@ -277,15 +366,15 @@
   }
 
   $('goBtn').onclick = speak;
-  $('clearBtn').onclick = () => { if (S && S.phase === 'build') { S.built = []; render(); } };
-  $('hintBtn').onclick = () => { if (S && S.phase === 'build') { S.hint = true; render(); say('p-' + S.phrase.id); } };
+  $('clearBtn').onclick = () => { if (S && S.phase === 'answer') { S.built = []; render(); } };
+  $('hintBtn').onclick = hint;
   $('menuBtn').onclick = menu;
   $('bookBtn').onclick = book;
   $('soundBtn').textContent = save.mute ? '🔇' : '🔊';
   $('soundBtn').onclick = () => { save.mute = !save.mute; persist(); $('soundBtn').textContent = save.mute ? '🔇' : '🔊'; };
 
   // Handy for automated play-testing.
-  window.__tb = { state: () => S, start: i => { closeSheet(); start(i); } };
+  window.__tb = { state: () => S };
 
   getPack();
   menu();

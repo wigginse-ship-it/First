@@ -55,3 +55,6 @@ button.primary { background: var(--red); color: #fff8ec; font-weight: bold; }
 .row small { display: block; opacity: .7; }
 .stamp { display: inline-block; border: 4px double var(--red); color: var(--red); border-radius: 50%; width: 92px; height: 92px; line-height: 84px; font-weight: bold; font-size: 17px; transform: rotate(-12deg); white-space: nowrap; }
 .sheet .wide small { display: block; font-size: 12px; opacity: .7; }
+#slots[hidden] { display: none; }
+#tray .choice small { display: block; font-size: 11px; opacity: .65; }
+#tray .choice b { font-size: 18px; }

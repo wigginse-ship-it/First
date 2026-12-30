@@ -73,6 +73,40 @@
     ] }
   ];
 
+  // id: [the situation you are in, [ [position, wrong word] … ] ]. Each swap really is wrong for that situation.
+  const DRILLS = {
+    sumimasen: ['You want to get a staff member’s attention.', []],
+    konnichiwa: ['It is mid-afternoon. Greet the person at the counter.', []],
+    arigatou: ['Someone has just helped you a lot.', []],
+    toire: ['You need the restroom.', [[1, 'o'], [0, 'deguchi'], [2, 'ikura']]],
+    deguchi: ['You want to get out of the building.', [[1, 'o'], [0, 'toire'], [2, 'nan']]],
+    eigo: ['You are stuck and hope they know your language.', [[1, 'ni'], [2, 'tsukaemasu']]],
+    eki: ['You are looking for the trains.', [[1, 'o'], [0, 'hoteru'], [2, 'ikura']]],
+    shinjuku: ['You are at the ticket machine, heading to Shinjuku. Ask the fare.', [[1, 'o'], [2, 'doko'], [0, 'shibuya']]],
+    kippu: ['At the window, you want a single ticket.', [[1, 'ni'], [3, 'ikimasu'], [0, 'menyuu']]],
+    shibuya: ['A train pulls in. Check that it goes to Shibuya.', [[2, 'o'], [4, 'tsukaemasu'], [3, 'made']]],
+    nanban: ['You know your train but not where to stand for it.', [[1, 'kudasai']]],
+    hitori: ['The restaurant host asks how many. You are alone.', [[0, 'hitotsu']]],
+    menu: ['You have sat down and want to see the choices.', [[1, 'ni'], [0, 'okaikei'], [2, 'irimasen']]],
+    kore: ['You point at a picture of the dish you want.', [[1, 'ni'], [2, 'irimasen'], [0, 'nan']]],
+    ramen: ['Order a single bowl of ramen.', [[2, 'ichimai'], [1, 'ni'], [0, 'omizu']]],
+    mizu: ['You are thirsty.', [[1, 'made'], [0, 'menyuu'], [2, 'irimasen']]],
+    oishii: ['The chef looks over while you eat. Praise the food.', [[0, 'ikura']]],
+    kaikei: ['You have finished and want to pay.', [[1, 'ni'], [0, 'menyuu']]],
+    ikura: ['You like a souvenir but see no price tag.', [[2, 'doko'], [1, 'o'], [3, 'ka']]],
+    nandesu: ['You cannot tell what this snack is.', [[2, 'doko'], [1, 'o']]],
+    shichaku: ['You want to see if a jacket fits.', [[0, 'shashin'], [1, 'tottemo'], [2, 'desuka']]],
+    card: ['You are out of cash at the register.', [[0, 'kippu'], [2, 'hanasemasu']]],
+    fukuro: ['The clerk reaches for a bag, but you have your own.', [[2, 'kudasai'], [0, 'kaado']]],
+    shashin: ['The shop is lovely and you have your camera out.', [[1, 'ni'], [2, 'shitemo'], [3, 'doko']]],
+    hoteru: ['It is late and you cannot find where you are staying.', [[1, 'o'], [0, 'eki'], [2, 'ikura']]],
+    wakaran: ['They answered fast and you caught none of it. Apologise and say so.', [[1, 'irimasen']]],
+    mouichido: ['You want them to repeat that.', [[0, 'yukkuri']]],
+    yukkuri: ['They are talking much too fast.', [[0, 'mouichido']]],
+    tasukete: ['Something is wrong and you need assistance.', [[0, 'shashin'], [1, 'irimasen']]]
+  };
+  CHAPTERS.forEach(c => c.phrases.forEach(p => { p.situation = DRILLS[p.id][0]; p.bad = DRILLS[p.id][1]; }));
+
   // The text each clip is spoken from. A card on its own is spoken as it sounds (は is “wa”, を is “o”).
   function clips() {
     const out = {};

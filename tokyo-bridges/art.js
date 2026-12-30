@@ -67,7 +67,8 @@
   const COLORS = { thing: '#cfe0ee', link: '#f8e7ad', act: '#f0c3b7', chat: '#d5e4c4' };
   function plank(c, p, word) {
     c.save(); c.translate(p.x, p.y + 7); c.rotate(p.a);
-    rect(c, -p.w / 2 + 1, -9, p.w - 2, 20, COLORS[word.type], 2);
+    rect(c, -p.w / 2 + 1, -9, p.w - 2, 20, word ? COLORS[word.type] : '#fbf5e6', 2);
+    if (!word) word = { kana: '？' };
     let size = 14; c.font = 'bold ' + size + 'px serif';
     while (c.measureText(word.kana).width > p.w - 6 && size > 7) c.font = 'bold ' + (--size) + 'px serif';
     c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(word.kana, 0, 2); c.textBaseline = 'alphabetic';
