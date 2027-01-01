@@ -2984,7 +2984,7 @@ const narr = (() => {
   try { deaths = +localStorage.getItem('db_deaths') || 0; visits = (+localStorage.getItem('db_visits') || 0) + 1; localStorage.setItem('db_visits', visits); } catch (e) {}
   const save = () => { try { localStorage.setItem('db_vused', JSON.stringify(used)); } catch (e) {} };
   const now = () => performance.now() / 1000;
-  const freq = () => { let f = 0.55; try { f = +localStorage.getItem('db_voicefreq') || 0.55; } catch (e) {} return f; };
+  const freq = () => { let f = 0.85; try { f = +localStorage.getItem('db_voicefreq') || 0.85; } catch (e) {} return f; };
   const ids = (pre, n) => Array.from({ length: n }, (_, i) => pre + (i + 1));
   const tier = () => game.floor <= 2 ? 'e' : game.floor <= 4 ? 'm' : 'l';
   function pick(pool) {   // least-used first (this session counts double), random among ties
@@ -3090,9 +3090,9 @@ const narr = (() => {
       }
       // mystery asides: more often early on a floor and in lulls
       st.ambT -= dt * (enemiesNear ? 0.4 : 1);
-      if (st.ambT <= 0) { st.ambT = (70 + Math.random() * 60) / freq(); utter([mystery()], { pri: 0, tail: 0.15 }); }
+      if (st.ambT <= 0) { st.ambT = (50 + Math.random() * 45) / freq(); utter([mystery()], { pri: 0, tail: 0.15 }); }
     },
-    ended() { nextOk = now() + (30 + Math.random() * 25) / freq(); },
+    ended() { nextOk = now() + (20 + Math.random() * 16) / freq(); },
     newRun() { st.kills = 0; st.floorKills = 0; st.fresh = true; st.throws = 0; st.sawLow = false; },
   };
 })();
